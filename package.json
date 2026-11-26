@@ -42,7 +42,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:web": "expo export -p web"
+    "build:web": "expo export -p web",
+    "brand:icons": "node scripts/render-brand-icons.js"
   },
   "private": true
 }

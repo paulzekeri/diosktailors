@@ -1,6 +1,6 @@
 # DIOKS FashionSuite — app
 
-Phone-first Expo (SDK 58) app. One codebase → web PWA, iOS and Android.
+Phone-first Expo (SDK 58) app. One codebase → web PWA, iOS and Android. Client brand identity: logo green `#0C7A1B`, forest ink, ivory paper, blended hero photograph (plan §4.2).
 
 Planning docs are versioned in [`docs/`](docs/): **`docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md`** carries the live build status (header box, §7.1 per-phase ticks, §7.0b session log) — read that first when picking the project up. Scope/deferrals: `docs/DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md`. Raw briefs: `docs/prd.txt`, `docs/srf.txt`, `docs/pcd.txt`.
 
@@ -11,8 +11,9 @@ npm install
 npm start          # Expo dev server — press w for web, or scan the QR with Expo Go
 npm run web        # web only
 npm run typecheck  # tsc --noEmit
-npm test           # vitest (pure logic: dates, auth validation)
+npm test           # vitest (pure logic: dates, auth, subscription, trash)
 npm run build:web  # production SPA export into dist/
+npm run brand:icons # re-render icon/favicon/splash/PWA PNGs from assets/brand/mark.svg
 ```
 
 On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
@@ -21,13 +22,15 @@ On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
 
 ## What exists today (P0–P7, mock data)
 
-Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P7 ✅ complete (gate met 26 Nov 2026)** — settings, paywall, referral, export, trash and the danger zone, with read-only enforced in the UI. Next: **P8 · Due engine, WhatsApp send + notifications**.
+Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P7 ✅ complete (gate met 26 Nov 2026)** — settings, paywall, referral, export, trash and the danger zone, with read-only enforced in the UI — plus the **client brand identity** of the same date (their emblem and landing reference: blended hero photo, reference tokens, icons and CTA geometry). Next: **P8 · Due engine, WhatsApp send + notifications**.
 
 | Area | State |
 |---|---|
 | Expo SDK 58 project, TypeScript strict, `@/*` alias | done |
 | `app.json`: SPA output (`web.output: "single"`), scheme `dioksfashionsuite`, bundle IDs | done |
-| Design tokens (`src/theme/tokens.ts`) — colour, type, spacing, radius, elevation (e0–e3 + ambient/brand/focus/top depth), ambience washes, motion | done |
+| Design tokens (`src/theme/tokens.ts`) — logo green `#0C7A1B`, forest `#16301B`, ivory `#F8F7F2`, mint/sage, type, spacing, radius, elevation (e0–e3 + ambient/brand/focus/top), washes, motion | done (client identity 26 Nov 2026) |
+| Brand: client emblem in SVG (`BrandMark`), source `assets/brand/mark.svg`, generated app icon / favicon / splash / Android layers / PWA icons, wordmark | done |
+| Landing to the client reference: blended hero photo (`HeroBackdrop` gradients), 42px logo tile + menu, italic-emphasis headline + rule, 56px pill CTA with icon slots, outlined CTA, filled-icon trust row, measurement card with four 28px glyphs, forest feature card | done |
 | Phone shell `AppFrame` — 430px max, centred frame on desktop, full-bleed on phones, backdrop glow | done |
 | Components: `AppText`, `Button`, `Card`, `StatusPill`, `Avatar`, `Screen`, `Wash`, `BrandMark`, `TextField`, `Checkbox`, `Stepper`, `Skeleton`, `Sheet`, `ConfirmDialog`, `Toast`, `SegmentedTabs`, `SearchField`, `EmptyState`, `SettingsSection`, `ReadOnlyBanner`, `PaywallNotice` | done |
 | Landing screen (`src/app/(public)/index.tsx`) | done (Phase 1) |
@@ -35,7 +38,7 @@ Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_De
 | Session provider + guards (`(app)/_layout.tsx`, `(onboarding)/_layout.tsx`) | done |
 | Onboarding: welcome → business → unit/template → referral → done | done — creates the profile, seeds the chosen template, starts the 14-day trial, writes the P7 defaults |
 | Logo upload with client-side compression (`expo-image-manipulator`, 512px / 70%) | done — shared by onboarding and Settings |
-| 5-tab shell: Home · Customers · Projects · Due · Settings — docked deep-wine bar with an active pill (5 inline SVG icons, ~3 KB) | done |
+| 5-tab shell: Home · Customers · Projects · Due · Settings — docked forest-green bar with an active pill (5 inline SVG icons, ~3 KB) | done |
 | Home dashboard: display-size greeting + presence dot, trial card with **days left**, 4 textured stat tiles, quick actions, deliveries with inline status + view details, celebrations with 1-tap WhatsApp, recent customers | done |
 | Due tab grouped Overdue / Today / This week, overdue numerals | done — read-only until P8 nudges |
 | Customers tab | done (P4): CRUD, soft delete + restore, E.164, duplicate warning |
@@ -94,8 +97,12 @@ src/
     whatsapp/     # token renderer, validation, hooks
   data/           # types, Repository contract, mock (seed v2), WhatsApp defaults
   lib/            # date, phone, units, subscription, trash, clipboard, navigation
-  theme/          # tokens.ts (single source of truth)
+  theme/          # tokens.ts (single source of truth: colours, type, spacing, elevation)
+assets/
+  brand/mark.svg  # emblem source — npm run brand:icons regenerates every PNG
+  images/         # app icon, favicon, splash, Android layers, hero-tailoring.jpg
 public/           # index.html template, manifest, icons, _redirects
+scripts/          # render-brand-icons.js (Chrome rasteriser, no image dependency)
 ```
 
 ## Non-negotiables (from the plan)

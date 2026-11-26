@@ -6,39 +6,40 @@ import type { TextStyle, ViewStyle } from 'react-native';
  * Do not hard-code colours in screens; add a token here instead.
  */
 export const colors = {
-  // surfaces
-  canvas: '#FBF9F6',
-  backdrop: '#EDE7DF',
+  // surfaces — warm tailoring ivory (client reference, 26 Nov 2026)
+  canvas: '#F8F7F2',
+  backdrop: '#E7E6DF',
   surface: '#FFFFFF',
-  surfaceMuted: '#F3EEE8',
-  border: '#E8E1D9',
-  borderStrong: '#D8CEC3',
-  frameBorder: '#E2D9CE',
-  hairline: '#F2EBE3',
+  surfaceMuted: '#F4F2EA',
+  border: '#ECEBE4',
+  borderStrong: '#DCDAD0',
+  frameBorder: '#E2E0D5',
+  hairline: '#F0EFE8',
   highlight: '#FFFFFF',
-  canvasDeep: '#F6F1EA',
-  surfaceRaised: '#FFFDFB',
-  surfaceWell: '#FCF9F5',
+  canvasDeep: '#F1EFE6',
+  surfaceRaised: '#FAF9F5',
+  surfaceWell: '#FBFBF6',
+  sage: '#E6ECE4',
 
   // text
-  ink: '#14110F',
-  inkMuted: '#6B625B',
-  inkSubtle: '#9A9088',
+  ink: '#141A15',
+  inkMuted: '#4A554C',
+  inkSubtle: '#5F6A60',
   white: '#FFFFFF',
 
-  // brand
-  primary: '#7B2D43',
-  primaryPressed: '#63202F',
-  primaryDeep: '#4E1725',
-  primarySoft: '#F7E8EC',
-  primaryTint: '#FBF2F4',
+  // brand — DIOKS logo green + forest ink (client reference tokens)
+  primary: '#0C7A1B',
+  primaryPressed: '#096315',
+  primaryDeep: '#16301B',
+  primarySoft: '#E5F3E6',
+  primaryTint: '#F1F8F1',
   gold: '#C8A15A',
-  goldSoft: '#FBF6EC',
+  goldSoft: '#FBF5E8',
 
   // semantic
   success: '#1F7A5C',
   successSoft: '#E8F3EE',
-  warning: '#B4690E',
+  warning: '#8F540B',
   warningSoft: '#FBF0E2',
   danger: '#B3261E',
   dangerSoft: '#FCECEA',
@@ -52,17 +53,17 @@ export const colors = {
   whatsappDeep: '#128C7E',
 
   // skeleton shimmer
-  skeleton: '#EFE9E2',
-  skeletonHighlight: '#F7F3EE',
+  skeleton: '#EDEAE1',
+  skeletonHighlight: '#F7F5EE',
 
   // presence
-  online: '#3EA76A',
+  online: '#32D74B',
 } as const;
 
 export type ColorToken = keyof typeof colors;
 
 /**
- * Bottom tab bar — deep wine surface, lighter active pill, cream tints.
+ * Bottom tab bar — forest ink surface, logo-green active pill, ivory tints.
  * Docked flush to the phone frame: the frame's own `overflow: hidden` + 28px
  * radius is what rounds the bar's bottom corners, so no radius is set here.
  */
@@ -70,12 +71,12 @@ export const tabBarTheme = {
   background: colors.primaryDeep,
   activePill: colors.primary,
   activeTint: colors.canvas,
-  inactiveTint: 'rgba(251, 249, 246, 0.66)',
+  inactiveTint: 'rgba(248, 247, 242, 0.66)',
 } as const;
 
 /** Fine diagonal weave for paper-like surfaces. Very low contrast on purpose. */
 export const texture = {
-  line: 'rgba(123, 45, 67, 0.05)',
+  line: 'rgba(12, 122, 27, 0.045)',
   spacing: 7,
 } as const;
 
@@ -182,41 +183,41 @@ export const shadows: Record<
     shadowOffset: { width: 0, height: -4 },
     elevation: 6,
   },
-  /** Default resting depth for cards and list rows. */
+  /** Default resting depth for cards and list rows (reference `shadow-card`). */
   ambient: {
-    shadowColor: '#3B1F14',
-    shadowOpacity: 0.05,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    shadowColor: '#16301B',
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 3,
   },
-  /** Primary actions and brand marks — a wine-tinted lift. */
+  /** Primary actions and brand marks — the reference `shadow-cta` green glow. */
   brand: {
     shadowColor: colors.primary,
-    shadowOpacity: 0.24,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 6,
+    shadowOpacity: 0.3,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 8,
   },
   brandSoft: {
     shadowColor: colors.primary,
-    shadowOpacity: 0.14,
-    shadowRadius: 10,
+    shadowOpacity: 0.16,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 3,
+    elevation: 4,
   },
   /** Focus halo on inputs. */
   focus: {
     shadowColor: colors.primary,
-    shadowOpacity: 0.12,
-    shadowRadius: 10,
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 0 },
     elevation: 0,
   },
   /** Sticky chrome that floats above scrolling content. */
   top: {
-    shadowColor: '#3B1F14',
-    shadowOpacity: 0.07,
+    shadowColor: '#16301B',
+    shadowOpacity: 0.1,
     shadowRadius: 18,
     shadowOffset: { width: 0, height: -4 },
     elevation: 8,
@@ -240,23 +241,23 @@ export function alpha(hex: string, opacity: number) {
  */
 export const wash = {
   screen: {
-    top: 'rgba(123, 45, 67, 0.08)',
-    mid: 'rgba(123, 45, 67, 0.022)',
-    edge: 'rgba(251, 249, 246, 0)',
+    top: 'rgba(22, 48, 27, 0.045)',
+    mid: 'rgba(22, 48, 27, 0.012)',
+    edge: 'rgba(248, 247, 242, 0)',
   },
   hero: {
-    top: 'rgba(123, 45, 67, 0.15)',
-    mid: 'rgba(200, 161, 90, 0.05)',
-    edge: 'rgba(251, 249, 246, 0)',
+    top: 'rgba(22, 48, 27, 0.06)',
+    mid: 'rgba(200, 161, 90, 0.03)',
+    edge: 'rgba(248, 247, 242, 0)',
   },
   glow: {
-    center: 'rgba(123, 45, 67, 0.18)',
-    mid: 'rgba(123, 45, 67, 0.05)',
-    edge: 'rgba(123, 45, 67, 0)',
+    center: 'rgba(22, 48, 27, 0.16)',
+    mid: 'rgba(22, 48, 27, 0.05)',
+    edge: 'rgba(22, 48, 27, 0)',
   },
   heroGlow: {
-    center: 'rgba(123, 45, 67, 0.1)',
-    edge: 'rgba(123, 45, 67, 0)',
+    center: 'rgba(200, 161, 90, 0.08)',
+    edge: 'rgba(200, 161, 90, 0)',
   },
 } as const;
 

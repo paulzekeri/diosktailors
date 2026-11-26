@@ -11,9 +11,9 @@
 > | | |
 > |---|---|
 > | **Current phase** | **P7 ✅ complete (gate met 26 Nov 2026)** — next: **P8 · Due engine, WhatsApp send + local notifications** |
-> | **Built** | P0–P7 (P4, P5, P6, P7 ✅) — mock front end now covers customers, measurements, projects, compare, templates, settings, paywall, referral, export, trash and the danger zone |
+> | **Built** | P0–P7 (P4–P7 ✅) + **client brand identity (26 Nov 2026)** — mock front end covers customers, measurements, projects, compare, templates, settings, paywall, referral, export, trash and the danger zone |
 > | **Runs today** | `cd app && npm start` (Expo web + Expo Go). Mock data, 3 demo accounts |
-> | **Verified** | `npm run typecheck` clean · `npm test` 201/201 · `npm run build:web` exports · P7 flows driven end-to-end in headless Chrome |
+> | **Verified** | `npm run typecheck` clean · `npm test` 201/201 · `npm run build:web` exports · landing and app screens checked at 430px in headless Chrome |
 > | **Read next** | §7.1 (per-gate status) → §7.0b (session log + known gaps) → §7.2 P8 |
 >
 > **Rule:** status is ticked in §7.1 and logged in §7.0b **in the same commit that passes a gate**. A new session must be able to resume from this file alone — no memory, no chat history.
@@ -297,7 +297,10 @@ Google/Apple sign-in · referral credit payouts · Meta WhatsApp Cloud API · **
 
 ### 4.1 Direction
 
-**"Atelier, not admin panel."** The reference site (`tcn-ikd-transport`) gives the mechanics: a single 430px column, warm neutral canvas, calm cards, a fixed tab bar, no chrome, no clutter. DIOKS takes that skeleton and adds the emotional layer a fashion professional expects: a deep wine primary, warm paper background, generous type, and photography that is treated as the hero (customer portraits and design references are the content, not decoration).
+**"Atelier, not admin panel."** The reference site (`tcn-ikd-transport`) gives the mechanics: a single 430px column, warm neutral canvas, calm cards, a fixed tab bar, no chrome, no clutter. DIOKS takes that skeleton and adds the emotional layer a fashion professional expects: the client's green identity, a warm ivory canvas, generous display type, pill actions with line icons, and a blended hero photograph treated as the hero (customer portraits and design references are the content, not decoration).
+
+**Identity — 26 November 2026.** The client supplied the emblem (rounded green frame, serif D, two leaves, a dressmaker's mannequin and a measuring tape) and a full-page reference (`C:\diosktest\index.html`) built on it. That reference is the source of this palette, the hero-photo treatment, the icon set and the CTA geometry; §4.2 records its tokens. Because every screen reads `theme/tokens.ts` and none carries its own hex, the re-skin touched the token file plus three components (emblem, hero backdrop, button) — the rest of the app inherited it.
+
 
 Five rules that decide every screen:
 
@@ -313,23 +316,29 @@ Light theme only for MVP; tokens are structured so a `dark` map can be added in 
 
 | Token | Hex | Use | Contrast note |
 |---|---|---|---|
-| `canvas` | `#FBF9F6` | App background (warm paper) | — |
+| `canvas` | `#F8F7F2` | App background (tailoring ivory) | — |
+| `canvasDeep` | `#F1EFE6` | Lower gradient band, sticky footers | — |
 | `surface` | `#FFFFFF` | Cards, sheets, inputs | — |
-| `surfaceMuted` | `#F3EEE8` | Section headers, chips, skeletons | — |
-| `border` | `#E8E1D9` | Card borders, dividers | — |
-| `borderStrong` | `#D8CEC3` | Inputs, selected outlines | — |
-| `ink` | `#14110F` | Primary text | 16.6:1 on canvas ✅ |
-| `inkMuted` | `#6B625B` | Secondary text, labels | 5.6:1 ✅ |
-| `inkSubtle` | `#9A9088` | Placeholders, timestamps | 3.2:1 — **non-essential text only** |
-| `primary` | `#7B2D43` | Primary actions, active tab, links | 9.1:1 with white ✅ |
-| `primaryPressed` | `#63202F` | Pressed state | ✅ |
-| `primarySoft` | `#F7E8EC` | Primary tint backgrounds, badges | — |
-| `gold` | `#C8A15A` | **Decorative only** (wordmark rule, hero accents) | 2.2:1 — never for text |
-| `success` / `soft` | `#1F7A5C` / `#E8F3EE` | Completed, paid, saved | 4.9:1 ✅ |
-| `warning` / `soft` | `#B4690E` / `#FBF0E2` | Due soon, trial ending | 4.6:1 ✅ |
+| `surfaceMuted` | `#F4F2EA` | Section headers, chips, skeletons | — |
+| `surfaceRaised` | `#FAF9F5` | Feature card on the landing | — |
+| `sage` | `#E6ECE4` | Avatar discs on the landing | — |
+| `border` | `#ECEBE4` | Card borders, column dividers | — |
+| `borderStrong` | `#DCDAD0` | Inputs, trust-row rules | — |
+| `ink` | `#141A15` | Primary text | 16.5:1 on canvas ✅ |
+| `inkMuted` | `#4A554C` | Secondary text, lede | 7.3:1 ✅ |
+| `inkSubtle` | `#5F6A60` | Captions, timestamps | 5.3:1 ✅ |
+| `primary` | `#0C7A1B` | Logo green: CTAs, links, active tab, icons | 5.5:1 with white · 5.1:1 on canvas ✅ |
+| `primaryPressed` | `#096315` | Pressed state | ✅ |
+| `primaryDeep` | `#16301B` | Forest ink: headlines, tab bar, feature disc | 13.3:1 with ivory ✅ |
+| `primarySoft` | `#E5F3E6` | Mint pills/badges (`IN`, benefit numbers) | — |
+| `primaryTint` | `#F1F8F1` | Quietest brand wash | — |
+| `gold` | `#C8A15A` | **Decorative only** (settings card hairline) | 2.4:1 — never for text |
+| `success` / `soft` | `#1F7A5C` / `#E8F3EE` | Completed, paid, saved | 5.0:1 ✅ |
+| `warning` / `soft` | `#8F540B` / `#FBF0E2` | Due soon, trial ending | 5.4:1 ✅ |
 | `danger` / `soft` | `#B3261E` / `#FCECEA` | Destructive, overdue, expired | 6.2:1 ✅ |
 | `info` / `soft` | `#2F5DA8` / `#EAF0FA` | In progress, tips | 5.3:1 ✅ |
 | `violet` | `#4B3FA0` | Delivered (distinct from Completed) | 6.7:1 ✅ |
+| `online` | `#32D74B` | Presence dot (`IN` pill, home greeting) | decorative dot only |
 | `whatsapp` | `#25D366` | WhatsApp glyph/accent | decorative |
 | `whatsappDeep` | `#128C7E` | WhatsApp **button fill** (white text passes) | 4.9:1 ✅ |
 
@@ -746,6 +755,29 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 ### 7.0b Build log — what is actually done (newest first)
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
+
+#### 2026-11-26 (session 15) · Client brand identity — blended hero photo, exact emblem, reference tokens
+
+**Source:** the client's reference page (`C:\diosktest\index.html`, 611 lines) and its photograph `images/hero-tailoring.jpg`. Their logo is drawn inline in that page; their tokens are Tailwind `brand.*` values; their hero is a CSS `background-image` stack. This session reproduces all three in the app.
+
+**Shipped**
+
+- **`theme/tokens.ts` replaced with the reference palette** — logo green `#0C7A1B` / pressed `#096315`, forest ink `#16301B` (headlines, tab bar, feature disc), mint `#E5F3E6`, sage `#E6ECE4`, ivory `#F8F7F2` / `#F1EFE6`, `#FAF9F5` raised surface, `#32D74B` presence dot, forest-tinted card and CTA shadows, warm ivory washes. Contrast re-measured: ink 16.5:1, muted 7.3:1, subtle 5.3:1 (was 3.2), primary 5.5:1 with white / 5.1:1 on ivory, warning 5.4:1.
+- **`BrandMark` is now the client's own drawing** — rounded frame, serif D, two leaves with white veins, mannequin, wrapped tape with tick marks, all paths copied from their SVG (viewBox 0 0 120). `assets/brand/mark.svg` mirrors it and **`npm run brand:icons`** (Chrome as rasteriser, no image dependency) regenerates `icon.png` (1024), `favicon.png`, `splash-icon.png`, Android foreground/monochrome/background and `public/icons/192|512.png`. `app.json`, the manifest and `public/index.html` now use ivory `#F8F7F2`.
+- **`HeroBackdrop`** — the photograph (copied to `assets/images/hero-tailoring.jpg`, 496 KB) with the reference's two CSS gradients rebuilt as `react-native-svg` `LinearGradient` overlays: ivory 1 → 0.96 → 0.35 → 0 horizontally, and a vertical wash that dissolves the photo into the canvas before the body copy. Band height 355 + safe area, photo anchored right, decorative only.
+- **Landing rebuilt to the reference** (`(public)/index.tsx`, `Screen padded={false}` so the photo bleeds): 42px white logo tile + DIOKS/FashionSuite wordmark + hamburger sheet; 33/37 forest headline with the green italic *can’t* and the 56×3 rule; 15/23 lede; **56px pill CTA with fixed 24px slots** (rocket left, centred label, chevron right); **50px outlined pill** (1.5px green rule, ivory glass, eye icon); three-column trust row with hairlines and **filled** shield/bolt/lock glyphs; 24px measurement card (sage avatar, calendar meta, mint `IN` pill with the `#32D74B` dot, four 28px glyphs — mannequin, tape roll, hip outline, diagonal ruler — and 20px tabular values); forest feature card with the white scissors disc. Our numbered benefits and footer stay below the fold.
+- **`Button` extended**: `variant="outline"`, `size="lg"` (56 / 50), `pill`, `trailingIcon`, and the slot layout (`justify-content: space-between` with 24px icon slots so the label stays optically centred). App utility buttons keep their 14px radius.
+- **`icons.tsx` + 12 glyphs from the reference**: menu, chevron, rocket, eye, calendar, scissors, filled shield-check/bolt/lock, filled user, and the four measurement glyphs.
+
+**Verified**
+
+- `npm run typecheck` clean · `npm test` **201/201** · `npm run build:web` exports.
+- Headless Chrome at 430×932 @2×: landing (top, scrolled, menu), login, home, customers, settings, gallery — `.tmp-shots/brand-*.png`. The landing screenshot matches the reference's composition: photo blending right-to-left, two-line headline, both CTAs, trust row, card, feature card.
+- Fixed while checking: the CTA stacked vertically (a `Pressable` defaults to `column`, so the slot layout needed `flexDirection: 'row'`), and the photo wash was strengthened because the tape sat behind the second line of body copy.
+
+**Open:** the benefits block below the feature card is ours, not in the reference (easy to drop); the hero photograph's licence should be confirmed before public launch, and the 496 KB JPEG will be re-encoded to ≤120 KB in P12's image pipeline; native builds are not booted, so gradient/`contentPosition` behaviour is web-verified only.
+
+**Next session — unchanged: P8 · Due engine, WhatsApp send + notifications** (§7.0b session 14 has the hand-off detail).
 
 #### 2026-11-26 (session 14) · P7 closed — settings, paywall, referral, export, trash, danger zone
 
@@ -1638,7 +1670,7 @@ Enable RLS on all three and reuse the split-policy pattern from §9.2 (`business
 
 | ID | Decision | Recommended default | Blocks |
 |---|---|---|---|
-| D-01 | Brand palette + wordmark | Wine `#7B2D43` on warm paper `#FBF9F6`, gold accents decorative only (§4.2) | P1 (visual) |
+| D-01 | Brand palette + wordmark | **Superseded 26 Nov 2026:** client emblem + `#0C7A1B` logo green, forest ink `#16301B`, ivory `#F8F7F2`, mint `#E5F3E6`; hero is a blended photograph (§4.2). The wine `#7B2D43` selection of 14 Nov is kept here for history only | done |
 | D-02 | Typeface | Plus Jakarta Sans (OFL); Fraunces on landing only | P1 |
 | D-03 | MVP price + billing period | ₦2,500/month or ₦24,000/year (2 months free), 14-day trial | P13 only |
 | D-04 | Payment provider | Paystack (NGN, local cards, transfers, USSD) | P13 |
