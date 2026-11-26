@@ -29,6 +29,27 @@ export const reminderKeys = {
   due: (windowDays: number) => [...reminderKeys.all, 'due', windowDays] as const,
 };
 
+export const businessKeys = {
+  all: ['business'] as const,
+  detail: () => [...businessKeys.all, 'detail'] as const,
+};
+
+export const settingsKeys = {
+  all: ['settings'] as const,
+  detail: () => [...settingsKeys.all, 'detail'] as const,
+};
+
+export const whatsappKeys = {
+  all: ['whatsapp'] as const,
+  list: () => [...whatsappKeys.all, 'list'] as const,
+};
+
+export const referralKeys = {
+  all: ['referrals'] as const,
+  list: () => [...referralKeys.all, 'list'] as const,
+};
+
 export const subscriptionKeys = {
   all: ['subscription'] as const,
 };
+

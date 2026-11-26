@@ -193,3 +193,50 @@ export interface NewMeasurement {
   copiedFromVersion?: number;
   sourceRecordedAt?: string;
 }
+
+/** The six messages a tailor sends (screen 35). Bodies are editable per business. */
+export type WhatsAppTemplateKey =
+  | 'order_received'
+  | 'ready_for_pickup'
+  | 'delivery_reminder'
+  | 'measurement_reminder'
+  | 'birthday'
+  | 'anniversary';
+
+export interface WhatsAppTemplate {
+  id: string;
+  businessId: string;
+  key: WhatsAppTemplateKey;
+  label: string;
+  /** Supports `{{customer}} {{project}} {{date}} {{business}}`. */
+  body: string;
+  updatedAt: string;
+}
+
+/**
+ * Per-business preferences (screen 34). Units live on `BusinessProfile` and the
+ * default template on `Template.isDefault`, so they are not duplicated here.
+ */
+export interface BusinessSettings {
+  businessId: string;
+  remindersEnabled: boolean;
+  /** Local wall-clock time for due reminders, `HH:MM` (24-hour). */
+  reminderTime: string;
+  /** Light only in V1; modelled so a dark theme is a data change, not a migration. */
+  theme: 'light';
+  /** Set by the danger zone: account deletion is scheduled, never instant (P15 purges). */
+  deletionRequestedAt?: string;
+  updatedAt: string;
+}
+
+export type ReferralStatus = 'trial' | 'subscribed';
+
+/** A business that joined with this business's code (screen 37, credits descoped). */
+export interface Referral {
+  id: string;
+  referrerBusinessId: string;
+  inviteeBusinessName: string;
+  joinedAt: string;
+  status: ReferralStatus;
+}
+

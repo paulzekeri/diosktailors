@@ -114,7 +114,7 @@ export default function CustomersScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Recently deleted, ${deleted.data?.length}`}
-                onPress={() => router.push('/customers/deleted' as never)}
+                onPress={() => router.push('/trash' as never)}
                 style={styles.deletedLink}
               >
                 <AppText variant="caption" weight="semiBold" color={colors.inkMuted}>

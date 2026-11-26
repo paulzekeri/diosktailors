@@ -5,6 +5,13 @@ export * from './types';
 export * from './queryKeys';
 export { STANDARD_TEMPLATES } from './templates';
 export type { StarterTemplateKey } from './templates';
+export {
+  DEFAULT_WHATSAPP_TEMPLATES,
+  WHATSAPP_TOKENS,
+  WHATSAPP_TOKEN_HELP,
+  defaultWhatsAppTemplate,
+} from './whatsappTemplates';
+export type { WhatsAppTemplateDefault, WhatsAppToken } from './whatsappTemplates';
 export { RepositoryError, repositoryErrorCopy, toRepositoryError } from './repository';
 export type { ProjectFilter, Repository } from './repository';
 

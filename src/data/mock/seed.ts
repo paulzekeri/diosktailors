@@ -1,16 +1,26 @@
 import { addDaysISO } from '@/lib/date';
 
 import { CHILDREN_FIELDS, MEN_FIELDS, WOMEN_FIELDS } from '../templates';
+import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 import type {
   BusinessProfile,
+  BusinessSettings,
   Customer,
   Measurement,
   Project,
+  Referral,
   Subscription,
   Template,
+  WhatsAppTemplate,
 } from '../types';
 
-export const MOCK_VERSION = 1;
+/**
+ * Bump when the seeded shape changes: `hydrate()` compares this with the stored
+ * database and re-seeds rather than reading a row that no longer has the fields
+ * a screen expects. v2 adds settings, WhatsApp templates and referrals (P7).
+ */
+export const MOCK_VERSION = 2;
+
 
 export interface MockCredential {
   userId: string;
@@ -23,12 +33,16 @@ export interface MockDatabase {
   version: number;
   businesses: BusinessProfile[];
   subscriptions: Subscription[];
+  settings: BusinessSettings[];
+  whatsappTemplates: WhatsAppTemplate[];
+  referrals: Referral[];
   customers: Customer[];
   templates: Template[];
   measurements: Measurement[];
   projects: Project[];
   credentials: MockCredential[];
 }
+
 
 export const DEMO_PASSWORD = 'demo1234';
 
@@ -99,6 +113,41 @@ function project(
   };
 }
 
+function settingsFor(businessId: string): BusinessSettings {
+  return {
+    businessId,
+    remindersEnabled: true,
+    reminderTime: '08:00',
+    theme: 'light',
+    updatedAt: now(),
+  };
+}
+
+function whatsappTemplatesFor(businessId: string, updatedAt = now()): WhatsAppTemplate[] {
+  return DEFAULT_WHATSAPP_TEMPLATES.map((template) => ({
+    id: `wa_${businessId}_${template.key}`,
+    businessId,
+    key: template.key,
+    label: template.label,
+    body: template.body,
+    updatedAt,
+  }));
+}
+
+/**
+ * Every business gets the P7 defaults: one settings row and the six WhatsApp
+ * messages. Called from onboarding (`business.create`) and from the seed, so a
+ * brand-new signup and the demo accounts behave identically.
+ */
+export function seedBusinessDefaults(database: MockDatabase, businessId: string): void {
+  if (!database.settings.some((row) => row.businessId === businessId)) {
+    database.settings.push(settingsFor(businessId));
+  }
+  if (!database.whatsappTemplates.some((row) => row.businessId === businessId)) {
+    database.whatsappTemplates.push(...whatsappTemplatesFor(businessId));
+  }
+}
+
 export function createSeedDatabase(): MockDatabase {
   const b1: BusinessProfile = business({
     id: 'biz_adaeze',
@@ -138,6 +187,26 @@ export function createSeedDatabase(): MockDatabase {
     customer(6, b1.id, 'Yetunde Salami', '+2348066789012', { gender: 'female' }),
     customer(7, b2.id, 'Grace Okon', '+2348087890123', { gender: 'female' }),
     customer(8, b2.id, 'Halima Bello', '+2348038901234', { gender: 'female' }),
+    // Trash demo (P7): one row inside its final week, one freshly deleted.
+    customer(9, b1.id, 'Ifeoma Nwosu', '+2348012345678', { gender: 'female', deletedAt: stamp(-23) }),
+    customer(10, b1.id, 'Amaka Obi', '+2348098765432', { gender: 'female', deletedAt: stamp(-2) }),
+  ];
+
+  const referrals: Referral[] = [
+    {
+      id: 'ref_1',
+      referrerBusinessId: b1.id,
+      inviteeBusinessName: 'Nneka Stitches',
+      joinedAt: stamp(-24),
+      status: 'subscribed',
+    },
+    {
+      id: 'ref_2',
+      referrerBusinessId: b1.id,
+      inviteeBusinessName: 'Tola Bridals',
+      joinedAt: stamp(-6),
+      status: 'trial',
+    },
   ];
 
   const templates: Template[] = [
@@ -265,6 +334,9 @@ export function createSeedDatabase(): MockDatabase {
     version: MOCK_VERSION,
     businesses: [b1, b2],
     subscriptions,
+    settings: [settingsFor(b1.id), settingsFor(b2.id)],
+    whatsappTemplates: [...whatsappTemplatesFor(b1.id), ...whatsappTemplatesFor(b2.id)],
+    referrals,
     customers,
     templates,
     measurements,

@@ -73,6 +73,15 @@ export function useRestoreCustomer() {
   });
 }
 
+/** Trash → "Delete now": permanent, cascades the customer's records. */
+export function usePurgeCustomer() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => repo.customers.purge(id),
+    onSuccess: () => invalidateCustomers(client),
+  });
+}
+
 /** The Projects segment of the customer profile. */
 export function useCustomerProjects(customerId: string | undefined) {
   return useQuery({

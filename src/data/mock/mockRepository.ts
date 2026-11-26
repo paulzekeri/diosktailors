@@ -3,10 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { daysUntil, nextOccurrence, toISODate } from '@/lib/date';
 import { canTransition } from '@/lib/projectStatus';
 import { matchesCustomerQuery } from '@/lib/search';
+import { isSubscriptionActive } from '@/lib/subscription';
 import { RepositoryError, type ProjectFilter, type Repository } from '../repository';
 import type {
   AuthSession,
   BusinessProfile,
+  BusinessSettings,
   Customer,
   Measurement,
   NewBusinessProfile,
@@ -15,14 +17,18 @@ import type {
   NewProject,
   Project,
   ProjectStatus,
+  Referral,
   Reminder,
   SignInInput,
   SignUpInput,
   Subscription,
   Template,
+  WhatsAppTemplate,
 } from '../types';
-import { createSeedDatabase, MOCK_VERSION, type MockDatabase } from './seed';
+import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, type MockDatabase } from './seed';
 import { STANDARD_TEMPLATES } from '../templates';
+import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
+
 
 const DB_KEY = 'dioks.mock.db.v1';
 const SESSION_KEY = 'dioks.mock.session.v1';
@@ -104,22 +110,48 @@ function subscriptionFor(businessId: string): Subscription {
   return created;
 }
 
-function isSubscriptionActive(businessId: string): boolean {
-  const sub = subscriptionFor(businessId);
-  const now = Date.now();
-  if (sub.status === 'trialing') return new Date(sub.trialEndsAt).getTime() > now;
-  if (sub.status === 'active') {
-    return !sub.currentPeriodEnd || new Date(sub.currentPeriodEnd).getTime() > now;
-  }
-  return false;
+/** Settings row for a business, created on first read (mirrors a DB default row). */
+function settingsFor(businessId: string): BusinessSettings {
+  const database = requireDb();
+  const found = database.settings.find((row) => row.businessId === businessId);
+  if (found) return found;
+
+  const created: BusinessSettings = {
+    businessId,
+    remindersEnabled: true,
+    reminderTime: '08:00',
+    theme: 'light',
+    updatedAt: nowISO(),
+  };
+  database.settings.push(created);
+  return created;
+}
+
+/** The six messages, seeded from the domain defaults on first read. */
+function whatsappTemplatesFor(businessId: string): WhatsAppTemplate[] {
+  const database = requireDb();
+  const existing = database.whatsappTemplates.filter((row) => row.businessId === businessId);
+  if (existing.length > 0) return existing;
+
+  const created: WhatsAppTemplate[] = DEFAULT_WHATSAPP_TEMPLATES.map((template) => ({
+    id: uid('wa'),
+    businessId,
+    key: template.key,
+    label: template.label,
+    body: template.body,
+    updatedAt: nowISO(),
+  }));
+  database.whatsappTemplates.push(...created);
+  return created;
 }
 
 /** Mirrors the database rule: expired subscriptions may read, never write. */
 function assertWritable(businessId: string): void {
-  if (!isSubscriptionActive(businessId)) {
+  if (!isSubscriptionActive(subscriptionFor(businessId))) {
     throw new RepositoryError('subscription_expired');
   }
 }
+
 
 function sessionFor(userId: string, email: string, fullName: string): AuthSession {
   const database = requireDb();
@@ -276,6 +308,9 @@ export const mockRepository: Repository = {
         createdAt: nowISO(),
       });
 
+      // P7 defaults: preferences row + the six WhatsApp messages.
+      seedBusinessDefaults(database, created.id);
+
       await persistDb();
       session = { ...current, businessId: created.id, hasProfile: true };
       await persistSession();
@@ -308,6 +343,103 @@ export const mockRepository: Repository = {
       database.businesses[index] = updated;
       await persistDb();
       return updated;
+    },
+  },
+
+  settings: {
+    async get() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      return settingsFor(businessId);
+    },
+
+    async save(patch: Partial<BusinessSettings>) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+
+      const current = settingsFor(businessId);
+      const updated: BusinessSettings = { ...current, ...patch, businessId, updatedAt: nowISO() };
+      const index = database.settings.findIndex((row) => row.businessId === businessId);
+      if (index >= 0) database.settings[index] = updated;
+      else database.settings.push(updated);
+
+      await persistDb();
+      return updated;
+    },
+  },
+
+  whatsapp: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      return whatsappTemplatesFor(businessId);
+    },
+
+    async save(template: WhatsAppTemplate) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      whatsappTemplatesFor(businessId);
+
+      const saved: WhatsAppTemplate = { ...template, businessId, updatedAt: nowISO() };
+      const index = database.whatsappTemplates.findIndex(
+        (row) => row.businessId === businessId && row.key === template.key,
+      );
+      if (index >= 0) database.whatsappTemplates[index] = { ...database.whatsappTemplates[index], ...saved };
+      else database.whatsappTemplates.push(saved);
+
+      await persistDb();
+      return index >= 0 ? database.whatsappTemplates[index] : saved;
+    },
+  },
+
+  referrals: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      return database.referrals
+        .filter((referral) => referral.referrerBusinessId === businessId)
+        .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+    },
+  },
+
+  account: {
+    async requestDeletion() {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+
+      const current = settingsFor(businessId);
+      const index = database.settings.findIndex((row) => row.businessId === businessId);
+      const scheduledFor = toISODate(new Date(Date.now() + 30 * 86_400_000));
+      const updated: BusinessSettings = { ...current, deletionRequestedAt: nowISO(), updatedAt: nowISO() };
+      if (index >= 0) database.settings[index] = updated;
+      else database.settings.push(updated);
+
+      await persistDb();
+      return { scheduledFor };
+    },
+
+    async cancelDeletion() {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+
+      const current = settingsFor(businessId);
+      const index = database.settings.findIndex((row) => row.businessId === businessId);
+      const updated: BusinessSettings = { ...current, deletionRequestedAt: undefined, updatedAt: nowISO() };
+      if (index >= 0) database.settings[index] = updated;
+      else database.settings.push(updated);
+
+      await persistDb();
     },
   },
 
@@ -405,6 +537,29 @@ export const mockRepository: Repository = {
       return database.customers
         .filter((c) => c.businessId === businessId && c.deletedAt)
         .sort((a, b) => (b.deletedAt ?? '').localeCompare(a.deletedAt ?? ''));
+    },
+
+    /**
+     * "Delete now" (trash / danger zone). Cascades like the foreign keys will in
+     * P10: the customer's measurements and projects go with them. Live customers
+     * are refused — the bin is the only path to a permanent delete.
+     */
+    async purge(id: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+
+      const found = database.customers.find((c) => c.id === id && c.businessId === businessId);
+      if (!found) throw new RepositoryError('not_found');
+      if (!found.deletedAt) throw new RepositoryError('unknown', 'Customer must be in the trash first');
+
+      database.customers = database.customers.filter((c) => c.id !== id);
+      database.measurements = database.measurements.filter((m) => m.customerId !== id);
+      database.projects = database.projects.filter((p) => p.customerId !== id);
+
+      await persistDb();
     },
   },
 
@@ -718,6 +873,33 @@ export const mockRepository: Repository = {
       await hydrate();
       const businessId = requireBusinessId();
       return subscriptionFor(businessId);
+    },
+
+    /**
+     * Mock renewal — the paywall's "Renew" button. Deliberately bypasses
+     * `assertWritable` (a lapsed account must be able to pay). Phase 13 replaces
+     * this with Paystack + a signature-verified webhook that writes the same row.
+     */
+    async renew() {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+
+      const current = subscriptionFor(businessId);
+      const renewed: Subscription = {
+        ...current,
+        status: 'active',
+        planName: current.planName || 'MVP Regular',
+        currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      };
+
+      const index = database.subscriptions.findIndex((row) => row.businessId === businessId);
+      if (index >= 0) database.subscriptions[index] = renewed;
+      else database.subscriptions.push(renewed);
+
+      await persistDb();
+      return renewed;
     },
 
     async startCheckout() {

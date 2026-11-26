@@ -8,12 +8,14 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { CustomerForm } from '@/features/customers/CustomerForm';
 import { useCustomer, useDeleteCustomer, useUpdateCustomer } from '@/features/customers/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { toFormValues, toNewCustomer } from '@/features/customers/validation';
 import { colors, layout, radius, spacing } from '@/theme';
 
@@ -33,6 +35,9 @@ export default function EditCustomerScreen() {
   const [confirming, setConfirming] = useState(false);
 
   const initialValues = useMemo(() => (customer.data ? toFormValues(customer.data) : null), [customer.data]);
+  const readOnly = useReadOnly();
+
+  if (readOnly) return <PaywallNotice backTo={`/customers/${id ?? ''}`} />;
 
   if (customer.isLoading) {
     return (

@@ -15,6 +15,7 @@ import { Wash } from '@/components/ui/Wash';
 import { repositoryErrorCopy, toRepositoryError, type Measurement } from '@/data';
 import { useCustomer } from '@/features/customers/queries';
 import { useMeasurementVersions, useSaveMeasurementVersion } from '@/features/measurements/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { useTemplates } from '@/features/templates/queries';
 import { changedRows, compareSummary, compareVersions, summaryLabel } from '@/features/measurements/compare';
 import { formatLongDate, formatShortDate } from '@/lib/date';
@@ -35,6 +36,7 @@ export default function CompareVersionsScreen() {
   const versions = useMeasurementVersions(id);
   const templates = useTemplates();
   const saveVersion = useSaveMeasurementVersion();
+  const readOnly = useReadOnly();
 
   const [onlyChanged, setOnlyChanged] = useState(true);
   const [confirmRevert, setConfirmRevert] = useState(false);
@@ -207,11 +209,13 @@ export default function CompareVersionsScreen() {
               <Button
                 label={`Revert to v${before.version}`}
                 variant="secondary"
-                disabled={saveVersion.isPending}
+                disabled={saveVersion.isPending || readOnly}
                 onPress={() => setConfirmRevert(true)}
               />
               <AppText variant="caption" color={colors.inkSubtle} center>
-                Reverting saves v{before.version}’s values as a new version — the current one stays in history.
+                {readOnly
+                  ? 'Read-only — renew your subscription to save a reverted version.'
+                  : `Reverting saves v${before.version}’s values as a new version — the current one stays in history.`}
               </AppText>
             </View>
           </>

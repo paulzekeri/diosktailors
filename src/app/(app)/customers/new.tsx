@@ -2,10 +2,12 @@ import { Stack, useRouter } from 'expo-router';
 import { Fragment } from 'react';
 
 import { goBack } from '@/lib/navigation';
+import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { useToast } from '@/components/ui/Toast';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { CustomerForm } from '@/features/customers/CustomerForm';
 import { useCreateCustomer } from '@/features/customers/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { toNewCustomer } from '@/features/customers/validation';
 
 /**
@@ -16,6 +18,9 @@ export default function NewCustomerScreen() {
   const router = useRouter();
   const toast = useToast();
   const create = useCreateCustomer();
+  const readOnly = useReadOnly();
+
+  if (readOnly) return <PaywallNotice backTo="/customers" />;
 
   return (
     <Fragment>

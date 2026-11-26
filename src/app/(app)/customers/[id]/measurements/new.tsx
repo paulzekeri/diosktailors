@@ -17,6 +17,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MeasurementInput } from '@/components/ui/MeasurementInput';
+import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
@@ -25,6 +26,7 @@ import { repositoryErrorCopy, toRepositoryError, type TemplateField, type Unit }
 import { useCustomer } from '@/features/customers/queries';
 import { clearDraft, loadDraft, saveDraft } from '@/features/measurements/draftStore';
 import { useCurrentMeasurement, useSaveMeasurementVersion } from '@/features/measurements/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { useTemplates } from '@/features/templates/queries';
 import {
   convertDraft,
@@ -54,6 +56,7 @@ export default function NewMeasurementScreen() {
   const current = useCurrentMeasurement(customerId);
   const templates = useTemplates();
   const saveVersion = useSaveMeasurementVersion();
+  const readOnly = useReadOnly();
 
   const fields = useMemo<TemplateField[]>(() => templates.data?.[0]?.fields ?? [], [templates.data]);
   const sections = useMemo(() => groupFields(fields), [fields]);
@@ -173,6 +176,8 @@ export default function NewMeasurementScreen() {
     void saveDraft(customerId, draft, unit);
     toast.show({ message: 'Draft saved on this device' });
   }
+
+  if (readOnly) return <PaywallNotice backTo={`/customers/${customerId ?? ''}`} />;
 
   return (
     <View style={styles.page}>

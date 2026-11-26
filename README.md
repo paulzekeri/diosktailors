@@ -19,9 +19,9 @@ On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
 
 > **Typed routes gotcha:** after adding or renaming a route file, run `npm start` once — Expo regenerates `.expo/types/router.d.ts`. Until then `npm run typecheck` reports valid new paths as type errors.
 
-## What exists today (P0–P3, mock data)
+## What exists today (P0–P7, mock data)
 
-Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P4 ✅ complete (gate met)** — customers CRUD + soft delete/restore, measurements with versions and drafts. Next: **P5 · Projects + status flow**.
+Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P7 ✅ complete (gate met 26 Nov 2026)** — settings, paywall, referral, export, trash and the danger zone, with read-only enforced in the UI. Next: **P8 · Due engine, WhatsApp send + notifications**.
 
 | Area | State |
 |---|---|
@@ -29,12 +29,12 @@ Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_De
 | `app.json`: SPA output (`web.output: "single"`), scheme `dioksfashionsuite`, bundle IDs | done |
 | Design tokens (`src/theme/tokens.ts`) — colour, type, spacing, radius, elevation (e0–e3 + ambient/brand/focus/top depth), ambience washes, motion | done |
 | Phone shell `AppFrame` — 430px max, centred frame on desktop, full-bleed on phones, backdrop glow | done |
-| Components: `AppText`, `Button`, `Card`, `StatusPill`, `Avatar`, `Screen`, `Wash`, `BrandMark`, `TextField`, `Checkbox`, `Stepper` | done |
+| Components: `AppText`, `Button`, `Card`, `StatusPill`, `Avatar`, `Screen`, `Wash`, `BrandMark`, `TextField`, `Checkbox`, `Stepper`, `Skeleton`, `Sheet`, `ConfirmDialog`, `Toast`, `SegmentedTabs`, `SearchField`, `EmptyState`, `SettingsSection`, `ReadOnlyBanner`, `PaywallNotice` | done |
 | Landing screen (`src/app/(public)/index.tsx`) | done (Phase 1) |
 | Auth: login / register / forgot / reset (`src/app/(auth)`) | done — Phase 2, mock accounts |
 | Session provider + guards (`(app)/_layout.tsx`, `(onboarding)/_layout.tsx`) | done |
-| Onboarding: welcome → business → unit/template → referral → done | done — creates the profile, seeds the chosen template, starts the 14-day trial |
-| Logo upload with client-side compression (`expo-image-manipulator`, 512px / 70%) | done |
+| Onboarding: welcome → business → unit/template → referral → done | done — creates the profile, seeds the chosen template, starts the 14-day trial, writes the P7 defaults |
+| Logo upload with client-side compression (`expo-image-manipulator`, 512px / 70%) | done — shared by onboarding and Settings |
 | 5-tab shell: Home · Customers · Projects · Due · Settings — docked deep-wine bar with an active pill (5 inline SVG icons, ~3 KB) | done |
 | Home dashboard: display-size greeting + presence dot, trial card with **days left**, 4 textured stat tiles, quick actions, deliveries with inline status + view details, celebrations with 1-tap WhatsApp, recent customers | done |
 | Due tab grouped Overdue / Today / This week, overdue numerals | done — read-only until P8 nudges |
@@ -42,12 +42,20 @@ Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_De
 | Projects tab + detail | done (P5): five filters, status machine enforced in the data layer, new/edit job, reopen, archive by year, attachments |
 | Measurement compare | done (P6): changed-only diffs with unit-aware deltas, revert saves a new version with provenance |
 | Templates | done (P6): list + editor — rename keeps the field id, custom fields (`custom_<slug>`), reorder, delete |
-| Settings: business card, subscription, referral code, sign out | done — editable settings in Phase 7 |
-| Mock repository: auth, business, customers, measurements, templates, projects, reminders, subscription | done — AsyncStorage-persisted, 350–700 ms latency, expiry gate |
+| Settings hub | done (P7): studio / plan / data sections, derived subscription state, read-only banner when expired |
+| Business profile (settings) | done (P7): same form as onboarding plus logo replace, saves through `repo.business.save` |
+| Preferences | done (P7): unit, default template, reminders on/off + time, theme disabled with copy |
+| WhatsApp messages | done (P7): six editable messages, four tokens, live preview with sample customer, restore default |
+| Subscription + paywall | done (P7): status/dates/inclusions, mock renewal, paywall with read-only reassurance (`/paywall`) |
+| Referral | done (P7): code, WhatsApp invite, copy, joined list, credit card stating the descope |
+| Export | done (P7): scope, format, email target, preparing → ready (real file in P15) |
+| Recently deleted (`/trash`) | done (P7): 30-day countdown, restore, delete now |
+| Danger zone | done (P7): sign out everywhere, purge the bin, delete account with typed confirmation and a cancellable scheduled state |
+| Read-only mode | done (P7): `useReadOnly()` gates every write screen (paywall notice), action buttons disable, repository rejects writes |
+| Mock repository: auth, business, settings, whatsapp, referrals, account, customers, measurements, templates, projects, reminders, subscription | done — AsyncStorage-persisted, 350–700 ms latency, expiry gate, `MOCK_VERSION` 2 |
 | Component gallery (`/dev/gallery`) | done — used for design review |
 | PWA manifest, icons, `_redirects`, `vercel.json` | done |
 | Email verification screen | Phase 11 (needs real Supabase email confirmation) |
-| Customer / measurement / project screens | Phase 4–6 |
 
 ## Demo accounts (mock data)
 
@@ -55,8 +63,8 @@ Password for all three: `demo1234`
 
 | Email | What it shows |
 |---|---|
-| `adaeze@dioks.app` | Active studio, 9-day trial, 6 customers, 8 projects, 2 measurement versions |
-| `expired@dioks.app` | Expired subscription — writes are rejected by the repository (read-only demo) |
+| `adaeze@dioks.app` | Active studio, 9-day trial, 6 customers, 8 projects, 2 measurement versions, 2 customers in the trash (7 and 28 days left), 2 referrals, 6 WhatsApp messages |
+| `expired@dioks.app` | Expired subscription — the whole UI is read-only (paywall notice on every write screen), the repository rejects writes, and **Renew** on the paywall restores editing |
 | `new@dioks.app` | No business profile yet — run the full onboarding flow (business → unit/template → referral → done) |
 
 After onboarding, the dashboard shows the seeded studio data; a brand-new signup starts with empty states instead.
@@ -70,9 +78,22 @@ Reset the demo data at any time from a dev build with `resetMockDatabase()` (`sr
 ```
 src/
   app/            # expo-router routes: (public), (auth), (app), (admin), dev
+    (app)/settings/   # business, preferences, whatsapp-templates, subscription,
+                      # referral, export, danger
+    (app)/trash.tsx   # 30-day recycle bin (customers/deleted redirects here)
+    (app)/paywall.tsx # expired state + mock renewal
   components/
     layout/       # AppFrame, Screen
-    ui/           # AppText, Button, Card, StatusPill, Avatar, Wash, BrandMark, …
+    ui/           # AppText, Button, Card, StatusPill, Avatar, Wash, BrandMark,
+                  # SettingsSection, ReadOnlyBanner, PaywallNotice, …
+  features/
+    business/     # profile schema + the form onboarding and settings share
+    customers/ measurements/ projects/ templates/
+    settings/     # business, preferences, referral, account hooks
+    subscription/ # phase/read-only hooks + paywall copy
+    whatsapp/     # token renderer, validation, hooks
+  data/           # types, Repository contract, mock (seed v2), WhatsApp defaults
+  lib/            # date, phone, units, subscription, trash, clipboard, navigation
   theme/          # tokens.ts (single source of truth)
 public/           # index.html template, manifest, icons, _redirects
 ```

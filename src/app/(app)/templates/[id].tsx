@@ -16,6 +16,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
 import { repositoryErrorCopy, toRepositoryError, type FieldGroup, type Template, type TemplateField } from '@/data';
 import { useSaveTemplate, useTemplate } from '@/features/templates/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import {
   createField,
   moveField,
@@ -50,6 +51,7 @@ export default function TemplateEditorScreen() {
 
   const { data: template, isLoading, isError, error, refetch } = useTemplate(id);
   const save = useSaveTemplate();
+  const readOnly = useReadOnly();
 
   const [draft, setDraft] = useState<Template | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -254,7 +256,12 @@ export default function TemplateEditorScreen() {
 
       {draft ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
-          <Button label="Save template" loading={save.isPending} onPress={persist} />
+          <Button label="Save template" loading={save.isPending} disabled={readOnly} onPress={persist} />
+          {readOnly ? (
+            <AppText variant="caption" color={colors.inkMuted} center>
+              Read-only — renew your subscription to save template changes.
+            </AppText>
+          ) : null}
         </View>
       ) : null}
 

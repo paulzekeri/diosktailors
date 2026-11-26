@@ -9,6 +9,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
@@ -17,6 +18,7 @@ import { Wash } from '@/components/ui/Wash';
 import { ProjectsIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError, type Attachment } from '@/data';
 import { useProject, useUpdateProject } from '@/features/projects/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import {
   ATTACHMENT_LIMIT,
   addAttachment,
@@ -43,6 +45,7 @@ export default function AttachmentsScreen() {
 
   const project = useProject(id);
   const update = useUpdateProject(id ?? '');
+  const readOnly = useReadOnly();
 
   const [selected, setSelected] = useState<Attachment | null>(null);
   const [caption, setCaption] = useState('');
@@ -95,6 +98,8 @@ export default function AttachmentsScreen() {
       setPicking(false);
     }
   }
+
+  if (readOnly) return <PaywallNotice backTo={`/projects/${id ?? ''}`} />;
 
   return (
     <View style={styles.page}>

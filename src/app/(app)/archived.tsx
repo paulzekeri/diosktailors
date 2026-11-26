@@ -15,6 +15,7 @@ import { Wash } from '@/components/ui/Wash';
 import { ProjectsIcon } from '@/components/ui/icons';
 import { useCustomers } from '@/features/customers/queries';
 import { useProjects, useSetProjectStatus } from '@/features/projects/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { actionsFor } from '@/lib/projectStatus';
 import { formatShortDate } from '@/lib/date';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
@@ -34,6 +35,7 @@ export default function ArchivedScreen() {
   const archived = useProjects('archived');
   const customers = useCustomers('');
   const setStatus = useSetProjectStatus();
+  const readOnly = useReadOnly();
 
   const [term, setTerm] = useState('');
   const debounced = useDebouncedValue(term, 250);
@@ -167,9 +169,11 @@ export default function ArchivedScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Reopen ${project.name}`}
+                    accessibilityState={{ disabled: readOnly }}
+                    disabled={readOnly}
                     onPress={() => setPending(project)}
                     hitSlop={8}
-                    style={styles.reopen}
+                    style={[styles.reopen, readOnly && styles.reopenDisabled]}
                   >
                     <AppText variant="caption" weight="semiBold" color={colors.primary}>
                       Reopen
@@ -215,4 +219,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: layout.rowHeight },
   rowCopy: { flex: 1, gap: spacing.xxs },
   reopen: { minHeight: layout.touchTarget, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  reopenDisabled: { opacity: 0.4 },
 });

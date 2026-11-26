@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { ReadOnlyBanner } from '@/components/ui/ReadOnlyBanner';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { useToast } from '@/components/ui/Toast';
@@ -18,6 +19,7 @@ import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useCustomer } from '@/features/customers/queries';
 import { useCurrentMeasurement } from '@/features/measurements/queries';
 import { useProject, useSetProjectStatus } from '@/features/projects/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { actionsFor, daysLate, isClosed, isOverdue, pillStatus, type StatusAction } from '@/lib/projectStatus';
 import { attachmentCountLabel } from '@/features/projects/attachments';
 import { daysUntil, dueLabel, formatLongDate } from '@/lib/date';
@@ -39,6 +41,7 @@ export default function ProjectDetailScreen() {
   const customer = useCustomer(project.data?.customerId);
   const measurement = useCurrentMeasurement(project.data?.customerId);
   const setStatus = useSetProjectStatus();
+  const readOnly = useReadOnly();
 
   const [pending, setPending] = useState<StatusAction | null>(null);
 
@@ -110,7 +113,8 @@ export default function ProjectDetailScreen() {
             accessibilityLabel="Edit this job"
             onPress={() => router.push(`/projects/${id}/edit` as never)}
             hitSlop={10}
-            style={styles.back}
+            disabled={readOnly}
+            style={[styles.back, readOnly && styles.backDisabled]}
           >
             <AppText variant="label" weight="semiBold" color={colors.primary}>
               Edit
@@ -270,7 +274,12 @@ export default function ProjectDetailScreen() {
               </Card>
             ) : null}
 
-            {actions.length > 0 ? (
+            {readOnly ? (
+              <ReadOnlyBanner
+                onRenew={() => router.push('/settings/subscription' as never)}
+                message="Reading this job is fine. Renew to move it through the status flow."
+              />
+            ) : actions.length > 0 ? (
               <View style={styles.actions}>
                 {primary ? (
                   <Button
@@ -316,6 +325,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: layout.gutter, gap: spacing.lg },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { minHeight: layout.touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+  backDisabled: { opacity: 0.4 },
   loading: { gap: spacing.lg },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   titleCopy: { flex: 1, gap: spacing.xxs },

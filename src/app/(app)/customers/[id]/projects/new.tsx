@@ -5,12 +5,14 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { goBack } from '@/lib/navigation';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
+import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { useToast } from '@/components/ui/Toast';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useCustomer } from '@/features/customers/queries';
 import { useCurrentMeasurement } from '@/features/measurements/queries';
 import { ProjectForm } from '@/features/projects/ProjectForm';
 import { useCreateProject } from '@/features/projects/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { EMPTY_PROJECT_FORM, toNewProject } from '@/features/projects/validation';
 import { addDaysISO, formatLongDate } from '@/lib/date';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -28,7 +30,10 @@ export default function NewProjectScreen() {
   const customer = useCustomer(customerId);
   const measurement = useCurrentMeasurement(customerId);
   const create = useCreateProject();
+  const readOnly = useReadOnly();
   const [linkMeasurement, setLinkMeasurement] = useState(true);
+
+  if (readOnly) return <PaywallNotice backTo={`/customers/${customerId ?? ''}`} />;
 
   const linkedVersion = measurement.data
     ? `Version ${measurement.data.version} · ${measurement.data.unit === 'inches' ? 'inches' : 'cm'}`

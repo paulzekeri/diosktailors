@@ -6,15 +6,15 @@
 **Companions:** `prd.txt` (v1.0), `pcd.txt` (v1.0), `srf.txt` (v1.0, incomplete), `DIOKS_FashionSuite_Master_Build_Spec.md`, **`DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md`** (approved deferral register)
 **Execution rule of this document:** the client approves the **entire mock-data front end (Phases 0–9)** before **any** backend wiring begins (Phase 10+).
 
-> ### BUILD STATUS — last updated 16 Nov 2026
+> ### BUILD STATUS — last updated 26 Nov 2026
 >
 > | | |
 > |---|---|
-> | **Current phase** | **P6 ✅ complete (gate met 17 Nov 2026)** — next: **P7 · Settings, paywall, referral & export UI** |
-> | **Built** | P0–P6 (P4, P5, P6 ✅) — mock front end covers customers, measurements, projects, compare and templates |
+> | **Current phase** | **P7 ✅ complete (gate met 26 Nov 2026)** — next: **P8 · Due engine, WhatsApp send + local notifications** |
+> | **Built** | P0–P7 (P4, P5, P6, P7 ✅) — mock front end now covers customers, measurements, projects, compare, templates, settings, paywall, referral, export, trash and the danger zone |
 > | **Runs today** | `cd app && npm start` (Expo web + Expo Go). Mock data, 3 demo accounts |
-> | **Verified** | `npm run typecheck` clean · `npm test` 153/153 · `npm run build:web` exports |
-> | **Read next** | §7.1 (per-gate status) → §7.0b (session log + known gaps) → §7.2 P7 |
+> | **Verified** | `npm run typecheck` clean · `npm test` 201/201 · `npm run build:web` exports · P7 flows driven end-to-end in headless Chrome |
+> | **Read next** | §7.1 (per-gate status) → §7.0b (session log + known gaps) → §7.2 P8 |
 >
 > **Rule:** status is ticked in §7.1 and logged in §7.0b **in the same commit that passes a gate**. A new session must be able to resume from this file alone — no memory, no chat history.
 
@@ -747,6 +747,43 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
 
+#### 2026-11-26 (session 14) · P7 closed — settings, paywall, referral, export, trash, danger zone
+
+**Shipped**
+
+- **Data layer grew the three P7 entities** (`types.ts`, `repository.ts`): `BusinessSettings` (reminders on/off, `HH:MM` reminder time, light-only theme, `deletionRequestedAt`), `WhatsAppTemplate` (6 keys, editable body) and `Referral` (invitee business, joined date, trial/subscribed). New repository namespaces `settings`, `whatsapp`, `referrals`, `account` (`requestDeletion` / `cancelDeletion`), plus `customers.purge(id)` and `subscription.renew()`. `MOCK_VERSION` → **2**, so a stored v1 database re-seeds instead of half-loading the new shape.
+- **`src/lib/subscription.ts` + 13 tests** — one rule for the data layer and the UI: `subscriptionPhase()` turns a stored `trialing` row whose end date has passed into **expired**, `isSubscriptionActive()` gates writes, `subscriptionDaysLeft` counts calendar days, `subscriptionKeyDate` returns the date that matters. The mock's write gate now calls the same function (the old private copy is gone), and `subscription.renew()` deliberately bypasses it — a lapsed account must be able to pay.
+- **`src/lib/trash.ts` + 8 tests** — `TRASH_RETENTION_DAYS = 30`, `trashExpiresOn`, `trashDaysLeft`, `trashExpiryLabel` (“Deletes today / tomorrow / 7 days left”), `isExpiring` (final week) and `trashSummary`. The trash screen and the danger zone read the same arithmetic, and `requestDeletion()` schedules +30 days from the same constant.
+- **`features/business/validation.ts` + `BusinessProfileForm` + 10 tests** — onboarding profile (screen 10) and Settings → Business profile (33) now render **the same form** and validate through the same zod schema; the 279-line duplicate is gone. `toBusinessProfilePatch` clears optional fields instead of storing empty strings.
+- **`features/whatsapp/templates.ts` + 8 tests, `data/whatsappTemplates.ts`** — the six shipped messages and their tokens (`{{customer}} {{project}} {{date}} {{business}}`). `renderTemplate` leaves a token **visible** when its value is missing (never “Hello !”) and never deletes unknown tokens; `validateTemplateBody` rejects typos by name (min 10 / max 480 chars) and accepts every shipped default.
+- **Screens** (all with loading, empty and error states): `(tabs)/settings` rewritten as the hub (studio / plan / data sections, plan row reads the derived phase); `settings/business`; `settings/preferences` (unit saved to the business, default template by `isDefault`, reminders row as one 44px switch, time sheet 07:00–20:00, theme disabled with copy); `settings/whatsapp-templates` (list + editor sheet with token chips, live preview, restore default); `settings/subscription` (status, dates, inclusions, mock renewal, account summary, payment placeholder); `settings/referral` (selectable code, WhatsApp invite, copy with a native fallback message, joined list, credit card that states credits are descoped); `settings/export` (scope, format, email target, preparing → ready); `settings/danger` (sign out everywhere, purge the bin, delete account with typed business name and a scheduled state that can be cancelled); `(app)/trash` (30-day countdowns, restore, delete now); `(app)/paywall` (expired/active states, renewal, read-only reassurance). `customers/deleted.tsx` is now a redirect to `/trash`, and the customers-tab shortcut points there.
+
+- **Read-only is enforced in the UI, not just the repository.** `useReadOnly()` (react-query over `repo.subscription.get()`) drives: a `PaywallNotice` replacing the whole form on new customer, edit customer, measurement entry, new job, edit job and attachments; a `ReadOnlyBanner` plus disabled Edit on project detail; a disabled Save in the template editor; disabled Reopen in the archive; a disabled Revert on compare; disabled restore/delete in the trash and danger zone; a banner on the settings hub. The repository still rejects the write, so a missed path fails safe with `subscription_expired` copy.
+- **Paywall words come from one module** (`features/subscription/copy.ts`) — the banner, the blocked-write notice and the paywall screen cannot diverge.
+- **Seed (demo data):** two soft-deleted customers (23 and 2 days old → “7 days left” and “28 days left”), two referrals for Adaeze (`Tola Bridals` on trial, `Nneka Stitches` subscribed), one settings row and six messages per business.
+
+**Verified in the browser** (CDP against the exported `dist/`, signed in through the mock session key):
+
+| Check | Result |
+|---|---|
+| Settings hub (Adaeze) | business card, `Free trial · 9 days left`, `Trial ends 5 Dec 2026`, `3 templates`, `6 templates`, `Recently deleted 2`, Phase 7 footer |
+| Business profile | prefilled name/WhatsApp (`Saved as 0803 123 4567`), logo row, extra-details drawer, `Save changes` |
+| Preferences | unit Inches → **centimetres persisted in AsyncStorage** (`preferredUnit=cm`) and back; tapping the reminders row → `remindersEnabled=false` and the hub then reads **`Inches · reminders off`**; the time row is disabled while off; re-enabled → sheet → **`18:00` persisted** |
+| WhatsApp messages | six messages with their copy; editor sheet showed `79 of 480 characters`, the four token chips and the preview **“Happy birthday Bola! Wishing you a beautiful year ahead. — Adaeze Couture”** |
+| Subscription | `FREE TRIAL · MVP Regular · 9 days left`, ₦2,500 placeholder (D-03), inclusions, `Add another 30 days`, account rows |
+| Referral | `DIOKS-ADAE`, share/copy, **₦0.00 with the descope note**, `Tola Bridals — On trial`, `Nneka Stitches — Subscribed` |
+| Export | `6 customers · 8 projects`, delivered to `adaeze@dioks.app`; tap → **`READY · Sent to adaeze@dioks.app`** |
+| Trash | `Amaka Obi — 28 days left`, `Ifeoma Nwosu — 7 days left` |
+| Danger zone | `Delete 2 now` → confirm `Delete 2 permanently?` → **`Nothing to delete`**, toast `2 deleted permanently`; store went 10 → 8 customers / 0 deleted; `/trash` showed the empty state |
+| Expired account (`expired@dioks.app`) | hub shows the read-only banner and `Expired · read-only`; customers list stays readable (2 customers); **`/customers/new` renders the paywall notice, no form**; paywall shows `EXPIRED`, ₦2,500 and the three reassurance lines |
+| Renewal | `Renew subscription` on the paywall → **`ACTIVE · Paid until 26 Dec 2026`** + `Subscription renewed for 30 days` |
+
+`npm run typecheck` clean · `npm test` **201/201** (was 153) · `npm run build:web` exports.
+
+**P7 gate: met.** Open, deliberately: export is simulated (the Edge Function, zip and signed link are P15); notifications are a saved preference only (device scheduling is P8); clipboard on native returns false and the screen says “long-press to copy” instead of adding `expo-clipboard` early; referral credit is a stated ₦0.00, not a working ledger (P13B is descoped); “sign out everywhere” ends the single mock session.
+
+**Next session — start here: P8 · Due engine, WhatsApp send + notifications** (§7.2): timezone-aware due windows over deliveries, follow-ups, birthdays and anniversaries, the Due tab reading the engine, the notification permission flow + local scheduling of the nearest 20, and `openWhatsApp()` using the six saved messages with the token renderer and a preview sheet. `reminders.due(windowDays)` already returns deliveries plus celebrations; `renderTemplate` / `SAMPLE_TEMPLATE_VALUES` and `business.settings.reminderTime` are the pieces to build on.
+
 #### 2026-11-16 (session 13) · Fix — back/close did nothing on a deep link
 
 **Reported:** opening `http://localhost:8081/customers/cus_1/measurements/new` directly (or refreshing on it) left the `← Back` button dead.
@@ -955,19 +992,19 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 - Landing (`(public)/index`); auth (`(auth)` login · register · forgot · reset, 3 mock accounts); onboarding (`(onboarding)` welcome → business → unit/template → referral → done); 5-tab shell + dashboard and read-only Customers/Projects/Due tabs. 20 screen files.
 - Mock repository (`src/data/mock/mockRepository.ts` — AsyncStorage, 350–700 ms latency, expiry gate) implements the **entire** `Repository` interface: customers CRUD + `softDelete` / `restore` / `listDeleted`, `measurements.saveVersion` / `setCurrent`, projects, templates, reminders, subscription. The 18 women's/men's measurement fields already exist in `src/data/templates.ts`.
 - **Fixed:** tab-bar labels were clipped on web. `Label` renders `<Text numberOfLines={1}>` → RNW sets `overflow: hidden`, and that text is a *shrinkable* flex child; the 64px bar's padding stack left 37px for 28px of icon slot + ~14px of line box, so the label shrank to 9px and lost its baseline. Padding trimmed in `(app)/(tabs)/_layout.tsx` (4/4 instead of 6/6, item padding removed). Verified by CDP geometry + 3× screenshots: 13px label box at 360×780, 430×932 and 1440×900.
-- `npm run typecheck` clean · `npm test` 29/29 (date, phone, auth validation) · `npm run build:web` exports to `dist/`.
+- `npm run typecheck` clean · `npm test` **201/201** · `npm run build:web` exports to `dist/`.
 
-**Known gaps — do not assume these exist**
+**Known gaps — do not assume these exist** *(refreshed at P7; the live status is the BUILD STATUS box, §7.1 and the newest §7.0b entry)*
 
 - **No CI.** `.github/` is absent and `eslint` is not installed, although `npm run lint` is scripted. No Vercel link, no preview URL. iOS/Android have never been booted on a device.
-- **11 of the 24 P1 components.** Missing: `Skeleton`, `Sheet`/`ConfirmDialog`, `Toast`, `SegmentedTabs`, `SearchField`, `EmptyState`.
-- `zod` is a dependency but **never imported**; there is no `src/lib/units.ts` (in↔cm, fractions).
-- **No hooks layer:** screens call `repo.*` directly inside `useFocusEffect`, which breaks `screen → hook → repository`. The react-query provider exists and is unused.
+- **Shared components:** `Skeleton`, `Sheet`, `ConfirmDialog`, `Toast`, `SegmentedTabs`, `SearchField`, `EmptyState`, `SettingsSection`, `ReadOnlyBanner`, `PaywallNotice`, `MeasurementInput` all exist. Still missing: a real date picker (dates are typed or preset), drag-to-reorder (templates use ↑/↓) and list virtualisation (`FlashList`).
+- `zod` is imported by every form (customers, measurements, projects, templates, business profile, WhatsApp bodies); `src/lib/units.ts` exists (in↔cm, eighths, tolerant parsing) and `src/lib/subscription.ts` / `trash.ts` hold the P7 rules.
+- **Hooks layer:** customers, measurements, projects, templates, settings, subscription and WhatsApp read through react-query. The home dashboard and the Due tab still call `repo.*` inside `useFocusEffect` — P8 rewrites Due around the engine and brings Home with it.
 - No `@testing-library/react-native`, no `@shopify/flash-list`, no Playwright.
 - Landing has **no pricing block**; there is **no email-verification screen** (deferred to P11).
-- `.tmp-shots/` is an untracked scratch harness (CDP screenshots, `measure-tabs.js` geometry probe).
+- `.tmp-shots/` is a local, git-ignored CDP harness (screenshots + `probe-p7*.js`), not part of the build.
 
-**Next session — start here.** P4 foundations, in this order: `src/lib/units.ts` + tests → zod schemas for customer/measurement → `src/features/customers/queries.ts` (react-query over `Repository`) → the missing UI primitives → then the six P4 routes (§7.2 P4; §5 screens 15, 19–24). Remember the typed-routes gotcha: run `npm start` once after adding a route file, or `npm run typecheck` flags valid paths.
+**Next session — start here.** See the newest §7.0b entry (session 14): **P8 · Due engine, WhatsApp send + local notifications**. Remember the typed-routes gotcha: run `npm start` once after adding a route file, or `npm run typecheck` flags valid new paths as errors.
 
 ### 7.1 Overview
 
@@ -980,7 +1017,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P4 | Customers + measurements | 6 | Create/read/update/soft-delete customer; 18-field measurement entry; version history with persistence | ✅ **gate met 17 Nov 2026** — create · read · update · soft-delete + restore · 18-field entry · versioned history all verified in-browser. Open (not gate): 500-row perf unmeasured, standalone `[id]/measurements` route deferred to P6 |
 | P5 | Projects + status flow | 5 | Full status machine with confirmations; attachments; archive; overdue derivation | ✅ **gate met 17 Nov 2026** — 6-move machine (12 tests + enforced in the mock), filtered list, detail with confirmations, new/edit job, attachments grid (add/caption/remove), archive by year + reopen, overdue derivation used across home/list/detail. Open (not gate): attachments store local URIs in the mock (P12 swaps to signed URLs), 12-photo cap, project soft-delete deliberately not built (§7.0b session 9) |
 | P6 | Templates + compare | 4 | Editor with reorder/rename/add/delete + validation; compare with deltas and revert | ✅ **gate met 17 Nov 2026** — compare (9 tests) + copy-forward revert with provenance, templates list + editor (rename keeps the id, custom fields get `custom_<slug>`, reorder, delete, zod validation). Open (not gate): reorder is ↑/↓ not drag, delete warning is copy-based (no bulk measurement read yet), live preview is the field list itself |
-| P7 | Settings, paywall, referral UI | 4 | Subscription/expiry/referral/export/trash/danger screens with mock states | ⬜ not started |
+| P7 | Settings, paywall, referral UI | 4 | Subscription/expiry/referral/export/trash/danger screens with mock states | ✅ **gate met 26 Nov 2026** — 9 settings/route screens + paywall; read-only enforced in the UI on every write screen and in the repository; 44 new pure tests (subscription phase, 30-day trash, WhatsApp tokens, business profile). Verified in-browser incl. expired-account block and renewal. Open (not gate): export simulated until P15, notifications preference only until P8, credits stated as ₦0.00 (P13B descoped) |
 | P8 | Due engine + WhatsApp + notifications | 3 | Due list correct across time-travel; WhatsApp preview + deep link; local notification scheduled | ⬜ not started |
 | P9 | **Polish + DEMO + client sign-off** | 3 | All 44 screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ⬜ not started |
 | P10 | Supabase foundation & hardened schema | 5 | Migrations applied; RLS negative tests pass; buckets + policies; seed data; ERD matches §9 | ⬜ not started |
@@ -992,7 +1029,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P15 | Export, retention, analytics, QA | 5 | Export + purge + events; full QA matrix; a11y & perf budgets met | ⬜ not started |
 | P16 | PWA release + store packaging + pilot | 5 | Live PWA on domain; EAS builds; store submissions; 3 pilot tailors onboarded | ⬜ not started |
 
-**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4 and P5 are at `✅`** — their gate items were each exercised in a browser (§7.0b). P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
+**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4, P5, P6 and P7 are at `✅`** — their gate items were each exercised in a browser (§7.0b). P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
 
 **Total:** ≈ **70 working days** to pilot (~14 weeks at 5 days/week, plus review buffer), **73** if the optional referral-credit phase (P13B) is funded. Of that, **P0–P9 = 38 working days (~7.5 weeks)** is the mock front end you want to see and approve first; backend, payments, QA and release are the remaining 32.
 

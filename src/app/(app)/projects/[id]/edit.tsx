@@ -7,6 +7,7 @@ import { goBack } from '@/lib/navigation';
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { useToast } from '@/components/ui/Toast';
@@ -16,6 +17,7 @@ import { useCustomer } from '@/features/customers/queries';
 import { useCurrentMeasurement } from '@/features/measurements/queries';
 import { ProjectForm } from '@/features/projects/ProjectForm';
 import { useProject, useUpdateProject } from '@/features/projects/queries';
+import { useReadOnly } from '@/features/subscription/queries';
 import { toProjectFormValues } from '@/features/projects/validation';
 import { colors, layout, spacing } from '@/theme';
 
@@ -34,6 +36,9 @@ export default function EditProjectScreen() {
   const customer = useCustomer(project.data?.customerId);
   const measurement = useCurrentMeasurement(project.data?.customerId);
   const update = useUpdateProject(id ?? '');
+  const readOnly = useReadOnly();
+
+  if (readOnly) return <PaywallNotice backTo={`/projects/${id ?? ''}`} />;
 
   if (project.isLoading) {
     return (

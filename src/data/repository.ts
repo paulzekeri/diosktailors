@@ -1,6 +1,7 @@
 import type {
   AuthSession,
   BusinessProfile,
+  BusinessSettings,
   Customer,
   Measurement,
   NewBusinessProfile,
@@ -9,12 +10,15 @@ import type {
   NewProject,
   Project,
   ProjectStatus,
+  Referral,
   Reminder,
   SignInInput,
   SignUpInput,
   Subscription,
   Template,
+  WhatsAppTemplate,
 } from './types';
+
 
 export type ProjectFilter = 'active' | 'completed' | 'delivered' | 'archived' | 'all';
 
@@ -37,6 +41,25 @@ export interface Repository {
     create(input: NewBusinessProfile): Promise<BusinessProfile>;
     save(patch: Partial<BusinessProfile>): Promise<BusinessProfile>;
   };
+  /** Preferences (screen 34). Mirrors the `business_settings` table in Phase 10. */
+  settings: {
+    get(): Promise<BusinessSettings>;
+    save(patch: Partial<BusinessSettings>): Promise<BusinessSettings>;
+  };
+  /** The six editable WhatsApp messages (screen 35); rendered by the P8 engine. */
+  whatsapp: {
+    list(): Promise<WhatsAppTemplate[]>;
+    save(template: WhatsAppTemplate): Promise<WhatsAppTemplate>;
+  };
+  /** Businesses that joined with this referral code (screen 37; credits descoped). */
+  referrals: {
+    list(): Promise<Referral[]>;
+  };
+  /** Danger zone (screen 39). Deletion is scheduled, never instant. */
+  account: {
+    requestDeletion(): Promise<{ scheduledFor: string }>;
+    cancelDeletion(): Promise<void>;
+  };
   customers: {
     list(query?: string): Promise<Customer[]>;
     get(id: string): Promise<Customer>;
@@ -45,7 +68,10 @@ export interface Repository {
     softDelete(id: string): Promise<void>;
     restore(id: string): Promise<void>;
     listDeleted(): Promise<Customer[]>;
+    /** "Delete now" in the trash: removes the customer and their records. */
+    purge(id: string): Promise<void>;
   };
+
   measurements: {
     listVersions(customerId: string): Promise<Measurement[]>;
     current(customerId: string): Promise<Measurement | null>;
@@ -70,6 +96,11 @@ export interface Repository {
   };
   subscription: {
     get(): Promise<Subscription>;
+    /**
+     * Mock renewal (screen 36/41). Phase 13 replaces this with Paystack:
+     * `startCheckout()` → hosted page → signature-verified webhook.
+     */
+    renew(): Promise<Subscription>;
     startCheckout(): Promise<{ url: string }>;
   };
 }
