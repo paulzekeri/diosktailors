@@ -21,6 +21,7 @@ import {
 } from '@/features/settings/queries';
 import { useReadOnly } from '@/features/subscription/queries';
 import { useSaveTemplate, useTemplates } from '@/features/templates/queries';
+import { cancelScheduledReminders, requestNotificationPermission } from '@/lib/notifications';
 import { goBack } from '@/lib/navigation';
 import { colors, layout, radius, spacing } from '@/theme';
 
@@ -63,17 +64,47 @@ export default function PreferencesScreen() {
   }
 
   function setReminders(next: boolean) {
-    saveSettings.mutate(
-      { remindersEnabled: next },
-      {
-        onSuccess: () =>
-          toast.show({
-            message: next ? 'Reminders turned on' : 'Reminders turned off',
-            tone: 'success',
-          }),
-        onError: report,
-      },
-    );
+    if (!next) {
+      void cancelScheduledReminders();
+      saveSettings.mutate(
+        { remindersEnabled: false },
+        {
+          onSuccess: () => toast.show({ message: 'Reminders turned off', tone: 'success' }),
+          onError: report,
+        },
+      );
+      return;
+    }
+
+    void (async () => {
+      // Ask for permission only after a deliberate tap, never on launch.
+      const permission = await requestNotificationPermission();
+
+      if (permission === 'denied') {
+        toast.show({
+          message: 'Notifications are blocked — allow them in your phone settings, then try again.',
+          tone: 'danger',
+          duration: 6000,
+        });
+        return;
+      }
+
+      saveSettings.mutate(
+        { remindersEnabled: true },
+        {
+          onSuccess: () =>
+            toast.show({
+              message:
+                permission === 'unsupported'
+                  ? 'Saved — device reminders work in the installed app'
+                  : `Reminders on · ${reminderTime} each day`,
+              tone: 'success',
+              duration: permission === 'unsupported' ? 6000 : 4200,
+            }),
+          onError: report,
+        },
+      );
+    })();
   }
 
   if (readOnly) return <PaywallNotice backTo="/settings" />;
@@ -191,6 +222,7 @@ export default function PreferencesScreen() {
               <Pressable
                 accessibilityRole="switch"
                 accessibilityState={{ checked: remindersOn }}
+                aria-checked={remindersOn}
                 accessibilityLabel="Reminder notifications"
                 accessibilityHint="Deliveries, measurements and celebrations"
                 onPress={() => setReminders(!remindersOn)}
@@ -215,7 +247,7 @@ export default function PreferencesScreen() {
 
             <SettingsSection
               rows={reminderRows}
-              footnote="Saved now; device notifications start in the next build (P8). The Due tab already works without them."
+              footnote="Scheduled on this device at the time above, using your studio timezone. Browser builds show this list in-app only."
             />
           </>
         )}

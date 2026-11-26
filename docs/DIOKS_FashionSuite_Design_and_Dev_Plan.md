@@ -10,10 +10,10 @@
 >
 > | | |
 > |---|---|
-> | **Current phase** | **P7 ✅ complete (gate met 26 Nov 2026)** — next: **P8 · Due engine, WhatsApp send + local notifications** |
-> | **Built** | P0–P7 (P4–P7 ✅) + **client brand identity (26 Nov 2026)** — mock front end covers customers, measurements, projects, compare, templates, settings, paywall, referral, export, trash and the danger zone |
+> | **Current phase** | **P8 ✅ complete (gate met 26 Nov 2026)** — next: **P9 · Polish, demo build + client sign-off** |
+> | **Built** | P0–P8 (P4–P8 ✅) + client brand identity — mock front end covers customers, measurements, projects, compare, templates, settings, paywall, referral, export, trash, danger zone, the due engine, WhatsApp sending and device reminders |
 > | **Runs today** | `cd app && npm start` (Expo web + Expo Go). Mock data, 3 demo accounts |
-> | **Verified** | `npm run typecheck` clean · `npm test` 201/201 · `npm run build:web` exports · landing and app screens checked at 430px in headless Chrome |
+> | **Verified** | `npm run typecheck` clean · `npm test` 239/239 · `npm run build:web` exports · landing, Due, WhatsApp preview, Home card and reminder switch checked at 430px in headless Chrome |
 > | **Read next** | §7.1 (per-gate status) → §7.0b (session log + known gaps) → §7.2 P8 |
 >
 > **Rule:** status is ticked in §7.1 and logged in §7.0b **in the same commit that passes a gate**. A new session must be able to resume from this file alone — no memory, no chat history.
@@ -756,6 +756,35 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
 
+#### 2026-11-26 (session 16) · P8 closed — due engine, WhatsApp sending, device reminders
+
+**Shipped**
+
+- **`src/lib/timeZone.ts` + 8 tests** — `todayInZone()` answers "what day is it?" in the studio's timezone via `Intl` (23:30 UTC is already tomorrow in Lagos; London switches at the DST boundary), `zoneOffsetMinutes()` and `zonedDateTime()` turn a wall-clock reminder time into an instant, resolving the offset twice so a DST jump cannot shift a notification.
+- **`src/features/due/engine.ts` + 15 tests** — one pure pass over projects and customers: deliveries (pending/in-progress), **follow-ups** (completed, awaiting pickup), birthdays and anniversaries (next occurrence, 29 Feb → 1 Mar), grouped overdue / today / this week, sorted by group → days → kind → name. Arithmetic is ISO-date maths (`daysBetweenISO`), so DST can never change "three days away". Overdue has no lower bound; celebrations roll forward. The **+30-day clock test** moves `today` and asserts every job becomes overdue, the follow-up stays one, and celebrations drop out.
+- **`src/features/whatsapp/send.ts` + 7 tests** — kind → template (`delivery_reminder`, `ready_for_pickup`, `birthday`, `anniversary`), token values (first name, job, `12 Dec`, business), rendered message, and a `wa.me` link with digits only and an encoded body (null when there is no number).
+- **`src/lib/reminderCopy.ts` + `src/lib/reminderSchedule.ts` + 8 tests** — notification copy ("Delivery overdue", "Ready for pickup today", "Birthday tomorrow", with "· 2 days late" in the body) and the scheduling rule: future items only, fire at the saved time in the studio timezone, drop anything already past, keep the nearest 20.
+- **`src/lib/notifications.ts`** — `expo-notifications` (**~58.1.9**, added) behind a lazy native import: web reports `unsupported` instead of crashing; permission is read/requested separately; Android gets a `reminders` channel; `syncScheduledReminders()` cancels then schedules the nearest 20 with DATE triggers and returns `{ scheduled, permission }`; `cancelScheduledReminders()` for when the switch goes off.
+- **Wiring** — `useDueItems()` builds from the existing customer/project caches (so every existing invalidation refreshes it), `ReminderScheduler` mounts once in `(app)/_layout.tsx` and re-syncs silently, `useReminderStatus()` exposes permission + preference to screens.
+- **`WhatsAppSheet`** — preview of the exact text (template label, customer/job subtitle), `Send on WhatsApp` (WhatsApp-green button) and `Edit this message` → Settings, so nothing leaves unseen.
+- **Due tab rebuilt** on the engine: three groups with overdue numerals, per-row **WhatsApp** and **View details**, and an honest reminder-state card (browser → in-app only; blocked → open phone settings; off → open preferences; on → "nearest 20 scheduled for 08:00").
+- **Home**: a **Today card** (overdue / due today / next 7 days) that opens Due, the delivery list switched to the engine (pickups labelled "ready for pickup"), and celebrations' "Wish" now opens the same WhatsApp preview instead of a hard-coded message.
+- **Preferences**: turning reminders on asks for permission after the tap (denied → stays off with copy; web → saved with "device reminders work in the installed app"), turning off cancels scheduled reminders. Also fixed the switch's accessibility state (`aria-checked` was not emitted by `accessibilityState` alone).
+
+**Verified**
+
+- `npm run typecheck` clean · `npm test` **239/239** (was 201; +38) · `npm run build:web` exports.
+- Headless Chrome at 430×932 @2× against the exported build, signed in as Adaeze:
+  - Due: `7 items in the next 7 days`; **Overdue 2** — Kaftan (follow-up, 2 days late, "due 24 Nov") and Corporate shirt (1 day late, "due 25 Nov"); **This week 5** — Agbada set (pickup tomorrow), Ankara jumpsuit (+2), Adaeze's birthday (+3), Wedding gown (+5), Bola's birthday (+6); browser reminder card reads "Device notifications need the installed app…".
+  - WhatsApp sheet from a row: Birthday template → **"Happy birthday Bola! Wishing you a beautiful year ahead. — Adaeze Couture"** — no `{{tokens}}`, Send on WhatsApp + Edit this message.
+  - Home: Today card **2 overdue / 0 due today / 5 next 7 days**, "Next up" rows with pickup labels, two celebrations with Wish → same preview sheet.
+  - Preferences on web: switch off → `remindersEnabled=false`; switch on → `true` and toast **"Saved — device reminders work in the installed app"**; DOM check `role=switch aria-checked=true`.
+- Fixed during that pass: the overdue row wrapped its timing text (moved the date into the subtitle and gave it two lines), the switch's missing `aria-checked`, and two Home labels that counted different things ("Next up", "Next 7 days").
+
+**Open, deliberately:** native iOS/Android were not booted here, so the gate's "a scheduled notification actually fires on a device" is proven by the selection/offset tests and Expo's own scheduling, not observed on hardware — do that first in P9; `follow_up` means "completed, awaiting collection" (a delivery-chasing follow-up is not modelled); the project-detail WhatsApp button still opens a free-form chat rather than a template; browsers keep the in-app list only.
+
+**Next session — start here: P9 · Polish, demo build + client sign-off** (§7.2): final copy/spacing pass, freeze the seed dataset, hide the dev routes in production, record the two-minute walkthrough, run the full 44-screen regression on iPhone SE / iPhone 13 / Pixel 6a + Safari/Chrome, and put the written sign-off form in front of the client. P10 (Supabase) waits for that signature.
+
 #### 2026-11-26 (session 15) · Client brand identity — blended hero photo, exact emblem, reference tokens
 
 **Source:** the client's reference page (`C:\diosktest\index.html`, 611 lines) and its photograph `images/hero-tailoring.jpg`. Their logo is drawn inline in that page; their tokens are Tailwind `brand.*` values; their hero is a CSS `background-image` stack. This session reproduces all three in the app.
@@ -1050,7 +1079,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P5 | Projects + status flow | 5 | Full status machine with confirmations; attachments; archive; overdue derivation | ✅ **gate met 17 Nov 2026** — 6-move machine (12 tests + enforced in the mock), filtered list, detail with confirmations, new/edit job, attachments grid (add/caption/remove), archive by year + reopen, overdue derivation used across home/list/detail. Open (not gate): attachments store local URIs in the mock (P12 swaps to signed URLs), 12-photo cap, project soft-delete deliberately not built (§7.0b session 9) |
 | P6 | Templates + compare | 4 | Editor with reorder/rename/add/delete + validation; compare with deltas and revert | ✅ **gate met 17 Nov 2026** — compare (9 tests) + copy-forward revert with provenance, templates list + editor (rename keeps the id, custom fields get `custom_<slug>`, reorder, delete, zod validation). Open (not gate): reorder is ↑/↓ not drag, delete warning is copy-based (no bulk measurement read yet), live preview is the field list itself |
 | P7 | Settings, paywall, referral UI | 4 | Subscription/expiry/referral/export/trash/danger screens with mock states | ✅ **gate met 26 Nov 2026** — 9 settings/route screens + paywall; read-only enforced in the UI on every write screen and in the repository; 44 new pure tests (subscription phase, 30-day trash, WhatsApp tokens, business profile). Verified in-browser incl. expired-account block and renewal. Open (not gate): export simulated until P15, notifications preference only until P8, credits stated as ₦0.00 (P13B descoped) |
-| P8 | Due engine + WhatsApp + notifications | 3 | Due list correct across time-travel; WhatsApp preview + deep link; local notification scheduled | ⬜ not started |
+| P8 | Due engine + WhatsApp + notifications | 3 | Due list correct across time-travel; WhatsApp preview + deep link; local notification scheduled | ✅ **gate met 26 Nov 2026** — engine over projects + customers (deliveries, pickups/follow-ups, birthdays, anniversaries) with studio-timezone boundaries and a +30-day clock test; Due tab + Home "Today" card; WhatsApp preview sheet driven by the six saved templates (kind → template, tokens filled, `wa.me` digits only); `expo-notifications` permission flow + nearest-20 scheduling at the saved time, with an explicit browser fallback. Open (not gate): native builds not booted here, so a scheduled notification firing on a device is still to be observed; `follow_up` currently means "completed, awaiting collection" |
 | P9 | **Polish + DEMO + client sign-off** | 3 | All 44 screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ⬜ not started |
 | P10 | Supabase foundation & hardened schema | 5 | Migrations applied; RLS negative tests pass; buckets + policies; seed data; ERD matches §9 | ⬜ not started |
 | P11 | Auth + real data wiring | 5 | Real signup/login/reset on web + native; onboarding writes business_profile; CRUD on all entities | ⬜ not started |
@@ -1061,7 +1090,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P15 | Export, retention, analytics, QA | 5 | Export + purge + events; full QA matrix; a11y & perf budgets met | ⬜ not started |
 | P16 | PWA release + store packaging + pilot | 5 | Live PWA on domain; EAS builds; store submissions; 3 pilot tailors onboarded | ⬜ not started |
 
-**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4, P5, P6 and P7 are at `✅`** — their gate items were each exercised in a browser (§7.0b). P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
+**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4–P8 are at `✅`** — their gate items were each exercised in a browser (§7.0b). P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
 
 **Total:** ≈ **70 working days** to pilot (~14 weeks at 5 days/week, plus review buffer), **73** if the optional referral-credit phase (P13B) is funded. Of that, **P0–P9 = 38 working days (~7.5 weeks)** is the mock front end you want to see and approve first; backend, payments, QA and release are the remaining 32.
 

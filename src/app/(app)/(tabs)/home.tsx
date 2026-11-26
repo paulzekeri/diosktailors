@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
@@ -15,12 +15,13 @@ import {
   toRepositoryError,
   type BusinessProfile,
   type Customer,
-  type Reminder,
   type Subscription,
 } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { buildDueItems, type DueItem } from '@/features/due/engine';
+import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { daysLeftLabel, dueLabel, formatLongDate } from '@/lib/date';
-import { whatsappUrl } from '@/lib/phone';
+import { todayInZone } from '@/lib/timeZone';
 import { alpha, colors, layout, radius, spacing } from '@/theme';
 
 export default function HomeScreen() {
@@ -29,7 +30,8 @@ export default function HomeScreen() {
   const [business, setBusiness] = useState<BusinessProfile | null>(null);
   const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [reminders, setReminders] = useState<Reminder[]>([]);
+  const [due, setDue] = useState<DueItem[]>([]);
+  const [waItem, setWaItem] = useState<DueItem | null>(null);
   const [stats, setStats] = useState({ customers: 0, active: 0, dueThisWeek: 0, completedThisMonth: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,24 +42,33 @@ export default function HomeScreen() {
 
       void (async () => {
         try {
-          const [profile, sub, customerList, projects, due] = await Promise.all([
+          const [profile, sub, customerList, projects] = await Promise.all([
             repo.business.get(),
             repo.subscription.get(),
             repo.customers.list(),
             repo.projects.list('all'),
-            repo.reminders.due(7),
           ]);
           if (!active) return;
+
+          // Same engine as the Due tab, so the dashboard card can never disagree.
+          const dueItems = buildDueItems({
+            projects,
+            customers: customerList,
+            today: todayInZone(profile.timezone),
+            windowDays: 7,
+          });
 
           const monthPrefix = new Date().toISOString().slice(0, 7);
           setBusiness(profile);
           setSubscription(sub);
           setCustomers(customerList);
-          setReminders(due);
+          setDue(dueItems);
           setStats({
             customers: customerList.length,
             active: projects.filter((p) => p.status === 'pending' || p.status === 'in_progress').length,
-            dueThisWeek: due.filter((item) => item.kind === 'delivery').length,
+            dueThisWeek: dueItems.filter(
+              (item) => (item.kind === 'delivery' || item.kind === 'follow_up') && item.daysUntil >= 0,
+            ).length,
             completedThisMonth: projects.filter(
               (p) => p.status === 'completed' && p.expectedDeliveryAt.startsWith(monthPrefix),
             ).length,
@@ -77,8 +88,11 @@ export default function HomeScreen() {
   );
 
   const firstName = session?.fullName?.split(' ')[0] ?? 'there';
-  const deliveries = reminders.filter((item) => item.kind === 'delivery').slice(0, 3);
-  const celebrations = reminders.filter((item) => item.kind === 'birthday' || item.kind === 'anniversary');
+  const deliveries = due.filter((item) => item.kind === 'delivery' || item.kind === 'follow_up').slice(0, 3);
+  const celebrations = due.filter((item) => item.kind === 'birthday' || item.kind === 'anniversary');
+  const overdueCount = due.filter((item) => item.daysUntil < 0).length;
+  const todayCount = due.filter((item) => item.daysUntil === 0).length;
+  const weekCount = due.filter((item) => item.daysUntil > 0).length;
 
   /** Subscription card copy — the trial shows a **days count**, never a percentage. */
   const subscriptionTitle =
@@ -119,16 +133,6 @@ export default function HomeScreen() {
           ? { fg: colors.inkMuted, bg: colors.surfaceMuted }
           : { fg: colors.warning, bg: colors.warningSoft };
 
-  async function greet(item: Reminder) {
-    const first = item.customerName.split(' ')[0];
-    const message =
-      item.kind === 'birthday'
-        ? `Happy birthday ${first}! Wishing you a beautiful year ahead. — ${business?.businessName ?? ''}`
-        : `Happy anniversary ${first}! Wishing you many more years together. — ${business?.businessName ?? ''}`;
-    const url = whatsappUrl(item.phoneE164, message);
-    if (url) await Linking.openURL(url);
-  }
-
   return (
     <Screen contentStyle={styles.content} bottomPadding={spacing.xxl + layout.tabBarHeight}>
       <View style={styles.headerRow}>
@@ -158,6 +162,38 @@ export default function HomeScreen() {
                 {subscriptionBadge}
               </AppText>
             </View>
+          </View>
+        </Card>
+      ) : null}
+
+      {!loading && !error ? (
+        <Card
+          style={styles.todayCard}
+          accent={overdueCount > 0 ? 'danger' : undefined}
+          onPress={() => router.push('/due' as never)}
+          accessibilityLabel={`Due today: ${overdueCount} overdue, ${todayCount} today, ${weekCount} this week`}
+        >
+          <View style={styles.todayTop}>
+            <AppText variant="label">Today</AppText>
+            <AppText variant="caption" weight="semiBold" color={colors.primary}>
+              Open Due
+            </AppText>
+          </View>
+          <View style={styles.todayStats}>
+            {[
+              { label: 'Overdue', value: overdueCount, tone: overdueCount > 0 ? colors.danger : colors.ink },
+              { label: 'Due today', value: todayCount, tone: colors.ink },
+              { label: 'Next 7 days', value: weekCount, tone: colors.ink },
+            ].map((entry) => (
+              <View key={entry.label} style={styles.todayStat}>
+                <AppText variant="h2" weight="bold" tabular color={entry.tone}>
+                  {entry.value}
+                </AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  {entry.label}
+                </AppText>
+              </View>
+            ))}
           </View>
         </Card>
       ) : null}
@@ -239,7 +275,7 @@ export default function HomeScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <AppText variant="h3">Deliveries this week</AppText>
+              <AppText variant="h3">Next up</AppText>
               <AppText variant="caption" color={colors.inkMuted}>
                 {deliveries.length}
               </AppText>
@@ -262,7 +298,7 @@ export default function HomeScreen() {
                   <View style={styles.dueCopy}>
                     <AppText variant="label">{item.projectName ?? item.customerName}</AppText>
                     <AppText variant="caption" color={colors.inkMuted}>
-                      {item.customerName}
+                      {item.kind === 'follow_up' ? `${item.customerName} · ready for pickup` : item.customerName}
                     </AppText>
                     <View style={styles.dueMeta}>
                       <AppText variant="caption" color={item.daysUntil < 0 ? colors.danger : colors.inkMuted}>
@@ -298,7 +334,7 @@ export default function HomeScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`Send a WhatsApp greeting to ${item.customerName}`}
-                    onPress={() => greet(item)}
+                    onPress={() => setWaItem(item)}
                     style={styles.whatsappButton}
                   >
                     <AppText variant="caption" weight="semiBold" color={colors.white}>
@@ -353,6 +389,8 @@ export default function HomeScreen() {
           )}
         </>
       )}
+
+      <WhatsAppSheet item={waItem} onClose={() => setWaItem(null)} />
     </Screen>
   );
 }
@@ -377,6 +415,10 @@ const styles = StyleSheet.create({
   subscriptionCard: { paddingVertical: spacing.md },
   subscriptionRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   subscriptionCopy: { flex: 1, gap: spacing.xxs },
+  todayCard: { gap: spacing.sm },
+  todayTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  todayStats: { flexDirection: 'row', alignItems: 'stretch' },
+  todayStat: { flex: 1, gap: 2 },
   subscriptionBadge: {
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs,

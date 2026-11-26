@@ -22,7 +22,7 @@ On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
 
 ## What exists today (P0–P7, mock data)
 
-Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P7 ✅ complete (gate met 26 Nov 2026)** — settings, paywall, referral, export, trash and the danger zone, with read-only enforced in the UI — plus the **client brand identity** of the same date (their emblem and landing reference: blended hero photo, reference tokens, icons and CTA geometry). Next: **P8 · Due engine, WhatsApp send + notifications**.
+Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P8 ✅ complete (gate met 26 Nov 2026)** — the due engine (deliveries, pickups, celebrations) in the studio's timezone, WhatsApp sending from the six saved templates with a preview, and device reminders (permission + nearest 20). Client brand identity shipped the same week. Next: **P9 · Polish, demo build + client sign-off**.
 
 | Area | State |
 |---|---|
@@ -40,7 +40,11 @@ Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_De
 | Logo upload with client-side compression (`expo-image-manipulator`, 512px / 70%) | done — shared by onboarding and Settings |
 | 5-tab shell: Home · Customers · Projects · Due · Settings — docked forest-green bar with an active pill (5 inline SVG icons, ~3 KB) | done |
 | Home dashboard: display-size greeting + presence dot, trial card with **days left**, 4 textured stat tiles, quick actions, deliveries with inline status + view details, celebrations with 1-tap WhatsApp, recent customers | done |
-| Due tab grouped Overdue / Today / This week, overdue numerals | done — read-only until P8 nudges |
+| Due tab | done (P8): overdue / today / this week from the due engine, pickups as follow-ups, per-row WhatsApp preview, reminder-state card |
+| Due engine (`features/due/engine.ts`) | done (P8): deliveries, pickups, birthdays and anniversaries; studio-timezone day boundaries; ISO-date maths (DST-proof); +30-day clock tested |
+| WhatsApp sending | done (P8): kind → saved template, tokens filled (first name, job, date, business), preview sheet, digits-only `wa.me` link; edit jumps to Settings |
+| Device reminders | done (P8): `expo-notifications`, permission requested only on the switch, nearest 20 scheduled at the saved time, Android channel, cancel on off; browsers fall back to the in-app list |
+| Home "Today" card | done (P8): overdue / due today / next 7 days, opens Due; celebrations send through the same preview sheet |
 | Customers tab | done (P4): CRUD, soft delete + restore, E.164, duplicate warning |
 | Projects tab + detail | done (P5): five filters, status machine enforced in the data layer, new/edit job, reopen, archive by year, attachments |
 | Measurement compare | done (P6): changed-only diffs with unit-aware deltas, revert saves a new version with provenance |
@@ -92,11 +96,13 @@ src/
   features/
     business/     # profile schema + the form onboarding and settings share
     customers/ measurements/ projects/ templates/
+    due/          # pure engine, useDueItems, reminder scheduler
     settings/     # business, preferences, referral, account hooks
     subscription/ # phase/read-only hooks + paywall copy
-    whatsapp/     # token renderer, validation, hooks
+    whatsapp/     # token renderer, send/compose, preview sheet, hooks
   data/           # types, Repository contract, mock (seed v2), WhatsApp defaults
-  lib/            # date, phone, units, subscription, trash, clipboard, navigation
+  lib/            # date, timeZone, phone, units, subscription, trash, reminders,
+                  # notifications (native bridge), clipboard, navigation
   theme/          # tokens.ts (single source of truth: colours, type, spacing, elevation)
 assets/
   brand/mark.svg  # emblem source — npm run brand:icons regenerates every PNG

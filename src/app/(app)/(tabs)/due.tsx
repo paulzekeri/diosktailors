@@ -1,58 +1,56 @@
-import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { SkeletonList } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { repo, type Reminder } from '@/data';
-import { dueLabel } from '@/lib/date';
+import { DueIcon } from '@/components/ui/icons';
+import { repositoryErrorCopy, toRepositoryError } from '@/data';
+import type { DueGroup, DueItem, DueKind } from '@/features/due/engine';
+import { useDueItems } from '@/features/due/queries';
+import { useReminderStatus } from '@/features/due/ReminderScheduler';
+import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
+import { dueLabel, formatShortDate } from '@/lib/date';
 import { colors, layout, radius, spacing } from '@/theme';
 
-const KIND_LABEL: Record<Reminder['kind'], string> = {
+const KIND_LABEL: Record<DueKind, string> = {
   delivery: 'Delivery',
-  follow_up: 'Follow up',
+  follow_up: 'Ready for pickup',
   birthday: 'Birthday',
   anniversary: 'Anniversary',
 };
 
-/** Birthdays and anniversaries carry the customer's name as the project name — never print it twice. */
-function dueTitle(item: Reminder): string {
-  return item.projectName && item.projectName !== item.customerName ? item.projectName : item.customerName;
+/** A celebration has no job name, so never print the customer twice. */
+function rowTitle(item: DueItem): string {
+  return item.projectName ?? KIND_LABEL[item.kind];
 }
 
-function dueSubtitle(item: Reminder): string {
-  const kind = KIND_LABEL[item.kind];
-  return item.projectName && item.projectName !== item.customerName ? `${item.customerName} · ${kind}` : kind;
+function rowSubtitle(item: DueItem): string {
+  return item.projectName ? `${item.customerName} · ${KIND_LABEL[item.kind]}` : item.customerName;
 }
 
+/**
+ * Screen 17 — Due. Built on the engine (`features/due/engine.ts`), so overdue,
+ * today and this week are answered in the studio's timezone, follow-ups are the
+ * finished jobs waiting to be collected, and every row can send the business's
+ * saved WhatsApp message. Notification state is explained rather than hidden.
+ */
 export default function DueScreen() {
   const router = useRouter();
-  const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const due = useDueItems(7);
+  const reminders = useReminderStatus();
+  const [waItem, setWaItem] = useState<DueItem | null>(null);
 
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void (async () => {
-        const due = await repo.reminders.due(7);
-        if (!active) return;
-        setReminders(due);
-        setLoading(false);
-      })();
-      return () => {
-        active = false;
-      };
-    }, []),
-  );
+  const total = due.items.length;
 
-  const overdue = reminders.filter((item) => item.daysUntil < 0);
-  const today = reminders.filter((item) => item.daysUntil === 0);
-  const week = reminders.filter((item) => item.daysUntil > 0);
-
-  function renderGroup(title: string, items: Reminder[], tone: string) {
+  function renderGroup(group: DueGroup, title: string, items: DueItem[], tone: string) {
     if (items.length === 0) return null;
+
     return (
       <View style={styles.section}>
         <View style={styles.sectionHeader}>
@@ -61,15 +59,10 @@ export default function DueScreen() {
             {items.length}
           </AppText>
         </View>
+
         {items.map((item) => (
-          <Card
-            key={item.id}
-            style={styles.row}
-            accent={item.daysUntil < 0 ? 'danger' : undefined}
-            onPress={() => router.push(`/customers/${item.customerId}` as never)}
-            accessibilityLabel={`${item.projectName ?? item.customerName}, ${dueLabel(item.daysUntil)}`}
-          >
-            {item.daysUntil < 0 ? (
+          <Card key={item.id} style={styles.row} accent={group === 'overdue' ? 'danger' : undefined}>
+            {group === 'overdue' ? (
               <View style={styles.numeral}>
                 <AppText variant="h2" weight="bold" tabular color={colors.danger}>
                   {Math.abs(item.daysUntil)}
@@ -79,23 +72,49 @@ export default function DueScreen() {
                 </AppText>
               </View>
             ) : null}
+
             <View style={styles.rowCopy}>
               <AppText variant="label" numberOfLines={1}>
-                {dueTitle(item)}
+                {rowTitle(item)}
               </AppText>
-              <AppText variant="caption" color={colors.inkMuted} numberOfLines={1}>
-                {dueSubtitle(item)}
+              <AppText variant="caption" color={colors.inkMuted} numberOfLines={2}>
+                {rowSubtitle(item)}
+                {group === 'overdue' ? ` · due ${formatShortDate(item.dueOn)}` : ''}
               </AppText>
               <View style={styles.meta}>
-                <AppText variant="caption" color={item.daysUntil < 0 ? colors.danger : colors.inkMuted}>
-                  {dueLabel(item.daysUntil)}
-                </AppText>
-                <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                  View details
-                </AppText>
+                {group === 'overdue' ? (
+                  <View />
+                ) : (
+                  <AppText variant="caption" color={colors.inkMuted}>
+                    {dueLabel(item.daysUntil)}
+                  </AppText>
+                )}
+                <View style={styles.actions}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Message ${item.customerName} on WhatsApp`}
+                    onPress={() => setWaItem(item)}
+                    hitSlop={8}
+                  >
+                    <AppText variant="caption" weight="semiBold" color={colors.whatsappDeep}>
+                      WhatsApp
+                    </AppText>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${item.customerName}`}
+                    onPress={() => router.push(`/customers/${item.customerId}` as never)}
+                    hitSlop={8}
+                  >
+                    <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                      View details
+                    </AppText>
+                  </Pressable>
+                </View>
               </View>
             </View>
-            {item.daysUntil < 0 ? <StatusPill status="overdue" /> : null}
+
+            {group === 'overdue' ? <StatusPill status="overdue" /> : null}
           </Card>
         ))}
       </View>
@@ -107,31 +126,114 @@ export default function DueScreen() {
       <View style={styles.header}>
         <AppText variant="h1">Due</AppText>
         <AppText variant="body" color={colors.inkMuted}>
-          {loading ? 'Loading…' : reminders.length === 0 ? 'Nothing in the next 7 days' : 'Next 7 days'}
+          {due.isLoading
+            ? 'Loading…'
+            : total === 0
+              ? 'Nothing in the next 7 days'
+              : `${total} ${total === 1 ? 'item' : 'items'} in the next 7 days`}
         </AppText>
       </View>
 
-      {!loading && reminders.length === 0 ? (
-        <Card>
-          <AppText variant="label">All clear</AppText>
-          <AppText variant="caption" color={colors.inkMuted}>
-            No deliveries, birthdays or anniversaries in the next seven days.
-          </AppText>
-        </Card>
-      ) : null}
+      {due.isLoading ? (
+        <SkeletonList rows={4} />
+      ) : due.isError ? (
+        <EmptyState
+          tone="error"
+          icon={<DueIcon size={26} color={colors.danger} />}
+          title="Could not load what is due"
+          description={repositoryErrorCopy[toRepositoryError(due.error).code]}
+          actionLabel="Try again"
+          onAction={() => due.refetch()}
+        />
+      ) : total === 0 ? (
+        <EmptyState
+          icon={<DueIcon size={26} color={colors.primary} />}
+          title="All clear"
+          description="No deliveries, pickups, birthdays or anniversaries in the next seven days."
+          actionLabel="See projects"
+          onAction={() => router.push('/projects' as never)}
+        />
+      ) : (
+        <>
+          {renderGroup('overdue', 'Overdue', due.groups.overdue, colors.danger)}
+          {renderGroup('today', 'Today', due.groups.today, colors.primary)}
+          {renderGroup('week', 'This week', due.groups.week, colors.inkMuted)}
+        </>
+      )}
 
-      {renderGroup('Overdue', overdue, colors.danger)}
-      {renderGroup('Today', today, colors.primary)}
-      {renderGroup('This week', week, colors.inkMuted)}
+      <ReminderStatusCard
+        permission={reminders.permission}
+        enabled={reminders.enabled}
+        reminderTime={reminders.reminderTime}
+        onPreferences={() => router.push('/settings/preferences' as never)}
+      />
 
-      <Card style={styles.note}>
-        <AppText variant="label">Coming in Phase 8</AppText>
+      <WhatsAppSheet item={waItem} onClose={() => setWaItem(null)} />
+    </Screen>
+  );
+}
+
+/** One honest line about why a reminder may not arrive. */
+function ReminderStatusCard({
+  permission,
+  enabled,
+  reminderTime,
+  onPreferences,
+}: {
+  permission: ReturnType<typeof useReminderStatus>['permission'];
+  enabled: boolean;
+  reminderTime: string;
+  onPreferences: () => void;
+}) {
+  if (permission === 'unsupported') {
+    return (
+      <Card tone="muted" style={styles.statusCard}>
+        <AppText variant="label">Reminders in this browser</AppText>
         <AppText variant="caption" color={colors.inkMuted}>
-          One-tap WhatsApp nudges, editable message templates and device reminders land here. The list itself already
-          comes from real project dates.
+          Device notifications need the installed app. Here this list and the one-tap WhatsApp messages are your
+          reminders.
         </AppText>
       </Card>
-    </Screen>
+    );
+  }
+
+  if (permission === 'denied') {
+    return (
+      <Card tone="muted" accent="danger" style={styles.statusCard}>
+        <AppText variant="label">Notifications are blocked</AppText>
+        <AppText variant="caption" color={colors.inkMuted}>
+          Allow notifications for DIOKS in your phone settings to get the daily nudge.
+        </AppText>
+        <View style={styles.statusAction}>
+          <Button
+            label="Open phone settings"
+            variant="secondary"
+            fullWidth={false}
+            onPress={() => void Linking.openSettings()}
+          />
+        </View>
+      </Card>
+    );
+  }
+
+  if (!enabled) {
+    return (
+      <Card tone="muted" style={styles.statusCard}>
+        <AppText variant="label">Reminders are off</AppText>
+        <AppText variant="caption" color={colors.inkMuted}>
+          Turn them on to be nudged at {reminderTime} — this list always works without them.
+        </AppText>
+        <View style={styles.statusAction}>
+          <Button label="Open preferences" variant="secondary" fullWidth={false} onPress={onPreferences} />
+        </View>
+      </Card>
+    );
+  }
+
+  return (
+    <AppText variant="caption" color={colors.inkSubtle} center>
+      Reminders on · nearest 20 scheduled for {reminderTime}
+    </AppText>
   );
 }
 
@@ -152,5 +254,7 @@ const styles = StyleSheet.create({
   },
   rowCopy: { flex: 1, gap: spacing.xxs },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  note: { backgroundColor: colors.surfaceMuted, gap: spacing.xxs },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  statusCard: { gap: spacing.xs },
+  statusAction: { alignItems: 'flex-start', paddingTop: spacing.sm },
 });
