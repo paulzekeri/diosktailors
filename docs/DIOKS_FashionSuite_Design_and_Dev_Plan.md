@@ -10,10 +10,10 @@
 >
 > | | |
 > |---|---|
-> | **Current phase** | **P8 ✅ complete (gate met 26 Nov 2026)** — next: **P9 · Polish, demo build + client sign-off** |
-> | **Built** | P0–P8 (P4–P8 ✅) + client brand identity — mock front end covers customers, measurements, projects, compare, templates, settings, paywall, referral, export, trash, danger zone, the due engine, WhatsApp sending and device reminders |
+> | **Current phase** | **P9 · demo build ready (26 Nov 2026)** — engineering complete; **awaiting device review + written sign-off** (`docs/P9_SIGNOFF.md`) |
+> | **Built** | P0–P8 (P4–P8 ✅) + client brand identity — 38 screens on mock data, due engine, WhatsApp sending, device reminders |
 > | **Runs today** | `cd app && npm start` (Expo web + Expo Go). Mock data, 3 demo accounts |
-> | **Verified** | `npm run typecheck` clean · `npm test` 239/239 · `npm run build:web` exports · landing, Due, WhatsApp preview, Home card and reminder switch checked at 430px in headless Chrome |
+> | **Verified** | `npm run typecheck` clean · `npm test` 239/239 · `npm run build:web` exports · journey test 14/14 · a11y audit clean · 38 screens captured |
 > | **Read next** | §7.1 (per-gate status) → §7.0b (session log + known gaps) → §7.2 P8 |
 >
 > **Rule:** status is ticked in §7.1 and logged in §7.0b **in the same commit that passes a gate**. A new session must be able to resume from this file alone — no memory, no chat history.
@@ -756,6 +756,29 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
 
+#### 2026-11-26 (session 17) · P9 engineering complete — dev gating, journey test, review pack
+
+**Shipped**
+
+- **Dev surfaces are gated** (`src/lib/dev.ts`): `showDevTools = __DEV__ || EXPO_PUBLIC_SHOW_DEV === '1'`. A plain `npm run build:web` hides the landing's "View the design system" CTA, drops the menu row and redirects `/dev/gallery` to the landing; the demo build is exported with `EXPO_PUBLIC_SHOW_DEV=1` so the client can still open the gallery. Verified 3/3 on a default build.
+- **Gallery cleaned up**: stale "wine on warm paper" copy replaced with the green identity, and a **Reset demo data** action (typed confirmation → `resetMockDatabase()` → sign out) so walkthroughs start from the seeded studio.
+- **Journey test** `scripts/e2e-web.js` + `npm run e2e:web`: serves `dist/`, drives headless Chrome over CDP (no Playwright dependency), performs a **real login** and walks 14 steps — landing, home, customers, profile, due, WhatsApp preview, settings, subscription, templates, trash, danger zone, paywall, expired read-only, blocked write. Fails loudly with the text it saw; one screenshot per step. **14/14 pass.**
+- **Its two extra modes**: `--a11y` audits every route for controls under 44px, images without alt/aria-hidden and unlabelled fields, and captures 130% zoom screenshots; `--screens` captures **38 screens** for the review pack.
+- **Accessibility fixes found by the audit**: the Due tab's inline "WhatsApp"/"View details" links were ~18px on web (RN Web ignores `hitSlop`) → now 44px targets; the decorative hero photograph now carries `alt=""` plus `aria-hidden` on its wrapper. Audit is clean on all six routes (0 / 0 / 0) and nothing clips at 130%.
+- **Project detail WhatsApp** now opens the same template preview sheet as the Due tab instead of a hard-coded greeting — closes one of the two P8 open items.
+- **CI** (`.github/workflows/ci.yml`): Node 22, `npm ci` → typecheck → tests → web export, artifact uploaded. Closes the long-standing P0 "no CI" gap; `npm run lint` stays out until ESLint is installed.
+- **P9 documents**: `docs/P9_SIGNOFF.md` (the signature form, with verified/not-verified/accepted-gaps sections), `docs/P9_DEMO_SCRIPT.md` (2-minute walkthrough with timings and words, plus a 6-minute extended route), `docs/P9_REVIEW_PACK.md` (all 38 captured screens mapped to §5.2 numbers, what is deliberately absent, and how to regenerate).
+
+**Verified**
+
+- `npm run typecheck` clean · `npm test` **239/239** · `npm run build:web` exports (both flag modes).
+- `npm run e2e:web` → 14 passed · 0 failed. `npm run e2e:web -- --a11y` → 0 controls under 44px, 0 unlabelled images, 0 unlabelled fields on `/`, `/customers`, `/due`, `/settings`, `/settings/preferences`, `/paywall`; 130% zoom clean. `npm run e2e:web -- --screens` → 38 screens.
+- Screen sweep reviewed by eye: landing, onboarding business, measurement entry, project detail, template editor all render on the client identity with no clipping.
+
+**Still required to close P9 — the reviewer's half:** run the three devices (iPhone SE, iPhone 13, Pixel 6a), confirm a reminder actually fires, confirm WhatsApp opens the right chat with the right text, then sign `docs/P9_SIGNOFF.md`. Also outstanding and flagged on the form: the plan price (D-03), the hero photograph's licence, and the two never-built screens from P2 (pricing, legal) which the client can accept as post-signoff work or request now.
+
+**Next session — start here:** P9 review support (fix the notes list) → on signature, P10 · Supabase foundation & hardened schema (§9 of this plan).
+
 #### 2026-11-26 (session 16) · P8 closed — due engine, WhatsApp sending, device reminders
 
 **Shipped**
@@ -1080,7 +1103,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P6 | Templates + compare | 4 | Editor with reorder/rename/add/delete + validation; compare with deltas and revert | ✅ **gate met 17 Nov 2026** — compare (9 tests) + copy-forward revert with provenance, templates list + editor (rename keeps the id, custom fields get `custom_<slug>`, reorder, delete, zod validation). Open (not gate): reorder is ↑/↓ not drag, delete warning is copy-based (no bulk measurement read yet), live preview is the field list itself |
 | P7 | Settings, paywall, referral UI | 4 | Subscription/expiry/referral/export/trash/danger screens with mock states | ✅ **gate met 26 Nov 2026** — 9 settings/route screens + paywall; read-only enforced in the UI on every write screen and in the repository; 44 new pure tests (subscription phase, 30-day trash, WhatsApp tokens, business profile). Verified in-browser incl. expired-account block and renewal. Open (not gate): export simulated until P15, notifications preference only until P8, credits stated as ₦0.00 (P13B descoped) |
 | P8 | Due engine + WhatsApp + notifications | 3 | Due list correct across time-travel; WhatsApp preview + deep link; local notification scheduled | ✅ **gate met 26 Nov 2026** — engine over projects + customers (deliveries, pickups/follow-ups, birthdays, anniversaries) with studio-timezone boundaries and a +30-day clock test; Due tab + Home "Today" card; WhatsApp preview sheet driven by the six saved templates (kind → template, tokens filled, `wa.me` digits only); `expo-notifications` permission flow + nearest-20 scheduling at the saved time, with an explicit browser fallback. Open (not gate): native builds not booted here, so a scheduled notification firing on a device is still to be observed; `follow_up` currently means "completed, awaiting collection" |
-| P9 | **Polish + DEMO + client sign-off** | 3 | All 44 screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ⬜ not started |
+| P9 | **Polish + DEMO + client sign-off** | 3 | All 44 screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ◐ **engineering complete 26 Nov 2026 — awaiting device review + signature.** Journey test 14/14 (`npm run e2e:web`), a11y audit clean, 38 screens captured, dev surfaces gated out of production builds, sign-off form + demo script + review pack written (`docs/P9_*.md`). Remaining: the client's device pass and the signature |
 | P10 | Supabase foundation & hardened schema | 5 | Migrations applied; RLS negative tests pass; buckets + policies; seed data; ERD matches §9 | ⬜ not started |
 | P11 | Auth + real data wiring | 5 | Real signup/login/reset on web + native; onboarding writes business_profile; CRUD on all entities | ⬜ not started |
 | P12 | Storage, images, offline outbox | 4 | Photos ≤120 KB, private access via signed URLs; offline create/sync with no duplicates | ⬜ not started |
@@ -1090,7 +1113,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P15 | Export, retention, analytics, QA | 5 | Export + purge + events; full QA matrix; a11y & perf budgets met | ⬜ not started |
 | P16 | PWA release + store packaging + pilot | 5 | Live PWA on domain; EAS builds; store submissions; 3 pilot tailors onboarded | ⬜ not started |
 
-**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4–P8 are at `✅`** — their gate items were each exercised in a browser (§7.0b). P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
+**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4–P8 are at `✅`**; **P9 is `◐`** — its engineering half is done and proven in a browser, and only the client's device pass and the written signature remain. P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
 
 **Total:** ≈ **70 working days** to pilot (~14 weeks at 5 days/week, plus review buffer), **73** if the optional referral-credit phase (P13B) is funded. Of that, **P0–P9 = 38 working days (~7.5 weeks)** is the mock front end you want to see and approve first; backend, payments, QA and release are the remaining 32.
 

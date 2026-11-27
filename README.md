@@ -11,9 +11,13 @@ npm install
 npm start          # Expo dev server — press w for web, or scan the QR with Expo Go
 npm run web        # web only
 npm run typecheck  # tsc --noEmit
-npm test           # vitest (pure logic: dates, auth, subscription, trash)
-npm run build:web  # production SPA export into dist/
+npm test           # vitest (pure logic: dates, auth, subscription, trash, due engine)
+npm run build:web  # production SPA export into dist/ (dev surfaces hidden)
 npm run brand:icons # re-render icon/favicon/splash/PWA PNGs from assets/brand/mark.svg
+npm run e2e:web    # journey test against dist/ (14 steps; needs Chrome)
+npm run e2e:web -- --a11y    # + accessibility audit and 130% zoom shots
+npm run e2e:web -- --screens # + 38 review screenshots
+EXPO_PUBLIC_SHOW_DEV=1 npm run build:web   # demo build: keeps /dev/gallery for the client
 ```
 
 On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
@@ -22,7 +26,7 @@ On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
 
 ## What exists today (P0–P7, mock data)
 
-Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P8 ✅ complete (gate met 26 Nov 2026)** — the due engine (deliveries, pickups, celebrations) in the studio's timezone, WhatsApp sending from the six saved templates with a preview, and device reminders (permission + nearest 20). Client brand identity shipped the same week. Next: **P9 · Polish, demo build + client sign-off**.
+Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P9 engineering complete (26 Nov 2026)** — the demo build, journey test (14/14), accessibility audit, screen review pack and sign-off form are ready; **the phase closes on your device pass and signature** (`docs/P9_SIGNOFF.md`, `docs/P9_DEMO_SCRIPT.md`, `docs/P9_REVIEW_PACK.md`). Next after sign-off: **P10 · Supabase foundation**.
 
 | Area | State |
 |---|---|
@@ -77,7 +81,16 @@ Password for all three: `demo1234`
 After onboarding, the dashboard shows the seeded studio data; a brand-new signup starts with empty states instead.
 
 
-Reset the demo data at any time from a dev build with `resetMockDatabase()` (`src/data/mock/mockRepository.ts`).
+Reset the demo data at any time from a dev build with `resetMockDatabase()` (`src/data/mock/mockRepository.ts`), or from **Design system → Reset demo data**.
+
+## P9 demo & sign-off
+
+- **Sign-off form:** `docs/P9_SIGNOFF.md` — the design-freeze gate; P10 starts after it is signed
+- **Walkthrough:** `docs/P9_DEMO_SCRIPT.md` — two minutes, click by click, with the words to say
+- **Screen evidence:** `docs/P9_REVIEW_PACK.md` — all 38 built screens mapped to §5.2, with what is deliberately absent
+- **Demo build:** `EXPO_PUBLIC_SHOW_DEV=1 npm run build:web` (keeps the design-system CTA and `/dev/gallery`); a plain `npm run build:web` hides both and redirects `/dev/gallery` to the landing
+- **Journey test:** `npm run e2e:web` (14 steps, real login, fails loudly) · `-- --a11y` adds the audit · `-- --screens` writes the review screenshots to `.tmp-shots/e2e/screens`
+
 
 
 ## Structure

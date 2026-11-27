@@ -1,8 +1,9 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { goBack } from '@/lib/navigation';
+import { showDevTools } from '@/lib/dev';
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
@@ -21,6 +22,8 @@ import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
 import { CustomersIcon } from '@/components/ui/icons';
+import { resetMockDatabase } from '@/data/mock/mockRepository';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { colors, radius, spacing, statusTheme, typography, type ProjectStatus, type TextVariant } from '@/theme';
 
 const SWATCHES = [
@@ -55,19 +58,26 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default function GalleryScreen() {
+  if (!showDevTools) return <Redirect href="/" />;
+  return <GalleryContent />;
+}
+
+function GalleryContent() {
   const router = useRouter();
   const toast = useToast();
+  const { signOut } = useAuth();
   const [segment, setSegment] = useState<'measurements' | 'projects' | 'details'>('measurements');
   const [search, setSearch] = useState('');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
 
   return (
     <Screen>
       <View style={styles.header}>
         <AppText variant="h1">Design system</AppText>
         <AppText variant="body" color={colors.inkMuted}>
-          430px shell · wine on warm paper · Plus Jakarta Sans
+          430px shell · logo green on ivory · Plus Jakarta Sans
         </AppText>
       </View>
 
@@ -263,7 +273,7 @@ export default function GalleryScreen() {
           </AppText>
         </Card>
         <Card texture tone="brand">
-          <AppText variant="label">Linen on the wine wash</AppText>
+          <AppText variant="label">Linen on the brand wash</AppText>
           <AppText variant="caption" color={colors.inkMuted}>
             Same weave over the brand tint, used for the trial card.
           </AppText>
@@ -273,6 +283,14 @@ export default function GalleryScreen() {
       <Section title="Progress">
         <Stepper step={2} />
         <Stepper step={4} />
+      </Section>
+
+      <Section title="Demo data">
+        <AppText variant="caption" color={colors.inkMuted}>
+          Restores the seeded studio (6 active customers, 2 in the trash, 8 jobs, 2 measurement versions, 2
+          referrals, six WhatsApp messages) and signs you out. Use it between walkthroughs.
+        </AppText>
+        <Button label="Reset demo data" variant="secondary" onPress={() => setResetOpen(true)} />
       </Section>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.footerNote}>
@@ -308,6 +326,23 @@ export default function GalleryScreen() {
           });
         }}
         onCancel={() => setConfirmOpen(false)}
+      />
+
+      <ConfirmDialog
+        visible={resetOpen}
+        title="Reset demo data?"
+        message="Every customer, measurement, project and setting returns to the seeded demo. You will be signed out."
+        confirmLabel="Reset and sign out"
+        destructive
+        onCancel={() => setResetOpen(false)}
+        onConfirm={() => {
+          setResetOpen(false);
+          void (async () => {
+            await resetMockDatabase();
+            await signOut();
+            router.replace('/');
+          })();
+        }}
       />
     </Screen>
   );

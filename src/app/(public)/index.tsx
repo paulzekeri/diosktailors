@@ -9,8 +9,9 @@ import { BrandMark } from '@/components/ui/BrandMark';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { HeroBackdrop } from '@/components/ui/HeroBackdrop';
-import { SettingsSection } from '@/components/ui/SettingsSection';
+import { SettingsSection, type SettingsRow } from '@/components/ui/SettingsSection';
 import { Sheet } from '@/components/ui/Sheet';
+import { showDevTools } from '@/lib/dev';
 import {
   BoltFilledIcon,
   CalendarIcon,
@@ -76,6 +77,40 @@ export default function LandingScreen() {
   const start = () => router.push('/(auth)/login');
   const gallery = () => router.push('/dev/gallery');
 
+  const menuRows: SettingsRow[] = [
+    {
+      key: 'login',
+      label: 'Log in',
+      hint: 'You already have a studio',
+      onPress: () => {
+        setMenuOpen(false);
+        start();
+      },
+    },
+    {
+      key: 'register',
+      label: 'Create an account',
+      hint: 'Free for 14 days',
+      onPress: () => {
+        setMenuOpen(false);
+        router.push('/(auth)/register');
+      },
+    },
+    ...(showDevTools
+      ? [
+          {
+            key: 'gallery',
+            label: 'Design system',
+            hint: 'Every component and state',
+            onPress: () => {
+              setMenuOpen(false);
+              gallery();
+            },
+          },
+        ]
+      : []),
+  ];
+
   return (
     <Screen scroll padded={false} ambience="none" contentStyle={styles.content}>
       <View style={styles.hero}>
@@ -137,15 +172,17 @@ export default function LandingScreen() {
           trailingIcon={<ChevronRightIcon size={16} color={colors.white} />}
           onPress={start}
         />
-        <Button
-          pill
-          size="lg"
-          variant="outline"
-          label="View the design system"
-          icon={<EyeIcon size={20} color={colors.primary} />}
-          onPress={gallery}
-          accessibilityHint="Opens the component gallery used for design review"
-        />
+        {showDevTools ? (
+          <Button
+            pill
+            size="lg"
+            variant="outline"
+            label="View the design system"
+            icon={<EyeIcon size={20} color={colors.primary} />}
+            onPress={gallery}
+            accessibilityHint="Opens the component gallery used for design review"
+          />
+        ) : null}
       </View>
 
       <View style={styles.trustSection}>
@@ -256,37 +293,7 @@ export default function LandingScreen() {
           </Pressable>
         }
       >
-        <SettingsSection
-          rows={[
-            {
-              key: 'login',
-              label: 'Log in',
-              hint: 'You already have a studio',
-              onPress: () => {
-                setMenuOpen(false);
-                start();
-              },
-            },
-            {
-              key: 'register',
-              label: 'Create an account',
-              hint: 'Free for 14 days',
-              onPress: () => {
-                setMenuOpen(false);
-                router.push('/(auth)/register');
-              },
-            },
-            {
-              key: 'gallery',
-              label: 'Design system',
-              hint: 'Every component and state',
-              onPress: () => {
-                setMenuOpen(false);
-                gallery();
-              },
-            },
-          ]}
-        />
+        <SettingsSection rows={menuRows} />
         <AppText variant="caption" color={colors.inkSubtle} center>
           DIOKS TAILORS · Lagos, Nigeria
         </AppText>

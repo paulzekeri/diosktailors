@@ -33,9 +33,18 @@ export function HeroBackdrop({ height = 355 }: Props) {
       pointerEvents="none"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
+      aria-hidden
       style={[styles.layer, { height: height + insets.top }]}
     >
-      <Image source={heroPhoto} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right" />
+      <Image
+        source={heroPhoto}
+        style={StyleSheet.absoluteFill}
+        contentFit="cover"
+        contentPosition="right"
+        alt=""
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      />
 
       <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
         <Defs>

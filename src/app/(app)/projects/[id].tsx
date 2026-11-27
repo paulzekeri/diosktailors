@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { goBack } from '@/lib/navigation';
@@ -17,13 +17,15 @@ import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useCustomer } from '@/features/customers/queries';
+import type { DueItem } from '@/features/due/engine';
 import { useCurrentMeasurement } from '@/features/measurements/queries';
 import { useProject, useSetProjectStatus } from '@/features/projects/queries';
 import { useReadOnly } from '@/features/subscription/queries';
+import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { actionsFor, daysLate, isClosed, isOverdue, pillStatus, type StatusAction } from '@/lib/projectStatus';
 import { attachmentCountLabel } from '@/features/projects/attachments';
 import { daysUntil, dueLabel, formatLongDate } from '@/lib/date';
-import { formatPhoneDisplay, whatsappUrl } from '@/lib/phone';
+import { formatPhoneDisplay } from '@/lib/phone';
 import { colors, layout, radius, spacing } from '@/theme';
 
 /**
@@ -44,6 +46,7 @@ export default function ProjectDetailScreen() {
   const readOnly = useReadOnly();
 
   const [pending, setPending] = useState<StatusAction | null>(null);
+  const [waItem, setWaItem] = useState<DueItem | null>(null);
 
   const late = project.data ? isOverdue(project.data) : false;
   const error = project.isError ? repositoryErrorCopy[toRepositoryError(project.error).code] : null;
@@ -79,6 +82,25 @@ export default function ProjectDetailScreen() {
   function tapAction(action: StatusAction) {
     if (action.confirm) setPending(action);
     else runAction(action);
+  }
+
+  /** Message the customer with the same template preview used by the Due tab. */
+  function openWhatsApp() {
+    if (!project.data || !customer.data) return;
+
+    const days = daysUntil(project.data.expectedDeliveryAt);
+    setWaItem({
+      id: `whatsapp_${project.data.id}`,
+      kind: project.data.status === 'completed' ? 'follow_up' : 'delivery',
+      customerId: customer.data.id,
+      customerName: customer.data.fullName,
+      projectId: project.data.id,
+      projectName: project.data.name,
+      dueOn: project.data.expectedDeliveryAt,
+      daysUntil: days,
+      group: days < 0 ? 'overdue' : days === 0 ? 'today' : 'week',
+      phoneE164: customer.data.whatsappE164 ?? customer.data.phoneE164,
+    });
   }
 
   const actions = project.data ? actionsFor(project.data.status) : [];
@@ -180,13 +202,7 @@ export default function ProjectDetailScreen() {
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={`WhatsApp ${customer.data.fullName}`}
-                  onPress={() => {
-                    const url = whatsappUrl(
-                      customer.data?.whatsappE164 ?? customer.data?.phoneE164,
-                      `Hello ${customer.data?.fullName.split(' ')[0] ?? ''}, about ${project.data?.name ?? 'your job'}…`,
-                    );
-                    if (url) void Linking.openURL(url);
-                  }}
+                  onPress={openWhatsApp}
                   style={styles.whatsapp}
                 >
                   <AppText variant="caption" weight="semiBold" color={colors.white}>
@@ -316,6 +332,8 @@ export default function ProjectDetailScreen() {
           if (pending) runAction(pending);
         }}
       />
+
+      <WhatsAppSheet item={waItem} onClose={() => setWaItem(null)} />
     </View>
   );
 }

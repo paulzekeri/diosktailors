@@ -95,6 +95,7 @@ export default function DueScreen() {
                     accessibilityLabel={`Message ${item.customerName} on WhatsApp`}
                     onPress={() => setWaItem(item)}
                     hitSlop={8}
+                    style={styles.rowAction}
                   >
                     <AppText variant="caption" weight="semiBold" color={colors.whatsappDeep}>
                       WhatsApp
@@ -105,6 +106,7 @@ export default function DueScreen() {
                     accessibilityLabel={`Open ${item.customerName}`}
                     onPress={() => router.push(`/customers/${item.customerId}` as never)}
                     hitSlop={8}
+                    style={styles.rowAction}
                   >
                     <AppText variant="caption" weight="semiBold" color={colors.primary}>
                       View details
@@ -255,6 +257,8 @@ const styles = StyleSheet.create({
   rowCopy: { flex: 1, gap: spacing.xxs },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  /** Inline links still need a 44px target — RN Web ignores `hitSlop`. */
+  rowAction: { minHeight: layout.touchTarget, justifyContent: 'center' },
   statusCard: { gap: spacing.xs },
   statusAction: { alignItems: 'flex-start', paddingTop: spacing.sm },
 });

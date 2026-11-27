@@ -44,7 +44,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:web": "expo export -p web",
-    "brand:icons": "node scripts/render-brand-icons.js"
+    "brand:icons": "node scripts/render-brand-icons.js",
+    "e2e:web": "node scripts/e2e-web.js"
   },
   "private": true
 }
