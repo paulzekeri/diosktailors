@@ -39,13 +39,17 @@ function ScreenWash({ id, hero }: { id: string; hero: boolean }) {
     <Svg width="100%" height="100%">
       <Defs>
         <LinearGradient id={`${id}-fade`} x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor={tones.top} />
-          <Stop offset="0.5" stopColor={tones.mid} />
-          <Stop offset="1" stopColor={tones.edge} />
+          <Stop offset="0" stopColor={tones.top.color} stopOpacity={tones.top.opacity} />
+          <Stop offset="0.5" stopColor={tones.mid.color} stopOpacity={tones.mid.opacity} />
+          <Stop offset="1" stopColor={tones.edge.color} stopOpacity={tones.edge.opacity} />
         </LinearGradient>
         <RadialGradient id={`${id}-glow`} cx="0.84" cy="0.02" r="0.72">
-          <Stop offset="0" stopColor={wash.heroGlow.center} />
-          <Stop offset="1" stopColor={wash.heroGlow.edge} />
+          <Stop
+            offset="0"
+            stopColor={wash.heroGlow.center.color}
+            stopOpacity={wash.heroGlow.center.opacity}
+          />
+          <Stop offset="1" stopColor={wash.heroGlow.edge.color} stopOpacity={wash.heroGlow.edge.opacity} />
         </RadialGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id}-fade)`} />
@@ -59,9 +63,9 @@ function BackdropGlow({ id }: { id: string }) {
     <Svg width="100%" height="100%">
       <Defs>
         <RadialGradient id={`${id}-halo`} cx="0.5" cy="0.46" r="0.62">
-          <Stop offset="0" stopColor={wash.glow.center} />
-          <Stop offset="0.62" stopColor={wash.glow.mid} />
-          <Stop offset="1" stopColor={wash.glow.edge} />
+          <Stop offset="0" stopColor={wash.glow.center.color} stopOpacity={wash.glow.center.opacity} />
+          <Stop offset="0.62" stopColor={wash.glow.mid.color} stopOpacity={wash.glow.mid.opacity} />
+          <Stop offset="1" stopColor={wash.glow.edge.color} stopOpacity={wash.glow.edge.opacity} />
         </RadialGradient>
       </Defs>
       <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id}-halo)`} />

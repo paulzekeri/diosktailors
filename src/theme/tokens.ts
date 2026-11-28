@@ -76,7 +76,9 @@ export const tabBarTheme = {
 
 /** Fine diagonal weave for paper-like surfaces. Very low contrast on purpose. */
 export const texture = {
-  line: 'rgba(12, 122, 27, 0.045)',
+  color: colors.primary,
+  /** Kept separate from the colour: native SVG drops alpha inside a colour string. */
+  opacity: 0.045,
   spacing: 7,
 } as const;
 
@@ -238,26 +240,38 @@ export function alpha(hex: string, opacity: number) {
  * Ambience washes — decorative only, always behind content and never
  * carrying meaning. `screen` is the whisper used on every screen; `hero`
  * is the stronger blush for landing/auth; `glow` sits behind the desktop frame.
+ *
+ * Each stop is a hex colour plus an explicit opacity. Do **not** fold the alpha
+ * into an `rgba()` string here: `react-native-svg` ignores it inside `stopColor`,
+ * which turned every native screen solid forest green (web honoured it, so the
+ * bug was invisible there). `Wash` passes these to `stopColor`/`stopOpacity`.
  */
+export interface WashStop {
+  color: string;
+  opacity: number;
+}
+
+const stop = (color: string, opacity: number): WashStop => ({ color, opacity });
+
 export const wash = {
   screen: {
-    top: 'rgba(22, 48, 27, 0.045)',
-    mid: 'rgba(22, 48, 27, 0.012)',
-    edge: 'rgba(248, 247, 242, 0)',
+    top: stop(colors.primaryDeep, 0.045),
+    mid: stop(colors.primaryDeep, 0.012),
+    edge: stop(colors.canvas, 0),
   },
   hero: {
-    top: 'rgba(22, 48, 27, 0.06)',
-    mid: 'rgba(200, 161, 90, 0.03)',
-    edge: 'rgba(248, 247, 242, 0)',
+    top: stop(colors.primaryDeep, 0.06),
+    mid: stop(colors.gold, 0.03),
+    edge: stop(colors.canvas, 0),
   },
   glow: {
-    center: 'rgba(22, 48, 27, 0.16)',
-    mid: 'rgba(22, 48, 27, 0.05)',
-    edge: 'rgba(22, 48, 27, 0)',
+    center: stop(colors.primaryDeep, 0.16),
+    mid: stop(colors.primaryDeep, 0.05),
+    edge: stop(colors.primaryDeep, 0),
   },
   heroGlow: {
-    center: 'rgba(200, 161, 90, 0.08)',
-    edge: 'rgba(200, 161, 90, 0)',
+    center: stop(colors.gold, 0.08),
+    edge: stop(colors.gold, 0),
   },
 } as const;
 

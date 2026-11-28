@@ -95,7 +95,15 @@ function LinenWeave() {
             patternUnits="userSpaceOnUse"
             patternTransform="rotate(45)"
           >
-            <Line x1="0" y1="0" x2="0" y2={texture.spacing} stroke={texture.line} strokeWidth={1} />
+            <Line
+              x1="0"
+              y1="0"
+              x2="0"
+              y2={texture.spacing}
+              stroke={texture.color}
+              strokeOpacity={texture.opacity}
+              strokeWidth={1}
+            />
           </Pattern>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${uid})`} />
