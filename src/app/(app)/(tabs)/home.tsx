@@ -20,7 +20,7 @@ import {
 import { useAuth } from '@/features/auth/AuthProvider';
 import { buildDueItems, type DueItem } from '@/features/due/engine';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
-import { daysLeftLabel, dueLabel, formatLongDate } from '@/lib/date';
+import { daysLeftLabel, daysUntil, dueLabel, formatLongDate } from '@/lib/date';
 import { todayInZone } from '@/lib/timeZone';
 import { alpha, colors, layout, radius, spacing } from '@/theme';
 
@@ -124,6 +124,12 @@ export default function HomeScreen() {
           ? 'Read-only'
           : 'Cancelled';
 
+  const trialDaysLeft = subscription?.status === 'trialing' ? daysUntil(subscription.trialEndsAt) : null;
+
+  /**
+   * A healthy trial is not a warning: it wears the brand tint, and only the last
+   * three days turn amber. Active/expired/cancelled keep their semantic colours.
+   */
   const badgeTone =
     subscription?.status === 'active'
       ? { fg: colors.success, bg: colors.successSoft }
@@ -131,7 +137,9 @@ export default function HomeScreen() {
         ? { fg: colors.danger, bg: colors.dangerSoft }
         : subscription?.status === 'cancelled'
           ? { fg: colors.inkMuted, bg: colors.surfaceMuted }
-          : { fg: colors.warning, bg: colors.warningSoft };
+          : trialDaysLeft !== null && trialDaysLeft <= 3
+            ? { fg: colors.warning, bg: colors.warningSoft }
+            : { fg: colors.primary, bg: colors.primaryTint };
 
   return (
     <Screen contentStyle={styles.content} bottomPadding={spacing.xxl + layout.tabBarHeight}>
@@ -181,9 +189,9 @@ export default function HomeScreen() {
           </View>
           <View style={styles.todayStats}>
             {[
-              { label: 'Overdue', value: overdueCount, tone: overdueCount > 0 ? colors.danger : colors.ink },
-              { label: 'Due today', value: todayCount, tone: colors.ink },
-              { label: 'Next 7 days', value: weekCount, tone: colors.ink },
+              { label: 'Overdue', value: overdueCount, tone: overdueCount > 0 ? colors.danger : colors.inkMuted },
+              { label: 'Due today', value: todayCount, tone: todayCount > 0 ? colors.ink : colors.inkMuted },
+              { label: 'Next 7 days', value: weekCount, tone: weekCount > 0 ? colors.ink : colors.inkMuted },
             ].map((entry) => (
               <View key={entry.label} style={styles.todayStat}>
                 <AppText variant="h2" weight="bold" tabular color={entry.tone}>

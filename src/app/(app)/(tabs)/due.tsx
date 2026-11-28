@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
-import { StatusPill } from '@/components/ui/StatusPill';
 import { DueIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import type { DueGroup, DueItem, DueKind } from '@/features/due/engine';
@@ -115,8 +114,6 @@ export default function DueScreen() {
                 </View>
               </View>
             </View>
-
-            {group === 'overdue' ? <StatusPill status="overdue" /> : null}
           </Card>
         ))}
       </View>
