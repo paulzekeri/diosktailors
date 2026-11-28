@@ -17,6 +17,7 @@ npm run brand:icons # re-render icon/favicon/splash/PWA PNGs from assets/brand/m
 npm run e2e:web    # journey test against dist/ (14 steps; needs Chrome)
 npm run e2e:web -- --a11y    # + accessibility audit and 130% zoom shots
 npm run e2e:web -- --screens # + 38 review screenshots
+npm run e2e:web -- --devices # + iPhone SE / 13 / Pixel 6a viewports and overflow check
 EXPO_PUBLIC_SHOW_DEV=1 npm run build:web   # demo build: keeps /dev/gallery for the client
 ```
 

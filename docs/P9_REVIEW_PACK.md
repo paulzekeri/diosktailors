@@ -85,8 +85,28 @@ EXPO_PUBLIC_SHOW_DEV=1 npm run build:web    # keep the design-system gallery for
 npm run e2e:web                             # 14-step journey, fails loudly
 npm run e2e:web -- --a11y                   # adds the accessibility report + 130% zoom shots
 npm run e2e:web -- --screens                # captures the 38 shots above
+npm run e2e:web -- --devices                # three phone viewports + overflow check
 ```
 
 `EXPO_PUBLIC_SHOW_DEV=1` is what keeps the "View the design system" CTA and `/dev/gallery` available in the
 demo build. A plain `npm run build:web` hides both and redirects `/dev/gallery` to the landing — verified in
 the P9 browser pass.
+
+## G. Device-size emulation (web)
+
+Before the physical-device pass, the seven busiest screens were rendered at the three review sizes and checked
+for horizontal overflow:
+
+| Device | Viewport | Screens | Overflow |
+|---|---|---|---|
+| iPhone SE | 375×667 | landing · home · due · customer · measurement entry · settings · paywall | **0 / 7** |
+| iPhone 13 | 390×844 | same seven | **0 / 7** |
+| Pixel 6a | 412×915 | same seven | **0 / 7** |
+
+Artifacts: `.tmp-shots/e2e/devices/<device>-<screen>.png` (21 shots) and the 130% zoom pair in
+`.tmp-shots/e2e/a11y-*-130.png`.
+
+**Observed, for the reviewer to judge on hardware:** on iPhone SE the measurement entry's sticky footer (primary
+save + "Save draft") occupies roughly a quarter of the viewport, so only ~two measurement fields are visible at
+once. It is deliberate — the save action is always reachable one-handed — but if it feels heavy on a real SE it
+is a small, isolated fix (compact the draft link into the same row).

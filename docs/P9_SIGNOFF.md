@@ -33,6 +33,7 @@ console, data export files, store packaging.
 | Production web export | `npm run build:web` → `dist/` |
 | Journey test (landing → login → home → customer → due → WhatsApp → settings → subscription → templates → trash → danger zone → paywall → expired read-only) | **14 / 14 steps** (`npm run e2e:web`) |
 | Accessibility audit (landing, customers, due, settings, preferences, paywall) | 0 controls under 44px · 0 images without alt/aria-hidden · 0 unlabelled fields · 130% zoom screenshots clean |
+| Device-size emulation (375×667, 390×844, 412×915) on the seven busiest screens | 21 / 21 renders with **no horizontal overflow** |
 | Contrast on the client palette | ink 16.5:1 · muted 7.3:1 · subtle 5.3:1 · primary 5.5:1 with white / 5.1:1 on paper · warning 5.4:1 · danger 6.2:1 |
 | Screen sweep | 38 screens captured at 430×932 @2× (`.tmp-shots/e2e/screens`) |
 

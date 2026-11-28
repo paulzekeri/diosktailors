@@ -172,7 +172,69 @@ async function main() {
       fs.writeFileSync(target, Buffer.from(png.data, 'base64'));
     };
 
-    // ── Screen sweep (`npm run e2e:web -- --screens`) ───────────────────────
+    // ── Device-size sweep (`npm run e2e:web -- --devices`) ──────────────────
+    if (process.argv.includes('--devices')) {
+      const ADAEZE = { userId: 'usr_adaeze', email: 'adaeze@dioks.app', fullName: 'Adaeze Okafor' };
+      await nav('/');
+      await send('Runtime.evaluate', {
+        expression: `localStorage.setItem('dioks.mock.session.v1', ${JSON.stringify(JSON.stringify(ADAEZE))})`,
+      });
+
+      const DEVICES = [
+        { name: 'iphone-se', width: 375, height: 667 },
+        { name: 'iphone-13', width: 390, height: 844 },
+        { name: 'pixel-6a', width: 412, height: 915 },
+      ];
+
+      const ROUTES = [
+        ['landing', '/'],
+        ['home', '/home'],
+        ['due', '/due'],
+        ['customer', '/customers/cus_1'],
+        ['measure', '/customers/cus_1/measurements/new'],
+        ['settings', '/settings'],
+        ['paywall', '/paywall'],
+      ];
+
+      const overflow = `(() => {
+        const doc = document.documentElement;
+        const widest = [...document.querySelectorAll('*')].reduce((max, el) => {
+          const rect = el.getBoundingClientRect();
+          return rect.width > max ? rect.width : max;
+        }, 0);
+        return JSON.stringify({
+          overflows: doc.scrollWidth > window.innerWidth + 1,
+          widest: Math.round(widest),
+          viewport: window.innerWidth,
+        });
+      })()`;
+
+      let overflows = 0;
+      for (const device of DEVICES) {
+        await send('Emulation.setDeviceMetricsOverride', {
+          width: device.width,
+          height: device.height,
+          deviceScaleFactor: 2,
+          mobile: true,
+        });
+
+        for (const [name, route] of ROUTES) {
+          await nav(route, 5000);
+          const result = JSON.parse(await run(overflow));
+          if (result.overflows) overflows += 1;
+          await shot(`${device.name}-${name}`, 'devices');
+          console.log(
+            `DEVICE ${device.name.padEnd(10)} ${name.padEnd(9)} ${result.overflows ? 'OVERFLOW' : 'ok'} · widest ${result.widest}px / ${result.viewport}px`,
+          );
+        }
+      }
+
+      socket.close();
+      console.log(`\nDevice sweep complete · ${overflows} overflow${overflows === 1 ? '' : 's'} · .tmp-shots/e2e/devices`);
+      chrome.kill();
+      server.close();
+      process.exit(overflows === 0 ? 0 : 1);
+    }
     if (process.argv.includes('--screens')) {
       const setSession = (session) =>
         send('Runtime.evaluate', {
