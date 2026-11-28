@@ -295,7 +295,7 @@ function GalleryContent() {
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.footerNote}>
         <AppText variant="caption" color={colors.inkSubtle}>
-          Phase 1 gate: verified at 320 / 360 / 390 / 430 / 768 / 1280 · no horizontal overflow · 44px targets
+          Verified at 320 / 360 / 390 / 430 / 768 / 1280 · no horizontal overflow · 44px targets
         </AppText>
       </ScrollView>
 

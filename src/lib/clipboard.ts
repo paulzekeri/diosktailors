@@ -9,8 +9,8 @@ type ClipboardCapableNavigator = Navigator & {
  *
  * There is no clipboard dependency in the MVP bundle: the browser path uses the
  * async Clipboard API (available on localhost and https), native returns `false`
- * so the screen can offer "long-press to copy" instead of a dead button. Phase 8
- * adds `expo-clipboard` when the WhatsApp share sheet needs it.
+ * so the screen can offer "long-press to copy" instead of a dead button. A
+ * clipboard package arrives only when the WhatsApp share sheet needs one.
  */
 export async function copyText(text: string): Promise<boolean> {
   if (Platform.OS !== 'web' || typeof navigator === 'undefined') return false;

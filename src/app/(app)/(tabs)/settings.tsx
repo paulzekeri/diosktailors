@@ -188,7 +188,7 @@ export default function SettingsScreen() {
 
       <View style={styles.footer}>
         <AppText variant="caption" color={colors.inkSubtle} center>
-          DIOKS FashionSuite · Preview build · Phase 7
+          DIOKS FashionSuite · Preview build · Phase 9
         </AppText>
         <AppText variant="caption" color={colors.inkSubtle} center>
           DIOKS TAILORS · Lagos, Nigeria

@@ -271,7 +271,7 @@ export default function LandingScreen() {
           DIOKS TAILORS · Lagos, Nigeria
         </AppText>
         <AppText variant="caption" color={colors.inkSubtle} center>
-          Preview build · Phase 7 (mock data)
+          Preview build · Phase 9 (mock data)
         </AppText>
       </View>
 

@@ -29,7 +29,7 @@ console, data export files, store packaging.
 | Check | Result |
 |---|---|
 | TypeScript (strict) | `npm run typecheck` clean |
-| Unit tests (dates, units, phone, auth, customers, measurements, projects, templates, subscription, trash, business, WhatsApp tokens, timezone, due engine, reminder scheduling) | **239 / 239 passing** |
+| Unit tests (dates, units, phone, auth, customers, measurements, projects, templates, subscription, trash, business, WhatsApp tokens, timezone, due engine, reminder scheduling, seeded demo dataset) | **248 / 248 passing** |
 | Production web export | `npm run build:web` → `dist/` |
 | Journey test (landing → login → home → customer → due → WhatsApp → settings → subscription → templates → trash → danger zone → paywall → expired read-only) | **14 / 14 steps** (`npm run e2e:web`) |
 | Accessibility audit (landing, customers, due, settings, preferences, paywall) | 0 controls under 44px · 0 images without alt/aria-hidden · 0 unlabelled fields · 130% zoom screenshots clean |
