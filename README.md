@@ -91,6 +91,7 @@ Reset the demo data at any time from a dev build with `resetMockDatabase()` (`sr
 - **Screen evidence:** `docs/P9_REVIEW_PACK.md` — all 38 built screens mapped to §5.2, with what is deliberately absent
 - **Demo build:** `EXPO_PUBLIC_SHOW_DEV=1 npm run build:web` (keeps the design-system CTA and `/dev/gallery`); a plain `npm run build:web` hides both and redirects `/dev/gallery` to the landing
 - **Journey test:** `npm run e2e:web` (14 steps, real login, fails loudly) · `-- --a11y` adds the audit · `-- --screens` writes the review screenshots to `.tmp-shots/e2e/screens`
+- **Home backdrop preview:** Home carries the “forest dusk” sky from the client's paywall reference; `EXPO_PUBLIC_BACKDROP=night` switches to the reference's indigo. The other screens stay light until the client decides whether to roll it out (`docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` §7.0b session 18).
 
 
 

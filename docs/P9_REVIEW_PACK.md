@@ -32,7 +32,7 @@ Not built deliberately: **Pricing** (§5.2 #2) and **Legal** (§5.2 #3) — P2 g
 
 | Shot | Screen | Route | §5.2 | Notes |
 |---|---|---|---|---|
-| `11-home` | Home dashboard | `/home` | 14 | Trial 9 days, Today card (overdue / today / next 7), stats, quick actions, Next up, celebrations, recent customers |
+| `11-home` | Home dashboard | `/home` | 14 | Trial 9 days, Today card (overdue / today / next 7), stats, quick actions, Next up, celebrations, recent customers · **shows the forest-dusk backdrop preview** (session 18); other screens remain light |
 | `12-customers` | Customers | `/customers` | 15 | Search, A–Z sections, active-job counts, recently-deleted link |
 | `13-new-customer` | New customer | `/customers/new` | 19 | Duplicate-phone guard, E.164 preview, "measure next" |
 | `14-customer-profile` | Customer profile | `/customers/cus_1` | 20 | Current version grid, history, compare link, Projects/Details tabs |

@@ -1,4 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -22,7 +23,16 @@ import { buildDueItems, type DueItem } from '@/features/due/engine';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { daysLeftLabel, daysUntil, dueLabel, formatLongDate } from '@/lib/date';
 import { todayInZone } from '@/lib/timeZone';
-import { alpha, colors, layout, radius, spacing } from '@/theme';
+import { alpha, colors, layout, onCanvas, radius, spacing } from '@/theme';
+import { AppBackdrop } from '@/components/ui/AppBackdrop';
+
+/**
+ * Home is the visual prototype for the client's night-sky reference.
+ * `EXPO_PUBLIC_BACKDROP=night` switches every stop to the reference's indigo.
+ */
+const BACKDROP_VARIANT: 'forest' | 'night' =
+  process.env.EXPO_PUBLIC_BACKDROP === 'night' ? 'night' : 'forest';
+
 
 export default function HomeScreen() {
   const { session } = useAuth();
@@ -142,13 +152,19 @@ export default function HomeScreen() {
             : { fg: colors.primary, bg: colors.primaryTint };
 
   return (
-    <Screen contentStyle={styles.content} bottomPadding={spacing.xxl + layout.tabBarHeight}>
+    <View style={styles.page}>
+      <AppBackdrop variant={BACKDROP_VARIANT} />
+      <Screen contentStyle={styles.content} bottomPadding={spacing.xxl + layout.tabBarHeight} ambience="none">
+      {/* The prototype's backdrop is dark, so the status bar needs light glyphs. */}
+      <StatusBar style="light" />
       <View style={styles.headerRow}>
         <View style={styles.headerCopy}>
-          <AppText variant="caption" color={colors.inkMuted}>
+          <AppText variant="caption" color={onCanvas.muted}>
             {business?.businessName ?? 'Your studio'}
           </AppText>
-          <AppText variant="display">Hello, {firstName}</AppText>
+          <AppText variant="display" color={onCanvas.strong}>
+            Hello, {firstName}
+          </AppText>
         </View>
         <View style={styles.avatarWrap}>
           <Avatar name={business?.businessName ?? firstName} uri={business?.logoUrl} size="lg" />
@@ -246,7 +262,9 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.section}>
-            <AppText variant="h3">Quick actions</AppText>
+            <AppText variant="h3" color={onCanvas.strong}>
+              Quick actions
+            </AppText>
             <View style={styles.quickRow}>
               {[
                 {
@@ -283,8 +301,10 @@ export default function HomeScreen() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <AppText variant="h3">Next up</AppText>
-              <AppText variant="caption" color={colors.inkMuted}>
+              <AppText variant="h3" color={onCanvas.strong}>
+                Next up
+              </AppText>
+              <AppText variant="caption" color={onCanvas.muted}>
                 {deliveries.length}
               </AppText>
             </View>
@@ -326,8 +346,10 @@ export default function HomeScreen() {
           {celebrations.length > 0 ? (
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <AppText variant="h3">Celebrations</AppText>
-                <AppText variant="caption" color={colors.inkMuted}>
+                <AppText variant="h3" color={onCanvas.strong}>
+                  Celebrations
+                </AppText>
+                <AppText variant="caption" color={onCanvas.muted}>
                   {celebrations.length}
                 </AppText>
               </View>
@@ -357,14 +379,16 @@ export default function HomeScreen() {
           {customers.length > 0 ? (
             <View style={styles.section}>
               <View style={styles.sectionHeader}>
-                <AppText variant="h3">Recent customers</AppText>
+                <AppText variant="h3" color={onCanvas.strong}>
+                  Recent customers
+                </AppText>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="See all customers"
                   onPress={() => router.push('/customers' as never)}
                   hitSlop={8}
                 >
-                  <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                  <AppText variant="caption" weight="semiBold" color={onCanvas.accent}>
                     See all
                   </AppText>
                 </Pressable>
@@ -379,7 +403,7 @@ export default function HomeScreen() {
                     style={styles.customerChip}
                   >
                     <Avatar name={customer.fullName} uri={customer.photoUrl} size="lg" />
-                    <AppText variant="caption" center numberOfLines={2}>
+                    <AppText variant="caption" center numberOfLines={2} color={onCanvas.muted}>
                       {customer.fullName.split(' ')[0]}
                     </AppText>
                   </Pressable>
@@ -400,11 +424,14 @@ export default function HomeScreen() {
 
       <WhatsAppSheet item={waItem} onClose={() => setWaItem(null)} />
     </Screen>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   content: { paddingTop: spacing.lg, gap: spacing.lg },
+  /** The page itself is transparent so the AppBackdrop behind it shows. */
+  page: { flex: 1, backgroundColor: 'transparent' },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   headerCopy: { flex: 1, gap: spacing.xxs },
   avatarWrap: { alignItems: 'center', justifyContent: 'center' },

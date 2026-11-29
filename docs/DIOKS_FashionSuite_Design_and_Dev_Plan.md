@@ -756,6 +756,29 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
 
+#### 2026-11-29 (session 18) · Home preview — forest-dusk backdrop from the client's paywall reference
+
+**Why:** the client supplied `C:\diosktest\pro_subscription_paywall_screens.html` and said the background behind the "Unlock Your Full Potential" panel is what they love — a five-stop night-sky gradient with a soft glow and white cards floating on it. They are open to greening it if it blends.
+
+**Shipped (preview only — the client accepted Home "for now")**
+
+- **`src/theme/backdrop.ts`** — `appBackdrop` with two palettes: `sky` (forest dusk, `#0A140E → #102118 → #16301F → #1D3C28 → #24472F`, emerald glow) and `nightSky` (the reference's exact `#0A0C26 → #121642 → #2B3278 → #8A94E0 → #DCE1FA`, indigo glow). Stops carry colour + explicit opacity (native SVG ignores alpha inside a colour string). Plus `onCanvas` text tokens (`strong`, `muted`, `subtle`, `accent`, `hairline`, `glass`).
+- **`AppBackdrop`** — a two-rect SVG (sky gradient + radial glow), decorative and hidden from screen readers.
+- **Home** renders the backdrop inside its own page (transparent shell), with the greeting, section titles, counts, "See all" link and customer names switched to `onCanvas`; cards stay white with dark text, exactly like the reference's plan cards; `StatusBar` light on Home. `EXPO_PUBLIC_BACKDROP=night` swaps to the indigo palette at bundle time.
+
+**Learned (important for the rollout)**
+
+- A backdrop behind the navigator is **invisible**: React Navigation paints `#F2F2F2` on its scene containers and the root Stack set `contentStyle: colors.canvas`. Both had to be found by inspecting the DOM layers.
+- Making those navigator backgrounds transparent works — but it exposes **every** transparent-rooted screen (Settings, Due, Projects, auth, onboarding) to the dark backdrop while their text is still dark. So the app-wide version cannot be partial: transparent navigation theme + an `onCanvas` text sweep across ~30 screens + status bar + empty states must land in one commit.
+
+**Verified**
+
+- Captured pixels (proves the gradient is actually painted, not just present): forest top-left `#0a140e`, glow `#112a1d`, middle `#132b1c`; night top-left `#0a0c27`, glow `#181a47`, middle `#242966`. Bottom sample is the forest tab bar, as expected.
+- `npm run typecheck` clean · `npm test` **251/251** · `npm run build:web` exports · journey test **14/14** with the new Home.
+- Previews: `.tmp-shots/backdrop-home.png` (forest), `.tmp-shots/night-backdrop-home.png` (indigo), plus Settings pairs for contrast.
+
+**Open:** the client said "home page ok for now" — the other 37 screens remain light and **no decision has been taken** between forest and indigo, nor whether to roll the backdrop out at all. The rollout is queued as an optional design change after P9 sign-off; it touches the navigation theme, ~30 screens' text colours, the status bar and the review pack.
+
 #### 2026-11-26 (session 17) · P9 engineering complete — dev gating, journey test, review pack
 
 **Shipped**
