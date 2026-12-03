@@ -73,7 +73,9 @@ It prints the production URL (`https://dioks-fashionsuite.vercel.app`). Send tha
 1. **vercel.com → Add New… → Project → Import Git Repository** → `paulzekeri/diosktailors`.
    (The remote is the SSH alias `git@github-eshglobal:paulzekeri/diosktailors.git`; if the repo is not
    in the list, connect GitHub in *Account Settings → Git* first.)
-2. **Configure Project** — set exactly:
+2. **Configure Project** — these values are **already committed in `vercel.json`**
+   (`installCommand`, `buildCommand`, `outputDirectory`), so the dashboard should show them prefilled.
+   Confirm they match:
 
    | Field | Value |
    |---|---|
@@ -93,6 +95,25 @@ It prints the production URL (`https://dioks-fashionsuite.vercel.app`). Send tha
 
 4. **Deploy**. The build log should end with `Exported: dist`.
 5. **Settings → Domains** → add `dev.dioks.com` or whatever the client expects (CNAME at your DNS host).
+
+### 1d. Putting it on `dioks.lit-grp.com`
+
+`lit-grp.com` DNS is hosted at `ns25/ns26.doveserver.com` (cPanel, `147.124.220.162`), so the record is
+yours to add — `dioks.com` belongs to someone else and is not involved.
+
+1. Vercel → *Project → Settings → Domains → Add* → `dioks.lit-grp.com`.
+2. Vercel replies with the value to point at — a **CNAME to `cname.vercel-dns.com`**.
+3. cPanel (doveserver) → **Zone Editor** → `lit-grp.com` → **+ Add CNAME Record**:
+   Name `dioks`, Record `cname.vercel-dns.com.`, TTL 300 → Save.
+   *(No record for `dioks` exists today — verified with a DNS lookup — so nothing can break.)*
+4. Wait for propagation (usually 1–10 min), then Vercel issues the TLS certificate automatically.
+   The address becomes `https://dioks.lit-grp.com` with a padlock, still served by Vercel.
+
+Keep the `*.vercel.app` URL too — it keeps working, which is handy as a backup link for the client.
+
+> **Hosting plan note:** Vercel's free **Hobby** plan is for non-commercial work. A client project that
+> is being sold needs **Pro** (~$20/month). Fine for a test link during review; decide before launch.
+> The cPanel route (section 2) has no such restriction but is a manual upload each time.
 
 ### 1c. Two Vercel gotchas
 
@@ -135,6 +156,15 @@ Compress-Archive -Path .\dist\* -DestinationPath ..\dioks-web.zip -Force
 5. *cPanel → SSL/TLS Status → Run AutoSSL* → wait for the padlock. HTTPS is required before the client
    can add the app to their home screen.
 6. Open `https://dev.yourdomain.com` — the landing screen should appear.
+
+> **Optional — one-command uploads instead of zipping.** You already have an SSH alias for this box
+> (`Host esh-uat` → `147.124.220.162`, user `litgrpco`), but it currently wants a password. Paste the
+> public key (`C:\Users\PCS\.ssh\id_ed25519.pub`) into *cPanel → SSH Access → Manage SSH Keys → Import
+> Key → Authorize*, then future deploys are just:
+>
+> ```powershell
+> scp -r .\dist\* esh-uat:~/public_html/dev/
+> ```
 
 ### 2c. Test the exact upload before you upload it
 
