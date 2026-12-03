@@ -193,8 +193,16 @@ uploading to `public_html/dioks/` gives a blank page. Do one of these:
 ```powershell
 cd C:\diosktailors\app
 npm run build:web
-Compress-Archive -Path .\dist\* -DestinationPath ..\dioks-web.zip -Force
+cd C:\diosktailors
+powershell -NoProfile -ExecutionPolicy Bypass -File .\make-zip.ps1
+# -> 87 entries | 1743 KB | index.html=True .htaccess=True manifest=True backslash-entries=0
 ```
+
+`make-zip.ps1` packs `app\dist` into `dioks-web.zip` with forward-slash entry names and includes the
+dotfiles. **Do not use `Compress-Archive` here:** Windows PowerShell 5.1 writes `\` as the path separator,
+and cPanel then extracts files literally named `assets\images\...` instead of folders — the app loads a
+blank page. The script also prints the checks above, so you can confirm `.htaccess` and `index.html` are
+inside before uploading.
 
 1. *cPanel → File Manager* → open the subdomain document root (`public_html/dev`).
 2. Delete the placeholder `index.html` cPanel puts there.
