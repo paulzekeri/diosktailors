@@ -19,6 +19,29 @@ Use cPanel when the client should see it on your own domain (`dev.yourdomain.com
 
 ---
 
+## TL;DR — the 5-minute Vercel-only path
+
+For shipping a review link today, without touching DNS:
+
+```powershell
+cd C:\diosktailors\app
+git status -sb              # expect: ## master...origin/master  (nothing to push)
+npx vercel login            # browser confirm, once — sign in with GitHub
+npx vercel --prod           # Y · Enter · N · dioks-fashionsuite · ./ · N
+```
+
+1. Create a free account at <https://vercel.com/signup> → **Continue with GitHub** as `paulzekeri`.
+   Hobby plan, no card.
+2. The deploy prints `https://dioks-fashionsuite-….vercel.app`. Open it **on your phone**.
+3. If the URL asks for a Vercel login: *Settings → Deployment Protection → Vercel Authentication →
+   Disabled*.
+4. Send the client the link plus the message in section 3 of this file.
+
+`vercel.json` already sets `installCommand`, `buildCommand` and `outputDirectory`, so nothing has to be
+configured in the dashboard. Adding a custom domain later is section 1d.
+
+---
+
 ## 0. Before either route
 
 ```powershell
