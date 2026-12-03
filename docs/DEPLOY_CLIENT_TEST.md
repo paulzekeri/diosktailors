@@ -38,7 +38,7 @@ npx vercel --prod           # Y · Enter · N · dioks-fashionsuite · ./ · N
 4. Send the client the link plus the message in section 3 of this file.
 
 `vercel.json` already sets `installCommand`, `buildCommand` and `outputDirectory`, so nothing has to be
-configured in the dashboard. Adding a custom domain later is section 1e.
+configured in the dashboard. Adding a custom domain later is section 1c.
 
 ---
 
@@ -119,7 +119,7 @@ It prints the production URL (`https://dioks-fashionsuite.vercel.app`). Send tha
 4. **Deploy**. The build log should end with `Exported: dist`.
 5. **Settings → Domains** → add `dev.dioks.com` or whatever the client expects (CNAME at your DNS host).
 
-### 1e. Putting it on `dioks.lit-grp.com`
+### 1c. Putting it on `dioks.lit-grp.com`
 
 `lit-grp.com` DNS is hosted at `ns25/ns26.doveserver.com` (cPanel, `147.124.220.162`), so the record is
 yours to add — `dioks.com` belongs to someone else and is not involved.
@@ -138,7 +138,7 @@ Keep the `*.vercel.app` URL too — it keeps working, which is handy as a backup
 > is being sold needs **Pro** (~$20/month). Fine for a test link during review; decide before launch.
 > The cPanel route (section 2) has no such restriction but is a manual upload each time.
 
-### 1c. When the CLI says "Logged out" after the browser step
+### 1d. When the CLI says "Logged out" after the browser step
 
 `npx vercel login` opens a browser **device-authorisation page**: you must click **Confirm / Continue**
 and leave that tab open until it says *Device Authorized*, and the terminal must print
@@ -163,7 +163,7 @@ Check with `npx vercel whoami`. Two ways forward:
   ```
   (`--yes` accepts the defaults already committed in `vercel.json`; the token keeps it fully headless.)
 
-### 1d. Two Vercel gotchas
+### 1e. Two Vercel gotchas
 
 - **Deployment Protection** — if the client sees a Vercel login page instead of the app, go to
   *Project → Settings → Deployment Protection* and set **Vercel Authentication: Disabled** (or keep it
