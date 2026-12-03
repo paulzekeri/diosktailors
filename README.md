@@ -136,5 +136,21 @@ scripts/          # render-brand-icons.js (Chrome rasteriser, no image dependenc
 
 ## Deployment
 
-- **Vercel**: build `npm run build:web`, output `dist` (rewrites in `vercel.json`).
-- **Cloudflare Pages**: same build, output `dist` (`public/_redirects` handles the SPA fallback).
+Static SPA export — no server, no database (Supabase lands in P10). Full click-by-click walkthrough:
+**`docs/DEPLOY_CLIENT_TEST.md`** (Vercel + cPanel, plus the blurb and credentials to send the client).
+
+| Host | Build command | Output | SPA fallback |
+|---|---|---|---|
+| **Vercel** (recommended) | `npm run build:web` | `dist` | `vercel.json` rewrites |
+| **cPanel / Apache** | build locally, upload `dist/` | — | `public/.htaccess` (ships inside `dist/`) |
+| Cloudflare Pages | `npm run build:web` | `dist` | `public/_redirects` |
+
+- Fastest Vercel path: `cd app; npx vercel --prod` (framework preset **Other**, root directory `./`).
+- `dist/` is git-ignored on purpose — the host builds it. Never commit it.
+- **cPanel caveat:** upload to a **subdomain** document root (`public_html/dev`), not a subfolder —
+  the exported HTML points at `/_expo/...` from the server root. A subfolder needs
+  `expo.experiments.baseUrl` in `app.json` plus a matching `RewriteBase`.
+- HTTPS is required before the client can add the app to a phone's home screen (AutoSSL on cPanel,
+  automatic on Vercel).
+- A plain build hides the "View the design system" CTA and `/dev/gallery`;
+  `EXPO_PUBLIC_SHOW_DEV=1 npm run build:web` keeps them for a design review.

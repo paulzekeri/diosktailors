@@ -47,5 +47,8 @@
     "brand:icons": "node scripts/render-brand-icons.js",
     "e2e:web": "node scripts/e2e-web.js"
   },
-  "private": true
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
 }
