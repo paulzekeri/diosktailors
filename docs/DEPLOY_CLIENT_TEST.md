@@ -236,6 +236,34 @@ That proves the exported files are self-sufficient — the only extra on cPanel 
 
 ---
 
+### 2d. Automating it: GitHub Actions → cPanel
+
+`.github/workflows/deploy-cpanel.yml` builds `dist/` on every push to `master` and publishes it to
+`/home/litgrpco/public_html/dioks.lit-grp.com` over SSH. It is **inert until you switch it on**, so
+committing it cannot break anything.
+
+*Settings → Secrets and variables → Actions:*
+
+| Kind | Name | Value |
+|---|---|---|
+| Variable | `DEPLOY_ENABLED` | `true` ← this is the on/off switch |
+| Secret | `CPANEL_SSH_KEY` | the full private key (`~/.ssh/id_ed25519`) |
+| Secret | `CPANEL_HOST` | `147.124.220.162` |
+| Secret | `CPANEL_USER` | `litgrpco` |
+| Secret | `CPANEL_PATH` | `/home/litgrpco/public_html/dioks.lit-grp.com` |
+| Secret | `SITE_URL` | `https://dioks.lit-grp.com` |
+
+What the job does: `npm ci` → `npm test` → `npm run build:web` → refuses to publish unless
+`dist/index.html`, `dist/.htaccess` and `dist/manifest.webmanifest` all exist → uploads a tarball →
+on the server it **refuses to delete anything** unless the working directory path contains
+`dioks.lit-grp.com` → extracts → smoke-tests `/`, `/customers`, `/manifest.webmanifest`, `/icons/192.png`.
+
+> Anyone who can push a workflow can read a repository secret. Prefer a **dedicated deploy key**
+> (`ssh-keygen -t ed25519 -f ~/.ssh/dioks_ci -N "" -C "dioks-ci"`), authorize only its `.pub` in
+> cPanel, and store that private key in `CPANEL_SSH_KEY` — not your personal key.
+
+---
+
 ## 3. What to tell the client
 
 Send this with the link:

@@ -1,0 +1,109 @@
+name: Deploy to cPanel
+
+# Builds the Expo web export and publishes dist/ to dioks.lit-grp.com over SSH.
+#
+# SAFETY: this job is inert until the repository VARIABLE
+#   DEPLOY_ENABLED = true
+# exists (Settings -> Secrets and variables -> Actions -> Variables), so adding
+# the file cannot break a repo that has no credentials configured yet.
+#
+# Secrets required (Settings -> Secrets and variables -> Actions -> Secrets):
+#   CPANEL_SSH_KEY   full private key, e.g. the contents of ~/.ssh/id_ed25519
+#   CPANEL_HOST      147.124.220.162
+#   CPANEL_USER      litgrpco
+#   CPANEL_PATH      /home/litgrpco/public_html/dioks.lit-grp.com
+#   SITE_URL         https://dioks.lit-grp.com   (optional, drives the smoke test)
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: cpanel-deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build + publish dioks.lit-grp.com
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Production web export
+        run: npm run build:web
+
+      - name: Verify export
+        run: |
+          set -e
+          test -f dist/index.html           || { echo "::error::dist/index.html missing"; exit 1; }
+          test -f dist/.htaccess            || { echo "::error::dist/.htaccess missing - deep links would 404"; exit 1; }
+          test -f dist/manifest.webmanifest || { echo "::error::manifest.webmanifest missing"; exit 1; }
+          echo "exported files: $(find dist -type f | wc -l)"
+
+      - name: Pack (dotfiles included, forward-slash paths)
+        run: tar czf "$RUNNER_TEMP/site.tgz" -C dist .
+
+      - name: Write SSH key
+        env:
+          KEY: ${{ secrets.CPANEL_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/cpanel
+          chmod 600 ~/.ssh/cpanel
+
+      - name: Upload archive
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_USER }}
+        run: |
+          set -e
+          scp -i ~/.ssh/cpanel -o StrictHostKeyChecking=accept-new \
+            "$RUNNER_TEMP/site.tgz" \
+            "$SSH_USER@$SSH_HOST:/tmp/site-${{ github.run_id }}.tgz"
+
+      - name: Publish on the server
+        env:
+          SSH_HOST: ${{ secrets.CPANEL_HOST }}
+          SSH_USER: ${{ secrets.CPANEL_USER }}
+          REMOTE_DIR: ${{ secrets.CPANEL_PATH }}
+        run: |
+          set -e
+          ssh -i ~/.ssh/cpanel -o StrictHostKeyChecking=accept-new "$SSH_USER@$SSH_HOST" \
+            "set -e
+             cd '$REMOTE_DIR'
+             case \"\$PWD\" in
+               *dioks.lit-grp.com*) ;;
+               *) echo 'refusing: unexpected remote directory' >&2; exit 1 ;;
+             esac
+             find . -mindepth 1 -maxdepth 1 ! -name cgi-bin -exec rm -rf {} +
+             tar xzf /tmp/site-${{ github.run_id }}.tgz
+             rm -f /tmp/site-${{ github.run_id }}.tgz
+             echo 'published:' && ls -la | head -n 15"
+
+      - name: Smoke test
+        env:
+          SITE: ${{ secrets.SITE_URL }}
+        run: |
+          set -e
+          if [ -z "$SITE" ]; then echo "SITE_URL not set - skipping"; exit 0; fi
+          for p in / /customers /manifest.webmanifest /icons/192.png; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE$p")
+            echo "$p -> $code"
+            test "$code" = "200" || { echo "::error::$p returned $code"; exit 1; }
+          done
+          echo "all routes healthy"
