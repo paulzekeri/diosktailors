@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { MonthDayField } from '@/components/ui/MonthDayField';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
@@ -241,26 +242,20 @@ export function CustomerForm({
             </View>
           </View>
 
-          <TextField
+          <MonthDayField
             label="Birthday"
             value={values.birthday ?? ''}
-            onChangeText={(text) => setField('birthday', text)}
-            onBlur={() => validateField('birthday')}
+            onChange={(next) => setField('birthday', next)}
             error={errors.birthday}
-            helper="Optional · YYYY-MM-DD, used for birthday reminders"
-            placeholder="1990-05-01"
-            maxLength={10}
+            helper="Optional · used for birthday reminders"
           />
 
-          <TextField
+          <MonthDayField
             label="Anniversary"
             value={values.anniversary ?? ''}
-            onChangeText={(text) => setField('anniversary', text)}
-            onBlur={() => validateField('anniversary')}
+            onChange={(next) => setField('anniversary', next)}
             error={errors.anniversary}
-            helper="Optional · YYYY-MM-DD"
-            placeholder="2018-11-24"
-            maxLength={10}
+            helper="Optional · used for anniversary reminders"
           />
 
           <TextField

@@ -19,7 +19,7 @@ import type {
  * database and re-seeds rather than reading a row that no longer has the fields
  * a screen expects. v2 adds settings, WhatsApp templates and referrals (P7).
  */
-export const MOCK_VERSION = 2;
+export const MOCK_VERSION = 3;
 
 
 export interface MockCredential {
@@ -54,6 +54,8 @@ export const DEMO_ACCOUNTS = [
 
 const now = () => new Date().toISOString();
 const iso = (days: number) => addDaysISO(days);
+/** Celebrations are month + day only (R2.1) — a year is never stored. */
+const mmdd = (days: number) => addDaysISO(days).slice(5, 10);
 const stamp = (days: number) => `${iso(days)}T09:00:00.000Z`;
 
 function business(
@@ -172,17 +174,17 @@ export function createSeedDatabase(): MockDatabase {
 
   const customers: Customer[] = [
     customer(1, b1.id, 'Adaeze Okafor', '+2348031234567', {
-      birthday: iso(3),
+      birthday: mmdd(3),
       gender: 'female',
       notes: 'Prefers fitted bodices. Allergic to raw lace.',
     }),
     customer(2, b1.id, 'Bola Adeyemi', '+2348052345678', {
-      birthday: iso(6),
+      birthday: mmdd(6),
       gender: 'female',
-      anniversary: iso(28),
+      anniversary: mmdd(28),
     }),
     customer(3, b1.id, 'Chidinma Eze', '+2348073456789', { gender: 'female' }),
-    customer(4, b1.id, 'Funke Balogun', '+2348094567890', { gender: 'female', birthday: iso(40) }),
+    customer(4, b1.id, 'Funke Balogun', '+2348094567890', { gender: 'female', birthday: mmdd(40) }),
     customer(5, b1.id, 'Ngozi Ibe', '+2348025678901', { gender: 'female' }),
     customer(6, b1.id, 'Yetunde Salami', '+2348066789012', { gender: 'female' }),
     customer(7, b2.id, 'Grace Okon', '+2348087890123', { gender: 'female' }),

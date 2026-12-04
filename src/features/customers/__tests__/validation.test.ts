@@ -56,17 +56,30 @@ describe('validateCustomerForm', () => {
     expect(expectInvalid({ ...validForm, email: 'nope' }).email).toBe('Enter a valid email address');
   });
 
-  it('rejects impossible dates and future birthdays or anniversaries', () => {
-    expect(expectInvalid({ ...validForm, birthday: '2026-02-30' }).birthday).toBe('That date does not exist');
-    expect(expectInvalid({ ...validForm, birthday: addDaysISO(1) }).birthday).toBe(
-      'Birthday cannot be in the future',
+  it('takes month + day only, and rejects an impossible day', () => {
+    expect(expectInvalid({ ...validForm, birthday: '02-30' }).birthday).toBe(
+      'Birthday must be a real day of the month',
     );
-    expect(expectInvalid({ ...validForm, anniversary: addDaysISO(400) }).anniversary).toBe(
-      'Anniversary cannot be in the future',
+    expect(expectInvalid({ ...validForm, birthday: '13-01' }).birthday).toBe(
+      'Birthday must be a real day of the month',
     );
-    expect(expectValid({ ...validForm, birthday: '1990-05-01', anniversary: '2018-11-24' }).birthday).toBe(
-      '1990-05-01',
+    expect(expectInvalid({ ...validForm, anniversary: '04-31' }).anniversary).toBe(
+      'Anniversary must be a real day of the month',
     );
+    expect(expectValid({ ...validForm, birthday: '05-01', anniversary: '11-24' })).toMatchObject({
+      birthday: '05-01',
+      anniversary: '11-24',
+    });
+  });
+
+  it('rejects a full date — a year is never stored', () => {
+    expect(expectInvalid({ ...validForm, birthday: '1990-05-01' }).birthday).toBe(
+      'Use the month and day pickers',
+    );
+  });
+
+  it('accepts 29 February as a birthday', () => {
+    expect(expectValid({ ...validForm, birthday: '02-29' }).birthday).toBe('02-29');
   });
 
   it('caps the notes field', () => {
@@ -80,14 +93,14 @@ describe('toNewCustomer', () => {
       ...validForm,
       whatsapp: '0803 123 4568',
       email: 'bola@example.com',
-      birthday: '1990-05-01',
+      birthday: '05-01',
     });
     const input = toNewCustomer(data);
 
     expect(input.phoneE164).toBe('+2348031234567');
     expect(input.whatsappE164).toBe('+2348031234568');
     expect(input.email).toBe('bola@example.com');
-    expect(input.birthday).toBe('1990-05-01');
+    expect(input.birthday).toBe('05-01');
     expect(input.notes).toBeUndefined();
     expect(input.photoUrl).toBeUndefined();
     expect(input.anniversary).toBeUndefined();
@@ -108,7 +121,7 @@ describe('toFormValues (edit prefill)', () => {
     whatsappE164: '+2348031234568',
     email: 'adaeze@example.com',
     gender: 'female',
-    birthday: '1990-05-01',
+    birthday: '05-01',
     notes: 'Prefers fitted sleeves.',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',

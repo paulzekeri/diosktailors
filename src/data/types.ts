@@ -42,7 +42,9 @@ export interface Customer {
   email?: string;
   photoUrl?: string;
   gender?: Gender;
+  /** `MM-DD` — month and day only. A year is never stored, so age is never implied. */
   birthday?: string;
+  /** `MM-DD` — month and day only. */
   anniversary?: string;
   notes?: string;
   deletedAt?: string;

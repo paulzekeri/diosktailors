@@ -18,7 +18,7 @@ import { useCustomer, useCustomerProjects } from '@/features/customers/queries';
 import { provenanceLabel } from '@/features/measurements/compare';
 import { useMeasurementVersions } from '@/features/measurements/queries';
 import { useTemplates } from '@/features/templates/queries';
-import { formatLongDate, formatShortDate } from '@/lib/date';
+import { formatLongDate, formatMonthDay, formatShortDate } from '@/lib/date';
 import { formatPhoneDisplay, whatsappUrl } from '@/lib/phone';
 import { pillStatus } from '@/lib/projectStatus';
 import { formatMeasurement } from '@/lib/units';
@@ -188,7 +188,7 @@ export default function CustomerProfileScreen() {
               onChange={setSegment}
               options={[
                 { value: 'measurements', label: 'Measurements', count: versions.data?.length },
-                { value: 'projects', label: 'Projects', count: projects.data?.length },
+                { value: 'projects', label: 'Job(Project)', count: projects.data?.length },
                 { value: 'details', label: 'Details' },
               ]}
             />
@@ -324,8 +324,8 @@ export default function CustomerProfileScreen() {
               <Card style={styles.section}>
                 {[
                   ['Email', customer.data.email ?? '—'],
-                  ['Birthday', customer.data.birthday ? formatLongDate(customer.data.birthday) : '—'],
-                  ['Anniversary', customer.data.anniversary ? formatLongDate(customer.data.anniversary) : '—'],
+                  ['Birthday', customer.data.birthday ? formatMonthDay(customer.data.birthday) : '—'],
+                  ['Anniversary', customer.data.anniversary ? formatMonthDay(customer.data.anniversary) : '—'],
                   ['Notes', customer.data.notes ?? '—'],
                 ].map(([label, value]) => (
                   <View key={label} style={styles.detailRow}>

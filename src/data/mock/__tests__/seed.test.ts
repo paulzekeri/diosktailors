@@ -16,7 +16,7 @@ describe('seeded demo dataset', () => {
   const bola = 'biz_expired';
 
   it('is versioned so stored databases re-seed when the shape changes', () => {
-    expect(MOCK_VERSION).toBe(2);
+    expect(MOCK_VERSION).toBe(3);
     expect(db.version).toBe(MOCK_VERSION);
   });
 

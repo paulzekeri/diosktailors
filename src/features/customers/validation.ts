@@ -5,14 +5,13 @@
 import { z } from 'zod';
 
 import type { Customer, NewCustomer } from '@/data/types';
-import { isRealISODate, todayISO } from '@/lib/date';
+import { isRealMonthDay } from '@/lib/date';
 import { zodFieldErrors, type FieldErrors } from '@/lib/forms';
 import { formatPhoneDisplay, toE164 } from '@/lib/phone';
 
 const NAME_MAX = 80;
 const NOTES_MAX = 500;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const optionalPhone = z
   .string()
@@ -24,13 +23,20 @@ const optionalEmail = z
   .trim()
   .refine((value) => !value || EMAIL_PATTERN.test(value), { error: 'Enter a valid email address' });
 
-const pastDate = (label: string) =>
+const MONTH_DAY = /^\d{2}-\d{2}$/;
+
+/**
+ * Birthdays and anniversaries are stored as `MM-DD` — month and day only, so no
+ * year (and therefore no age) is ever implied. Optional: blank means "not given".
+ */
+const monthDay = (label: string) =>
   z
     .string()
     .trim()
-    .refine((value) => !value || ISO_DATE.test(value), { error: 'Use the date picker' })
-    .refine((value) => !value || isRealISODate(value), { error: 'That date does not exist' })
-    .refine((value) => !value || value <= todayISO(), { error: `${label} cannot be in the future` });
+    .refine((value) => !value || MONTH_DAY.test(value), { error: 'Use the month and day pickers' })
+    .refine((value) => !value || !MONTH_DAY.test(value) || isRealMonthDay(value), {
+      error: `${label} must be a real day of the month`,
+    });
 
 export const customerFormSchema = z.object({
   fullName: z
@@ -46,8 +52,8 @@ export const customerFormSchema = z.object({
   whatsapp: optionalPhone,
   email: optionalEmail,
   gender: z.enum(['female', 'male', 'other']).optional(),
-  birthday: pastDate('Birthday'),
-  anniversary: pastDate('Anniversary'),
+  birthday: monthDay('Birthday'),
+  anniversary: monthDay('Anniversary'),
   photoUrl: z.string().trim().optional(),
   notes: z.string().trim().max(NOTES_MAX, `Keep notes under ${NOTES_MAX} characters`),
   /** "Add measurements next" — a screen decision, never persisted. */

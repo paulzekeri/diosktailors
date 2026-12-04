@@ -51,7 +51,7 @@ export function daysBetweenISO(fromISO: string, toISO: string): number {
   return Math.round((to - from) / 86_400_000);
 }
 
-/** `YYYY-MM-DD`, letting Date normalise impossible dates (29 Feb → 1 Mar). */
+/** `YYYY-MM-DD`, letting Date normalise impossible dates. */
 function isoDate(year: number, month: number, day: number): string {
   const date = new Date(Date.UTC(year, month - 1, day));
   const paddedMonth = String(date.getUTCMonth() + 1).padStart(2, '0');
@@ -59,12 +59,26 @@ function isoDate(year: number, month: number, day: number): string {
   return `${date.getUTCFullYear()}-${paddedMonth}-${paddedDay}`;
 }
 
-/** The next time this month/day comes round (today counts as this year). */
-export function nextOccurrenceISO(monthDayISO: string, todayISO: string): string {
-  const [, month, day] = monthDayISO.slice(0, 10).split('-').map(Number);
-  const year = Number(todayISO.slice(0, 4));
-  const thisYear = isoDate(year, month ?? 1, day ?? 1);
-  return thisYear >= todayISO.slice(0, 10) ? thisYear : isoDate(year + 1, month ?? 1, day ?? 1);
+/**
+ * The next time this month/day comes round (today counts as this year).
+ * Takes `MM-DD` — what the app stores since R2.1 — and still tolerates a legacy
+ * `YYYY-MM-DD`. A 29 February birthday is reminded on 28 February in a non-leap year.
+ */
+export function nextOccurrenceISO(monthDay: string, todayISO: string): string {
+  const parts = monthDay.slice(0, 10).split('-').map(Number);
+  const month = (parts.length >= 3 ? parts[1] : parts[0]) ?? 1;
+  const day = (parts.length >= 3 ? parts[2] : parts[1]) ?? 1;
+
+  /** Clamp to the real length of that month: 29 Feb → 28 Feb in a common year. */
+  const clamp = (year: number) => {
+    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    return isoDate(year, month, Math.min(day, lastDay));
+  };
+
+  const today = todayISO.slice(0, 10);
+  const year = Number(today.slice(0, 4));
+  const thisYear = clamp(year);
+  return thisYear >= today ? thisYear : clamp(year + 1);
 }
 
 function groupFor(days: number): DueGroup {

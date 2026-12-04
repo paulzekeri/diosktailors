@@ -48,6 +48,29 @@ export function nextOccurrence(iso: string, from: Date = new Date()): Date {
   return candidate;
 }
 
+/** Last calendar day of a month (1-based month). */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(year, month, 0).getDate();
+}
+
+/** True when `MM-DD` is a real month/day. 29 February is accepted. */
+export function isRealMonthDay(monthDay: string): boolean {
+  const match = /^(\d{2})-(\d{2})$/.exec(monthDay);
+  if (!match) return false;
+  const month = Number(match[1]);
+  const day = Number(match[2]);
+  if (month < 1 || month > 12 || day < 1) return false;
+  // 2000 is a leap year, so the longest possible February is 29.
+  return day <= daysInMonth(2000, month);
+}
+
+/** `MM-DD` → `1 May`. For year-less dates: birthdays and anniversaries. */
+export function formatMonthDay(monthDay: string): string {
+  const [month, day] = monthDay.split('-').map(Number);
+  if (!month || !day || month < 1 || month > 12) return monthDay;
+  return `${day} ${MONTHS[month - 1]}`;
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
 
 export function formatShortDate(iso: string): string {

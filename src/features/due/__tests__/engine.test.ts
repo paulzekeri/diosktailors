@@ -48,19 +48,27 @@ describe('daysBetweenISO', () => {
 
 describe('nextOccurrenceISO', () => {
   it('keeps a date later this year', () => {
-    expect(nextOccurrenceISO('1990-12-10', TODAY)).toBe('2026-12-10');
+    expect(nextOccurrenceISO('12-10', TODAY)).toBe('2026-12-10');
   });
 
   it('rolls a date that already passed to next year', () => {
-    expect(nextOccurrenceISO('1990-11-02', TODAY)).toBe('2027-11-02');
+    expect(nextOccurrenceISO('11-02', TODAY)).toBe('2027-11-02');
   });
 
   it('treats today as this year', () => {
-    expect(nextOccurrenceISO('1990-11-26', TODAY)).toBe('2026-11-26');
+    expect(nextOccurrenceISO('11-26', TODAY)).toBe('2026-11-26');
   });
 
-  it('rolls 29 February to 1 March in a non-leap year', () => {
-    expect(nextOccurrenceISO('1990-02-29', '2026-02-25')).toBe('2026-03-01');
+  it('still accepts a legacy full ISO date', () => {
+    expect(nextOccurrenceISO('1990-12-10', TODAY)).toBe('2026-12-10');
+  });
+
+  it('reminds a 29 February birthday on 28 February in a non-leap year', () => {
+    expect(nextOccurrenceISO('02-29', '2026-02-25')).toBe('2026-02-28');
+  });
+
+  it('keeps 29 February in a leap year', () => {
+    expect(nextOccurrenceISO('02-29', '2028-02-25')).toBe('2028-02-29');
   });
 });
 
@@ -136,10 +144,10 @@ describe('buildDueItems — celebrations', () => {
   const ana = customer({
     id: 'cus_1',
     fullName: 'Adaeze Okafor',
-    birthday: '1990-11-26',
-    anniversary: '2018-11-29',
+    birthday: '11-26',
+    anniversary: '11-29',
   });
-  const bola = customer({ id: 'cus_2', fullName: 'Bola Adeyemi', birthday: '1990-12-20' });
+  const bola = customer({ id: 'cus_2', fullName: 'Bola Adeyemi', birthday: '12-20' });
 
   it('includes today and this week, and rolls the rest to next year', () => {
     const items = buildDueItems({ projects: [], customers: [ana, bola], today: TODAY, windowDays: 7 });
