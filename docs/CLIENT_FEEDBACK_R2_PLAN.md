@@ -315,6 +315,10 @@ unique constraint, no version table, no `is_current` flag to keep in sync.
 | **Categories × gender** | The app already knows the gender from the customer record, so it should offer the applicable garments itself | `Category.gender` becomes an **applicability tag** (`male` / `female` / `unisex`); the picker filters on `Customer.gender`; a customer with no gender (or `other`) sees everything |
 | **Landing page** | Keep it as **About DIOKS**, reachable from login | Login becomes the entry screen; the landing is linked from it and stays the public/referral URL |
 | **Support / chat** | WhatsApp-first is fine; real chat lands in **V3**, but the placeholder ships now so the data can be planned | `/support` ships with WhatsApp + FAQ; a disabled **Chat** row appears in More as the planning hook |
+| **Old demo measurement** | Auto-file it under **Custom / Other** so the demo does not look empty | The mock migration moves the existing single measurement into a `custom` category — no data disappears |
+| **Diagram** | A **vector figure we draw** (no commissioned asset) | Front + back SVG in the brand palette; hotspot ids come from each field's `body_anchor`, so a custom field can still point at a body part (or fall back to the list) |
+| **Birthday** | **Month + day only, no year**; if any is given, both are required | `birthday` / `anniversary` become `'MM-DD'`; the due engine gets a year-less occurrence helper. 29 Feb reminds on 28 Feb in non-leap years |
+| **Share measurements** | Send to **any number**, not only saved customers | The WhatsApp preview sheet gets a "send to another number" field — a colleague is not a customer record |
 
 ### 5b. Still open — needed before R2.2 / R2.3
 
@@ -365,3 +369,143 @@ up a *screen*, and I can build the gate with "everything unlocked" until it is a
 Each release goes to `dioks.lit-grp.com` the same way as R1 — and once the FTP upload is confirmed
 working, I would switch the GitHub Action on so every push deploys itself (see
 `DEPLOY_CLIENT_TEST.md` §2d).
+
+---
+
+## 8. Backend design note — where custom measurement fields live
+
+This answers the question raised after the review: *"if a tailor adds a field unique to him, will it be
+JSON, can Supabase handle it, and how does he stay the only one who sees it?"*
+
+### 8.1 The short answer
+
+| Thing | Storage | Why |
+|---|---|---|
+| **Field definitions** (which fields a category has, labels, order, unit, required) | **Real relational rows** | They need to be queried, ordered, renamed, archived and permission-checked |
+| **Field values** (40in chest, 34in waist…) | **One `jsonb` column per measurement** | The shape differs per category and per tailor; a JSON map is the only shape that does not need a migration every time somebody adds a field |
+| **Tenant isolation** | `business_id` on every row + **Row Level Security** | Standard enforced by the database, not the app |
+
+So: **not "everything JSON"** — only the values. Definitions stay relational, which is what keeps
+renaming, ordering and the admin/tailor split sane.
+
+**Can Supabase handle JSONB?** Yes — Supabase *is* Postgres. JSONB is a native type: indexable (GIN),
+queryable (`data->>'chest'`, `data @> '{"chest": 40}'`, `data ? 'chest'`), returned as a normal object
+by `supabase-js`, and validated with `check (jsonb_typeof(data) = 'object')`. There is no size or
+feature limitation here. (One gotcha: `->>` returns text, so numeric range filters need
+`(data->>'chest')::numeric`.)
+
+### 8.2 Schema sketch (P10)
+
+```sql
+-- Categories: a garment. business_id NULL = platform standard, owned by the admin.
+create table categories (
+  id          uuid primary key default gen_random_uuid(),
+  business_id uuid references businesses(id),           -- NULL → standard, admin-owned
+  name        text not null,
+  gender      text not null default 'unisex' check (gender in ('male','female','unisex')),
+  archived_at timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+-- Field definitions. key is the JSON key and is IMMUTABLE; label is the editable part.
+create table category_fields (
+  id          uuid primary key default gen_random_uuid(),
+  category_id uuid not null references categories(id) on delete cascade,
+  business_id uuid references businesses(id),           -- NULL → standard field
+  key         text not null,                            -- e.g. 'chest', 'custom_collar_stand'
+  label       text not null,                            -- editable: 'Chest'
+  field_group text not null default 'upper',
+  value_type  text not null default 'number' check (value_type in ('number','text')),
+  unit        text check (unit in ('inches','cm')),
+  required    boolean not null default false,
+  body_anchor text,                                     -- drives the diagram modal (#9)
+  sort_order  int not null default 0,
+  archived_at timestamptz,
+  unique (category_id, key)
+);
+
+-- One measurement row per customer + category. No versions.
+create table measurements (
+  id          uuid primary key default gen_random_uuid(),
+  business_id uuid not null references businesses(id),
+  customer_id uuid not null references customers(id) on delete cascade,
+  category_id uuid not null references categories(id),
+  data        jsonb not null default '{}'::jsonb,       -- { "chest": 40, "waist": 34.5 }
+  unit        text not null default 'inches' check (unit in ('inches','cm')),
+  notes       text,
+  updated_at  timestamptz not null default now(),
+  unique (business_id, customer_id, category_id),        -- the "one editable measurement" rule
+  check (jsonb_typeof(data) = 'object')
+);
+
+create index measurements_data_gin on measurements using gin (data);  -- only if we add value search
+```
+
+### 8.3 How a tailor's own field stays private
+
+Every row carries `business_id`, and `business_id IS NULL` means "platform standard". RLS does the rest:
+
+```sql
+alter table categories      enable row level security;
+alter table category_fields enable row level security;
+alter table measurements    enable row level security;
+
+-- read: platform standard OR my own
+create policy categories_read on categories for select
+  using (business_id is null or business_id = current_business_id());
+
+-- write: only my own rows (the admin writes the NULL rows with the service role in P14)
+create policy categories_write on categories for all
+  using (business_id = current_business_id())
+  with check (business_id = current_business_id());
+
+-- same two policies on category_fields; measurements is business_id-only both ways
+create policy measurements_all on measurements for all
+  using (business_id = current_business_id())
+  with check (business_id = current_business_id());
+```
+
+`current_business_id()` is a small SQL function (or a JWT claim set by Supabase's custom access-token
+hook) that resolves `auth.uid()` → the tailor's business. Because the read policy is
+`business_id is null OR business_id = mine`:
+
+- **the admin's standard fields appear for everyone** (read-only to tailors),
+- **a tailor's own field appears only to that tailor** — two tailors can both invent "collar stand"
+  without colliding, because each row belongs to a different `business_id`,
+- a tailor cannot see, edit or delete another tailor's field even by calling the API directly, since
+  the database filters it before the app ever sees it.
+
+### 8.4 Three rules that matter more than the schema
+
+1. **`key` is immutable; `label` is editable.** The value map is keyed by `key`, so renaming "Chest" to
+   "Chest (full)" is safe, but changing the key would orphan history. (`data/templates.ts` already
+   documents this rule for template field ids — the DB inherits it.)
+2. **Never hard-delete a field that has data.** Set `archived_at`; hide it from the form, keep the
+   values. A `DELETE` would silently strip numbers out of a customer's measurement.
+3. **Validate the shape on write** — zod in the app, plus a trigger that rejects keys not present in
+   `category_fields`, so a buggy client cannot write `{ "chest ": 40 }` and quietly split the data.
+
+### 8.5 Why not a column per field, or EAV rows?
+
+| Option | Verdict |
+|---|---|
+| **A column per measurement field** | Impossible — every tailor's new field would be an `ALTER TABLE` on a live database |
+| **EAV (`measurement_values` rows)** | Correct but heavy: 18–40 rows per measurement (100 school uniforms ≈ 4,000 rows), every read needs a pivot, writes stop being atomic |
+| **JSONB values + relational definitions** | ✅ one row per measurement, atomic upsert, no migration when a field is added, definitions still queryable |
+
+### 8.6 What the tailor actually experiences
+
+- **Adds a field** under Settings → Categories → their category: it shows up for them on the next
+  screen load. No migration, no deploy, no effect on any other business.
+- **The admin adds a standard field** (or renames one): every tailor sees it next time the form loads —
+  again no migration, because the form is data.
+- **Nothing breaks in history**: values are keyed by the immutable `key`, so relabelling never
+  re-points a saved number.
+
+### 8.7 Why this makes P10 a swap, not a rewrite
+
+The mock already stores exactly this shape — `Measurement.data: Record<string, number | string | null>`
+(`src/data/types.ts:78`) with fields defined in `Template.fields`. So R2.2's `Category` /
+`CategoryField` types map 1:1 onto the two tables above, and the repository methods
+(`listByCustomer`, `get`, `upsert`) become three PostgREST calls. The only genuinely new work in P10 is
+the RLS function and the write-validation trigger.
