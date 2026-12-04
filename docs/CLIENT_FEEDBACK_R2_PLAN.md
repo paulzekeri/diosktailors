@@ -21,10 +21,15 @@ This is a **scope change to a signed-off design**, so each item below is assesse
 | 6 | Login as the first screen | **Build** | S (½ d) | Low — needs one product decision |
 | 7 | Compact home header + bell + support + chat | **Build (chat = WhatsApp first)** | M (2–3 d) | Medium — real chat needs the backend |
 | 8 | Bottom "More" hub: settings, income, community, logout | **Build (income/community = placeholders)** | M (1–1½ d) | Low |
-| 9 | Labeled body-diagram modal in measurement entry | **Build with #5** | M (1½–2 d) | Low — asset decision |
+| 9 | Labeled body-diagram modal in measurement entry | **Build with #5** | M (1½–2 d) | Low |
+| 10 | Share a customer's measurement to another tailor via WhatsApp | **Build in R2.2** | S (½–1 d) | Low — reuses the P8 WhatsApp sheet |
+| 11 | Bulk entry for big orders (e.g. 100 school uniforms) | **V2 — placeholder + design now** | L | High — batch UX, import, duplicate handling |
+| 12 | Catalog of work photos under More | **V2 — placeholder now** | L | High — needs image storage (backend) |
+| 13 | Plans Basic / Standard / Premium with admin-defined menus | **Model + gate now, admin UI in P14** | M now | Medium — every menu reads from it |
 
-**Totals:** quick wins ≈ **2½–3½ days** · measurement re-architecture ≈ **6½–9 days** ·
-navigation/support ≈ **3–4½ days** → **12–17 build days** in mock data, no backend.
+**Totals:** quick wins ≈ **2½–3½ days** · measurement re-architecture ≈ **7–10 days** (now incl. #10) ·
+navigation + plan gate ≈ **4–5½ days** → **13–19 build days** in mock data, no backend.
+The placeholders for #11–#13 are hours, not days: inert cards plus a plan→feature list.
 
 **The one sequencing rule I would insist on:** item **#5 must be finished *before* P10 (Supabase)**.
 It replaces the measurement tables. Building Supabase first means writing the versioned schema,
@@ -98,9 +103,14 @@ compare engine (`features/measurements/compare.ts`), and repository methods
 One editable measurement per **customer + category**, no versions.
 
 ```
-Category    { id, businessId, name, gender?, fields: TemplateField[], order }
+Category    { id, businessId, name, gender: 'male' | 'female' | 'unisex', fields: TemplateField[], order }
 Measurement { id, businessId, customerId, categoryId, data, unit, updatedAt }   // one row per pair
 ```
+
+The category picker filters on `Customer.gender` (decided in §5a): a male customer is offered men's
+and unisex garments only, a female customer women's and unisex, and a customer with no gender on file
+sees the full list. The list itself is **data**: seeded for the demo, fetched from the repository, and
+maintained by the admin once the backend exists.
 
 `Template` / `TemplateField` evolve into this — the field editor already built at
 `(app)/templates/[id].tsx` (353 lines) becomes the **category manager**, so the admin work the
@@ -173,6 +183,83 @@ drawn, so a trouser category highlights the lower body only.
 size, no licence cost, and the labels can be data-driven. A commissioned illustration is prettier
 but adds an external dependency and waiting time.
 
+### 10 · Share a customer's measurements via WhatsApp — ✅ build in R2.2, S
+
+**This is the cheapest high-value item in the whole list**, because P8 already built the machinery:
+`features/whatsapp/WhatsAppSheet.tsx`, the token renderer (`send.ts`), and six editable messages
+stored per business (`data/whatsappTemplates.ts`).
+
+**Change:** a **"Share measurements"** action on the customer profile and on each category card that
+opens the existing preview sheet with a new message kind:
+
+```
+measurement_share  →  "Ada Okafor — Suit (male), inches
+                       Chest 40 · Waist 34 · Sleeve 24.5 · Trouser length 41 …
+                       Measured 3 Dec · DIOKS FashionSuite"
+```
+
+Tokens needed: `{{category}} {{gender}} {{fields}} {{date}} {{business}}`. The tailor picks the
+category (or "all categories") and the phone number to send to — a colleague's number, not
+necessarily a saved customer, so the sheet needs a "send to another number" field.
+
+**Why it matters:** the client's real workflow is a tailor who is stuck on 100 school uniforms and
+asks a colleague for help. WhatsApp text is enough for that today; no backend, no permissions, no
+cost. It also gives the client something concrete while the bigger items are being built.
+
+### 11 · Bulk entry for a 100-piece order — 🕐 V2, placeholder now
+
+The client's example is a school with 100 pupils: 100 customer records, 100 sets of measurements.
+
+**Why not now:** it is a workflow, not a field. It needs batch customer capture (paste a class list /
+CSV import), a "next measurement" loop that keeps the category and unit, duplicate-name handling,
+and a progress indicator. Doing it half-way (e.g. only "copy measurements from another customer")
+would create data the tailor then has to clean up.
+
+**Placeholder now:** a **More → Bulk entry** row marked "coming soon", so it appears in the plan and
+the client can see the intent. **Cheap interim win inside R2.2:** "Duplicate this customer's
+measurements to another customer" for the same category — one tap, covers the common
+"same uniform, next pupil" case without the batch machinery.
+
+### 12 · Catalog of work photos under More — 🕐 V2, placeholder now
+
+Tailors upload pictures of finished jobs (marketing/portfolio).
+
+**Why not now:** images are the one thing that cannot be faked locally. Real use needs storage,
+per-business ownership, quota, moderation and public/private visibility — all P10+ (and a paid tier
+feature, see #13). The current photo picker stores local URIs, which do not survive a device change.
+
+**Placeholder now:** a **More → Catalog** row ("coming soon") and a `catalog` feature key so the tier
+engine already knows about it.
+
+### 13 · Plans: Basic / Standard / Premium, menus defined by admin — 🟡 model now, admin UI in P14
+
+The client wants the subscription tier to decide what a business can see and do, with the mapping
+maintained in the admin backend.
+
+**What exists today:** `Subscription { status, planName, trialEndsAt, currentPeriodEnd }`
+(`types.ts:119-125`) and read-only gating for an expired plan (`useReadOnly`,
+`PaywallNotice`). There is **no** per-feature entitlement and no admin UI (`(admin)` routes are P14).
+
+**What I propose now (small, avoids a rewrite later):**
+
+```
+FeatureKey = 'income_tracker' | 'catalog' | 'community' | 'bulk_entry' | 'measurement_share'
+           | 'export' | 'templates' | 'whatsapp_messages' | 'reminders'
+
+Plan       { key: 'basic' | 'standard' | 'premium', name, price, features: FeatureKey[] }
+Entitlement{ businessId, plan, features: FeatureKey[] }   // admin can override per business
+```
+
+- a mock `PLAN_FEATURES` map ships in the build (all three plans = everything, so nothing looks broken)
+- `useFeature(key)` hook + `<FeatureGate>` component; menus and buttons read from it
+- an **upgrade** affordance instead of a hidden item: a locked row with "Available on Standard"
+  converts better than a vanished one, and tells the client the tier exists
+- the admin screen that edits `PLAN_FEATURES` per business is **P14**, and until then the map is a
+  constant — no visual difference to the client except the badges
+
+**Decision needed:** which features belong to which tier. Until the client answers, all three plans
+get everything so nothing is hidden in the demo.
+
 ---
 
 ## 3. Recommended order — three releases
@@ -183,17 +270,20 @@ but adds an external dependency and waiting time.
 All five are small, independent and visible on the demo link within a day of starting. They fix the
 two things the client actually stumbled on (dead project rows, missing filters) and cost little.
 
-### R2.2 · Measurement re-architecture (≈ 6½–9 days) — before Supabase
-`#5` categories + `#9` diagram + landing/onboarding copy
+### R2.2 · Measurement re-architecture (≈ 7–10 days) — before Supabase
+`#5` categories (gender-aware) + `#9` diagram + **`#10` share via WhatsApp** + landing/onboarding copy
 
 This is the structural change. It rewrites the core table, so it must land before P10 or you pay for
-it twice. It also gives the client the screen they described ("pick men → pick a garment → measure").
+it twice. It delivers the flow the client described — *customer is male → offer men's garments →
+measure* — plus the one thing that makes the app immediately useful to a working tailor: sending a
+measurement to a colleague on WhatsApp.
 
-### R2.3 · Navigation & support (≈ 3–4½ days)
-`#7` compact home + bell + support → `#8` More hub with placeholders and Log out
+### R2.3 · Navigation, support & the plan gate (≈ 4–5½ days)
+`#7` compact home + bell + support → `#8` More hub → `#13` feature keys + `useFeature` gate →
+**placeholders for `#11` bulk entry, `#12` catalog, and chat (V3)**
 
-Do this **after** R2.2 so the Support and More screens are built around the final measurement flow
-rather than being re-touched.
+Do this **after** R2.2 so Support and More are built around the final measurement flow, and so the
+More hub is designed once — with every future item already sitting in its list.
 
 ### Then → P10 Supabase (unchanged scope, new schema)
 The category-based model makes P10 simpler: one `measurements` row per (customer, category) with a
@@ -207,30 +297,38 @@ unique constraint, no version table, no `is_current` flag to keep in sync.
 |---|---|---|
 | **Community** (tailors by address) | Needs profiles, geo/address matching, moderation, reporting, realtime, notifications, privacy policy and abuse handling. It is a separate product with its own spec. | A **More → Community** placeholder card that says "coming soon", plus a short V1.1 spec |
 | **Income tracker** | A ledger with categories, expenses, reporting and export. Half-built money features erode trust. | Placeholder row; build it after P10 when data persists server-side |
-| **Real in-app chat** | Needs the backend, message history, unread state, safety/moderation | **WhatsApp-first support** (works today) + optional message form |
+| **Real in-app chat** (V3) | Needs the backend, message history, unread state, safety/moderation | **WhatsApp-first support** now; placeholder conversation screen so the data model can be planned |
+| **Bulk entry for 100-piece orders** (V2) | Batch capture + import + progress + duplicate handling is a workflow, not a field | **More → Bulk entry** placeholder + "duplicate measurements to another customer" in R2.2 |
+| **Catalog of work photos** (V2) | Needs server-side image storage, quota, visibility and moderation; local URIs do not survive a device change | **More → Catalog** placeholder + the `catalog` feature key |
+| **Admin UI for plan → feature mapping** (P14) | It is an admin surface, and the admin product does not exist yet | Commit the `PLAN_FEATURES` model and the `useFeature` gate now; the editor comes with P14 |
 | **Push notifications** | Already deferred as DEF-03 (requires server + APNs/FCM) | The bell shows the in-app feed the P8 engine already computes |
 
 ---
 
-## 5. Decisions I need before starting
+## 5. Decisions
 
-1. **Birthday** — confirm no year is stored at all (so no age is ever shown or implied).
-2. **Birthday with only a month** — allow "month only" (remind on the 1st) or require both month + day?
-   *My recommendation: require both when the customer supplies one.*
-3. **Anniversary** — same day + month treatment?
-4. **Date received** — required with today's date prefilled, or optional?
-5. **Category list** — approve the starting set: long-sleeve tee, short-sleeve tee, polo, trouser,
-   danshiki, suit, shorts, **Custom/Other**? Anything missing (agbada, kaftan, skirt, blouse, gown…)?
-6. **Categories and gender** — one list for everyone, or separate men / women / children lists
-   (same garment can need different fields)?
-7. **Existing measurements** — when the new build ships, should the demo's old single measurement be
-   auto-filed under **Custom/Other** so nothing looks empty?
-8. **Diagram** — approve a vector figure we draw (fast), or do you want a commissioned illustration
-   (slower, needs an asset from the client)?
-9. **Landing page** — keep it as an "About DIOKS" page reachable from login (recommended), or remove it?
-10. **Bell** — is an in-app reminders feed enough for now, with real push later?
-11. **Support** — accept WhatsApp-first, with in-app chat after the backend?
-12. **More hub** — confirm 4 tabs + More (Home · Customers · Projects · Due · More).
+### 5a. Answered in this review — recorded 12 December 2026
+
+| Question | Answer | What it means in code |
+|---|---|---|
+| **Category list** | The listed set is approved **for the preview/test**; once the backend is wired the **admin** maintains the real list for men and women, and the form fetches it | Categories must be **data-driven from day one** — seeded for the demo, read through the repository. Swapping the seed for a DB table becomes a data change, not a rewrite |
+| **Categories × gender** | The app already knows the gender from the customer record, so it should offer the applicable garments itself | `Category.gender` becomes an **applicability tag** (`male` / `female` / `unisex`); the picker filters on `Customer.gender`; a customer with no gender (or `other`) sees everything |
+| **Landing page** | Keep it as **About DIOKS**, reachable from login | Login becomes the entry screen; the landing is linked from it and stays the public/referral URL |
+| **Support / chat** | WhatsApp-first is fine; real chat lands in **V3**, but the placeholder ships now so the data can be planned | `/support` ships with WhatsApp + FAQ; a disabled **Chat** row appears in More as the planning hook |
+
+### 5b. Still open — needed before R2.2 / R2.3
+
+1. **Birthday** — confirm no year is stored at all (so age is never shown or implied). *Recommend: yes.*
+2. **Birthday with a month but no day** — allow it (remind on the 1st) or require both? *Recommend: require both.*
+3. **Anniversary** — same month + day treatment as birthday?
+4. **Date received** — required and prefilled with today, or optional?
+5. **Existing demo measurement** — auto-file it under **Custom/Other** so the demo does not look empty? *Recommend: yes.*
+6. **Diagram asset** — vector figure we draw (fast, recommended), or a commissioned illustration?
+7. **Bell** — is the in-app reminders feed enough for now, with push after the backend?
+8. **Bulk-entry stop-gap** — is *"duplicate this customer's measurements to another customer"* worth shipping in R2.2 as the interim answer to the 100-piece order?
+9. **Share measurements** — allow "send to another number", or only saved customers? *Recommend any number: a colleague is not a customer.*
+10. **Plan → feature matrix** — which features sit in Basic vs Standard vs Premium? Until answered, all three plans get everything so nothing is hidden in the demo.
+11. **Paid placement** — are Catalog / Community / Income tracker **premium**, or a separate add-on?
 
 ---
 
@@ -242,7 +340,7 @@ unique constraint, no version table, no `is_current` flag to keep in sync.
 | e2e journey (14 steps) | step 04 (customer profile) and 09 (templates) need updating for categories; add one category-measurement step |
 | P9 sign-off | this is a **signed-off screen set**: #1, #2, #3, #5, #6, #7, #8 all change screens already reviewed. Needs the client's written approval (these notes) and a re-open of the affected gates |
 | Plan doc | add these items to §7.0a (scope lock) and the session log §7.0b |
-| V1.1 register | add **Community**, **Income tracker**, **In-app chat** as new DEF items with the reasons above |
+| V1.1 register | add **Community**, **Income tracker**, **In-app chat (V3)**, **Catalog (V2)**, **Bulk entry (V2)** and **plan entitlements + admin mapping (P14)** as DEF items with the reasons above |
 | Deployment | every R2.x release goes to `dioks.lit-grp.com` the same way (see `DEPLOY_CLIENT_TEST.md`) |
 
 ---
@@ -258,4 +356,12 @@ unique constraint, no version table, no `is_current` flag to keep in sync.
 5. Login-first with the landing kept as an About page *(half a day)*
 
 Then I'd stop, put it on the demo link for the client to confirm, and start R2.2 (categories) on your
-approval of the answers in §5.
+approval of the answers in §5b.
+
+**R2.1 needs none of the open answers** — every item in it is already agreed, so it can start today.
+R2.2 waits on §5b items 1–6; R2.3 waits on items 7–11 (the plan matrix is the only one that can hold
+up a *screen*, and I can build the gate with "everything unlocked" until it is answered).
+
+Each release goes to `dioks.lit-grp.com` the same way as R1 — and once the FTP upload is confirmed
+working, I would switch the GitHub Action on so every push deploys itself (see
+`DEPLOY_CLIENT_TEST.md` §2d).
