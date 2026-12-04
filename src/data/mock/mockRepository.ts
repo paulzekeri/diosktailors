@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { daysUntil, nextOccurrence, toISODate } from '@/lib/date';
-import { canTransition } from '@/lib/projectStatus';
+import { canTransition, isOverdue } from '@/lib/projectStatus';
 import { matchesCustomerQuery } from '@/lib/search';
 import { isSubscriptionActive } from '@/lib/subscription';
 import { RepositoryError, type ProjectFilter, type Repository } from '../repository';
@@ -696,6 +696,13 @@ export const mockRepository: Repository = {
         switch (filter) {
           case 'active':
             return p.status === 'pending' || p.status === 'in_progress' || p.status === 'completed';
+          case 'pending':
+            return p.status === 'pending';
+          case 'in_progress':
+            return p.status === 'in_progress';
+          /** Derived, not a status: past its delivery date and not yet delivered/archived. */
+          case 'overdue':
+            return isOverdue(p);
           case 'completed':
             return p.status === 'completed';
           case 'delivered':

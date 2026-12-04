@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
@@ -18,16 +18,31 @@ import { colors, layout, radius, spacing } from '@/theme';
 
 const FILTERS: ReadonlyArray<{ value: ProjectFilter; label: string }> = [
   { value: 'active', label: 'Active' },
-  { value: 'all', label: 'All' },
+  { value: 'pending', label: 'Pending' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'overdue', label: 'Overdue' },
   { value: 'completed', label: 'Completed' },
   { value: 'delivered', label: 'Delivered' },
   { value: 'archived', label: 'Archived' },
+  { value: 'all', label: 'All' },
 ];
 
 const EMPTY_COPY: Record<ProjectFilter, { title: string; description: string }> = {
   active: {
     title: 'No active jobs',
     description: 'Jobs appear here as soon as you create one for a customer.',
+  },
+  pending: {
+    title: 'Nothing pending',
+    description: 'Jobs you have accepted but not started yet appear here.',
+  },
+  in_progress: {
+    title: 'Nothing in progress',
+    description: 'Jobs you have started appear here until you mark them completed.',
+  },
+  overdue: {
+    title: 'Nothing overdue',
+    description: 'Every open job is still inside its delivery date.',
   },
   all: { title: 'No projects yet', description: 'Create a job from a customer profile to start tracking it.' },
   completed: {
@@ -75,7 +90,13 @@ export default function ProjectsScreen() {
           </AppText>
         </View>
 
-        <View style={styles.filters}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filters}
+          style={styles.filtersScroll}
+          accessibilityLabel="Project filters"
+        >
           {FILTERS.map((option) => {
             const selected = option.value === filter;
             return (
@@ -97,7 +118,7 @@ export default function ProjectsScreen() {
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       {projects.isLoading ? (
@@ -178,7 +199,9 @@ const styles = StyleSheet.create({
   content: { paddingTop: spacing.lg, gap: spacing.lg },
   header: { gap: spacing.md },
   headerCopy: { gap: spacing.xxs },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  /** Eight chips now — one scrollable row instead of three wrapped lines. */
+  filtersScroll: { flexGrow: 0 },
+  filters: { flexDirection: 'row', gap: spacing.xs, paddingRight: layout.gutter },
   filterChip: {
     minHeight: layout.touchTarget - 8,
     justifyContent: 'center',

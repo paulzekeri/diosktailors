@@ -20,7 +20,15 @@ import type {
 } from './types';
 
 
-export type ProjectFilter = 'active' | 'completed' | 'delivered' | 'archived' | 'all';
+export type ProjectFilter =
+  | 'active'
+  | 'pending'
+  | 'in_progress'
+  | 'overdue'
+  | 'completed'
+  | 'delivered'
+  | 'archived'
+  | 'all';
 
 /**
  * The contract every data source satisfies.
