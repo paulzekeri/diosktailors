@@ -20,6 +20,7 @@ import { useMeasurementVersions } from '@/features/measurements/queries';
 import { useTemplates } from '@/features/templates/queries';
 import { formatLongDate, formatShortDate } from '@/lib/date';
 import { formatPhoneDisplay, whatsappUrl } from '@/lib/phone';
+import { pillStatus } from '@/lib/projectStatus';
 import { formatMeasurement } from '@/lib/units';
 import { colors, layout, radius, spacing } from '@/theme';
 
@@ -297,14 +298,22 @@ export default function CustomerProfileScreen() {
               ) : (
                 <View style={styles.section}>
                   {projects.data?.map((project) => (
-                    <Card key={project.id} style={styles.versionRow}>
+                    <Card
+                      key={project.id}
+                      style={styles.versionRow}
+                      onPress={() => router.push(`/projects/${project.id}` as never)}
+                      accessibilityLabel={`${project.name}, due ${formatShortDate(project.expectedDeliveryAt)}. View details`}
+                    >
                       <View style={styles.versionCopy}>
                         <AppText variant="label">{project.name}</AppText>
                         <AppText variant="caption" color={colors.inkMuted}>
                           Due {formatShortDate(project.expectedDeliveryAt)}
                         </AppText>
+                        <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                          View details
+                        </AppText>
                       </View>
-                      <StatusPill status={project.status} />
+                      <StatusPill status={pillStatus(project)} />
                     </Card>
                   ))}
                 </View>
