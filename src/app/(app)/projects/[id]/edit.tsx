@@ -100,6 +100,8 @@ export default function EditProjectScreen() {
           update.mutate(
             {
               name: values.name,
+              orderReceivedAt: values.orderReceivedAt,
+              proposedStartAt: values.proposedStartAt || undefined,
               expectedDeliveryAt: values.expectedDeliveryAt,
               description: values.description || undefined,
               instructions: values.instructions || undefined,

@@ -24,7 +24,7 @@ import { useReadOnly } from '@/features/subscription/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { actionsFor, daysLate, isClosed, isOverdue, pillStatus, type StatusAction } from '@/lib/projectStatus';
 import { attachmentCountLabel } from '@/features/projects/attachments';
-import { daysUntil, dueLabel, formatLongDate } from '@/lib/date';
+import { daysUntil, dueLabel, formatLongDate, formatShortDate } from '@/lib/date';
 import { formatPhoneDisplay } from '@/lib/phone';
 import { colors, layout, radius, spacing } from '@/theme';
 
@@ -172,7 +172,7 @@ export default function ProjectDetailScreen() {
 
             <Card style={styles.dateCard} accent={late ? 'danger' : undefined} texture>
               <AppText variant="caption" color={colors.inkMuted}>
-                Expected delivery
+                Due date
               </AppText>
               <AppText variant="label" weight="semiBold">
                 {formatLongDate(project.data.expectedDeliveryAt)}
@@ -185,6 +185,12 @@ export default function ProjectDetailScreen() {
                   : late
                     ? `${daysLate(project.data)} ${daysLate(project.data) === 1 ? 'day late' : 'days late'}`
                     : dueLabel(daysUntil(project.data.expectedDeliveryAt))}
+              </AppText>
+              <AppText variant="caption" color={colors.inkMuted}>
+                Received {formatShortDate(project.data.orderReceivedAt)}
+                {project.data.proposedStartAt
+                  ? ` · Start ${formatShortDate(project.data.proposedStartAt)}`
+                  : ' · Start not planned'}
               </AppText>
             </Card>
 

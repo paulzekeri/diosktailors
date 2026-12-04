@@ -750,6 +750,7 @@ export const mockRepository: Repository = {
         measurementId: input.measurementId,
         status: input.status ?? 'pending',
         orderReceivedAt: input.orderReceivedAt,
+        proposedStartAt: input.proposedStartAt,
         expectedDeliveryAt: input.expectedDeliveryAt,
         collectedAt: input.collectedAt,
         description: input.description,

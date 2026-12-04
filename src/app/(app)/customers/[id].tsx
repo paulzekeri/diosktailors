@@ -162,12 +162,12 @@ export default function CustomerProfileScreen() {
             <View style={styles.actions}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`New job for ${customer.data.fullName}`}
+                accessibilityLabel={`New Job (Project) for ${customer.data.fullName}`}
                 onPress={() => router.push(`/customers/${id}/projects/new` as never)}
                 style={[styles.action, styles.actionSecondary]}
               >
-                <AppText variant="label" weight="semiBold" color={colors.ink}>
-                  New job
+                <AppText variant="label" weight="semiBold" color={colors.ink} numberOfLines={1}>
+                  New Job (Project)
                 </AppText>
               </Pressable>
               <Pressable

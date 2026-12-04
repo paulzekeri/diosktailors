@@ -105,7 +105,10 @@ export interface Project {
   name: string;
   measurementId?: string;
   status: ProjectStatus;
+  /** When the customer handed the job over. Editable — tailors often log a job late. */
   orderReceivedAt: string;
+  /** When the tailor plans to start. Optional: many jobs start the same day. */
+  proposedStartAt?: string;
   expectedDeliveryAt: string;
   collectedAt?: string;
   description?: string;

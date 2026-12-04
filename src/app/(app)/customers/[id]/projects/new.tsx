@@ -14,7 +14,7 @@ import { ProjectForm } from '@/features/projects/ProjectForm';
 import { useCreateProject } from '@/features/projects/queries';
 import { useReadOnly } from '@/features/subscription/queries';
 import { EMPTY_PROJECT_FORM, toNewProject } from '@/features/projects/validation';
-import { addDaysISO, formatLongDate } from '@/lib/date';
+import { addDaysISO, formatLongDate, todayISO } from '@/lib/date';
 import { colors, layout, radius, spacing } from '@/theme';
 
 /**
@@ -43,10 +43,14 @@ export default function NewProjectScreen() {
     <Fragment>
       <Stack.Screen options={{ presentation: 'modal' }} />
       <ProjectForm
-        title="New job"
+        title="New Job (Project)"
         subtitle={`${customer.data ? `For ${customer.data.fullName}` : 'For this customer'} · starts pending, due in two weeks`}
         submitLabel="Save job"
-        initialValues={{ ...EMPTY_PROJECT_FORM, expectedDeliveryAt: addDaysISO(14) }}
+        initialValues={{
+          ...EMPTY_PROJECT_FORM,
+          orderReceivedAt: todayISO(),
+          expectedDeliveryAt: addDaysISO(14),
+        }}
         busy={create.isPending}
         onClose={() => goBack(router, `/customers/${customerId}`)}
         aboveFields={

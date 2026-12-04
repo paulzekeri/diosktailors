@@ -111,12 +111,34 @@ export function ProjectForm({
           />
 
           <TextField
-            label="Expected delivery"
+            label="Date received"
+            value={values.orderReceivedAt}
+            onChangeText={(text) => setField('orderReceivedAt', text)}
+            onBlur={() => validateField('orderReceivedAt')}
+            error={errors.orderReceivedAt}
+            helper="YYYY-MM-DD · when the customer handed it over"
+            placeholder="2026-12-01"
+            returnKeyType="next"
+          />
+
+          <TextField
+            label="Proposed start"
+            value={values.proposedStartAt}
+            onChangeText={(text) => setField('proposedStartAt', text)}
+            onBlur={() => validateField('proposedStartAt')}
+            error={errors.proposedStartAt}
+            helper="Optional · YYYY-MM-DD. Blank means start whenever"
+            placeholder="2026-12-05"
+            returnKeyType="next"
+          />
+
+          <TextField
+            label="Due date"
             value={values.expectedDeliveryAt}
             onChangeText={(text) => setField('expectedDeliveryAt', text)}
             onBlur={() => validateField('expectedDeliveryAt')}
             error={errors.expectedDeliveryAt}
-            helper="YYYY-MM-DD"
+            helper="YYYY-MM-DD · the promised delivery date"
             placeholder="2026-12-01"
             maxLength={10}
           />
