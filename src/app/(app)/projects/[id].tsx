@@ -18,7 +18,8 @@ import { Wash } from '@/components/ui/Wash';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useCustomer } from '@/features/customers/queries';
 import type { DueItem } from '@/features/due/engine';
-import { useCurrentMeasurement } from '@/features/measurements/queries';
+import { useLiveCategories } from '@/features/categories/queries';
+import { useCustomerMeasurements } from '@/features/measurements/queries';
 import { useProject, useSetProjectStatus } from '@/features/projects/queries';
 import { useReadOnly } from '@/features/subscription/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
@@ -41,7 +42,24 @@ export default function ProjectDetailScreen() {
 
   const project = useProject(id);
   const customer = useCustomer(project.data?.customerId);
-  const measurement = useCurrentMeasurement(project.data?.customerId);
+  const measureRows = useCustomerMeasurements(project.data?.customerId);
+  const categories = useLiveCategories();
+
+  /** The garment this job is for (R2.2) — its numbers are what the job prints. */
+  const linkedGarment = (() => {
+    const row = project.data?.categoryId
+      ? measureRows.data?.find((entry) => entry.categoryId === project.data.categoryId)
+      : measureRows.data?.[0];
+    if (!row) return null;
+    const category = categories.data?.find((entry) => entry.id === row.categoryId);
+    if (!category) return null;
+    return {
+      category,
+      updatedAt: row.updatedAt,
+      fields: Object.values(row.data).filter((value) => value !== null && value !== '').length,
+    };
+  })();
+
   const setStatus = useSetProjectStatus();
   const readOnly = useReadOnly();
 
@@ -224,17 +242,25 @@ export default function ProjectDetailScreen() {
                   Measurements
                 </AppText>
                 <AppText variant="label" weight="semiBold">
-                  {measurement.data ? `Version ${measurement.data.version} · ${measurement.data.unit === 'inches' ? 'inches' : 'cm'}` : 'None recorded yet'}
+                  {linkedGarment
+                    ? `${linkedGarment.category.name} · ${linkedGarment.fields} fields · ${formatShortDate(linkedGarment.updatedAt)}`
+                    : 'No garment measured yet'}
                 </AppText>
               </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Open the customer's measurements"
-                onPress={() => router.push(`/customers/${project.data?.customerId}` as never)}
+                onPress={() =>
+                  linkedGarment
+                    ? router.push(
+                        `/customers/${project.data?.customerId}/measurements/new?category=${linkedGarment.category.id}` as never,
+                      )
+                    : router.push(`/customers/${project.data?.customerId}` as never)
+                }
                 hitSlop={8}
               >
                 <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                  {measurement.data ? 'View' : 'Measure'}
+                  {linkedGarment ? 'View' : 'Measure'}
                 </AppText>
               </Pressable>
             </Card>

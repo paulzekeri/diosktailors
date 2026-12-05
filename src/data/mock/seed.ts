@@ -7,6 +7,7 @@ import type {
   BusinessProfile,
   BusinessSettings,
   Category,
+  CategoryMeasurement,
   Customer,
   Measurement,
   Project,
@@ -43,6 +44,8 @@ export interface MockDatabase {
   /** The platform garment catalogue (R2.2a) — `businessId: null` rows plus any of the business's own. */
   categories: Category[];
   measurements: Measurement[];
+  /** R2.2 — one editable row per customer + garment. */
+  categoryMeasurements: CategoryMeasurement[];
   projects: Project[];
   credentials: MockCredential[];
 }
@@ -162,6 +165,78 @@ export function seedBusinessDefaults(database: MockDatabase, businessId: string)
 export function seedStandardCategories(database: MockDatabase): void {
   if (database.categories && database.categories.length > 0) return;
   database.categories = createStandardCategories();
+}
+
+/** Demo garments, so the profile shows "Taken" beside "Not taken" from first launch. */
+const DEMO_GARMENT_MEASUREMENTS: ReadonlyArray<{
+  customerId: string;
+  categoryId: string;
+  data: Record<string, number>;
+  daysAgo: number;
+}> = [
+  {
+    customerId: 'cus_1',
+    categoryId: 'cat_women_gown',
+    data: {
+      bust: 38,
+      under_bust: 32,
+      waist: 32.5,
+      hip: 41,
+      shoulder: 15.5,
+      sleeve_length: 23,
+      back_length: 16,
+      front_length: 17.5,
+      gown_length: 58,
+    },
+    daysAgo: 12,
+  },
+  {
+    customerId: 'cus_2',
+    categoryId: 'cat_women_blouse',
+    data: { bust: 36, waist: 30, shoulder: 15, sleeve_length: 22, neck: 14, top_length: 24 },
+    daysAgo: 30,
+  },
+  { customerId: 'cus_7', categoryId: 'cat_women_skirt', data: { waist: 31, hip: 40, skirt_length: 40 }, daysAgo: 18 },
+];
+
+/**
+ * R2.2 — the demo's per-garment measurements. Two sources, one code path:
+ *  1. **the migration** (spec §5): each customer's current *versioned* measurement is
+ *     filed under **Custom / Other**, so no number disappears when versions go away;
+ *  2. **a real garment** for the busiest demo customers, so the list is not all "Not taken".
+ * Idempotent, so a database stored before R2.2 gains them on its next read.
+ */
+export function seedCategoryMeasurements(database: MockDatabase): void {
+  if (database.categoryMeasurements && database.categoryMeasurements.length > 0) return;
+  database.categoryMeasurements = [];
+
+  for (const legacy of database.measurements ?? []) {
+    if (!legacy.isCurrent) continue;
+    database.categoryMeasurements.push({
+      id: `cm_${legacy.id}`,
+      businessId: legacy.businessId,
+      customerId: legacy.customerId,
+      categoryId: 'cat_unisex_custom',
+      data: { ...legacy.data },
+      unit: legacy.unit,
+      notes: 'Filed from the old measurement book.',
+      updatedAt: legacy.recordedAt,
+    });
+  }
+
+  for (const demo of DEMO_GARMENT_MEASUREMENTS) {
+    const owner = database.customers.find((customer) => customer.id === demo.customerId);
+    if (!owner) continue;
+    database.categoryMeasurements.push({
+      id: `cm_${demo.customerId}_${demo.categoryId}`,
+      businessId: owner.businessId,
+      customerId: demo.customerId,
+      categoryId: demo.categoryId,
+      data: { ...demo.data },
+      unit: 'inches',
+      updatedAt: `${iso(-demo.daysAgo)}T09:00:00.000Z`,
+    });
+  }
 }
 
 export function createSeedDatabase(): MockDatabase {
@@ -309,12 +384,12 @@ export function createSeedDatabase(): MockDatabase {
 
   const projects: Project[] = [
     project(1, b1.id, 'cus_1', 'Wedding gown', 'in_progress', 5, {
-      measurementId: 'mea_1_v2',
+      categoryId: 'cat_women_gown',
       description: 'Ivory duchess satin, corset bodice, cathedral train.',
       instructions: 'Beading on the bodice only. Pick-up 4pm Saturday.',
     }),
     project(2, b1.id, 'cus_2', 'Aso-ebi set (6 yards)', 'pending', 12, {
-      measurementId: 'mea_2_v1',
+      categoryId: 'cat_women_blouse',
       description: 'Coral lace with matching gele.',
     }),
     project(3, b1.id, 'cus_3', 'Kaftan', 'completed', -2, {
@@ -346,7 +421,7 @@ export function createSeedDatabase(): MockDatabase {
     { userId: 'usr_new', email: 'new@dioks.app', password: DEMO_PASSWORD, fullName: 'New Tailor' },
   ];
 
-  return {
+  const database: MockDatabase = {
     version: MOCK_VERSION,
     businesses: [b1, b2],
     subscriptions,
@@ -357,8 +432,13 @@ export function createSeedDatabase(): MockDatabase {
     templates,
     categories: createStandardCategories(),
     measurements,
+    categoryMeasurements: [],
     projects,
     credentials,
   };
+
+  // One code path for the per-garment demo data — fresh seed or upgraded store alike.
+  seedCategoryMeasurements(database);
+  return database;
 }
 

@@ -154,6 +154,9 @@ export interface Project {
   customerId: string;
   businessId: string;
   name: string;
+  /** The garment this job uses (R2.2) — its measurement is the one printed on the job. */
+  categoryId?: string;
+  /** @deprecated legacy versioned measurement id — deleted with versioning in R2.2c. */
   measurementId?: string;
   status: ProjectStatus;
   /** When the customer handed the job over. Editable — tailors often log a job late. */
@@ -246,6 +249,15 @@ export interface NewMeasurement {
   notes?: string;
   copiedFromVersion?: number;
   sourceRecordedAt?: string;
+}
+
+/** Upsert input for the R2.2 measurement — one row per customer + category. */
+export interface NewCategoryMeasurement {
+  customerId: string;
+  categoryId: string;
+  data: CategoryMeasurement['data'];
+  unit: Unit;
+  notes?: string;
 }
 
 /** The six messages a tailor sends (screen 35). Bodies are editable per business. */

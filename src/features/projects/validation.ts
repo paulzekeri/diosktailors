@@ -71,12 +71,15 @@ export function validateProjectForm(values: ProjectFormValues):
   return { success: true, data: result.data };
 }
 
-/** Repository input. Status is left to the repository (`pending`) and `measurementId` is linked by the screen. */
-export function toNewProject(customerId: string, values: ValidProjectForm, measurementId?: string) {
+/**
+ * Repository input. Status is left to the repository (`pending`); the screen passes
+ * the **garment** the job is for (R2.2), so the job can print its measurements.
+ */
+export function toNewProject(customerId: string, values: ValidProjectForm, categoryId?: string) {
   return {
     customerId,
     name: values.name,
-    measurementId: measurementId || undefined,
+    categoryId: categoryId || undefined,
     orderReceivedAt: values.orderReceivedAt,
     proposedStartAt: values.proposedStartAt || undefined,
     expectedDeliveryAt: values.expectedDeliveryAt,

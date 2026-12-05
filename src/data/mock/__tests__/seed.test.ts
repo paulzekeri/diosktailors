@@ -56,6 +56,23 @@ describe('seeded demo dataset', () => {
     );
   });
 
+  it('seeds one measurement per customer + garment, with the legacy set migrated', () => {
+    expect(db.categoryMeasurements.length).toBeGreaterThan(0);
+
+    // The unique rule the P10 table will carry: one row per customer + garment.
+    const pairs = db.categoryMeasurements.map((row) => `${row.customerId}:${row.categoryId}`);
+    expect(new Set(pairs).size).toBe(pairs.length);
+    expect(db.categoryMeasurements.every((row) => Boolean(row.businessId))).toBe(true);
+
+    // R2.2 spec §5: the old versioned measurement is filed under Custom / Other…
+    const migrated = db.categoryMeasurements.filter((row) => row.categoryId === 'cat_unisex_custom');
+    expect(migrated.map((row) => row.customerId).sort()).toEqual(['cus_1', 'cus_2']);
+    expect(Object.keys(migrated.find((row) => row.customerId === 'cus_1')?.data ?? {})).toHaveLength(18);
+
+    // …and the demo still shows real garments beside it.
+    expect(db.categoryMeasurements.some((row) => row.categoryId === 'cat_women_gown')).toBe(true);
+  });
+
   it('seeds the eight jobs the walkthrough describes', () => {
     const projects = db.projects.filter((project) => project.businessId === adaeze);
     expect(projects).toHaveLength(8);

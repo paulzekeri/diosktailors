@@ -13,54 +13,54 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Wash } from '@/components/ui/Wash';
-import { repositoryErrorCopy, toRepositoryError } from '@/data';
+import { categoriesForGender, repositoryErrorCopy, toRepositoryError } from '@/data';
+import { useLiveCategories } from '@/features/categories/queries';
 import { useCustomer, useCustomerProjects } from '@/features/customers/queries';
-import { provenanceLabel } from '@/features/measurements/compare';
-import { useMeasurementVersions } from '@/features/measurements/queries';
-import { useTemplates } from '@/features/templates/queries';
-import { formatLongDate, formatMonthDay, formatShortDate } from '@/lib/date';
+import { CategoryChooser } from '@/features/measurements/CategoryChooser';
+import { useCustomerMeasurements } from '@/features/measurements/queries';
+import { formatMonthDay, formatShortDate } from '@/lib/date';
 import { formatPhoneDisplay, whatsappUrl } from '@/lib/phone';
 import { pillStatus } from '@/lib/projectStatus';
-import { formatMeasurement } from '@/lib/units';
 import { colors, layout, radius, spacing } from '@/theme';
 
 type Segment = 'measurements' | 'projects' | 'details';
 
 /**
- * Screen 20 (§5): profile with contact actions and the Measurements / Projects /
- * Details segments. Read-only this slice — edit and measurement entry land next,
- * so no action is rendered before its route exists (no dead ends).
+ * Screen 20 (§5): profile with contact actions and the Measurements / Job(Project) /
+ * Details segments. **Measurements** is a list of garments since R2.2b: one row per
+ * applicable category — "Taken · 9 fields · 3 Dec" or "Not taken" — tap to open it.
  */
 export default function CustomerProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [segment, setSegment] = useState<Segment>('measurements');
+  const [chooserOpen, setChooserOpen] = useState(false);
 
   const customer = useCustomer(id);
   const projects = useCustomerProjects(id);
-  const versions = useMeasurementVersions(id);
-  const templates = useTemplates();
+  const measurements = useCustomerMeasurements(id);
+  const categories = useLiveCategories();
 
-  const fieldsById = useMemo(() => {
-    const template = templates.data?.[0];
-    const map = new Map<string, string>();
-    template?.fields.forEach((field) => map.set(field.id, field.label));
+  /** categoryId → what is saved, so the list can say "Taken · 9 fields · 3 Dec". */
+  const takenByCategory = useMemo(() => {
+    const map = new Map<string, { fields: number; updatedAt: string }>();
+    measurements.data?.forEach((row) => {
+      map.set(row.categoryId, {
+        fields: Object.values(row.data).filter((value) => value !== null && value !== '').length,
+        updatedAt: row.updatedAt,
+      });
+    });
     return map;
-  }, [templates.data]);
+  }, [measurements.data]);
 
-  const current = versions.data?.find((version) => version.isCurrent) ?? versions.data?.[0];
-  const currentProvenance = current ? provenanceLabel(current, formatShortDate) : undefined;
+  /** Garments this customer is offered: their own gender plus every unisex one. */
+  const offered = useMemo(
+    () => categoriesForGender(categories.data ?? [], customer.data?.gender),
+    [categories.data, customer.data?.gender],
+  );
+
   const whatsapp = customer.data?.whatsappE164 ?? customer.data?.phoneE164;
-
-  /** Template order, so a saved version always reads neck → shoulder → bust … */
-  const orderedFields = useMemo(() => {
-    const template = templates.data?.[0];
-    if (template) return template.fields.map((field) => ({ id: field.id, label: field.label }));
-    return Object.keys(current?.data ?? {}).map((id) => ({ id, label: fieldsById.get(id) ?? id }));
-  }, [templates.data, current, fieldsById]);
-
-
   const error = customer.isError ? repositoryErrorCopy[toRepositoryError(customer.error).code] : null;
 
   function openWhatsApp() {
@@ -71,6 +71,12 @@ export default function CustomerProfileScreen() {
   function call() {
     const phone = customer.data?.phoneE164;
     if (phone) void Linking.openURL(`tel:${phone}`);
+  }
+
+  /** Chooser → entry form for that garment. */
+  function measure(categoryId: string) {
+    setChooserOpen(false);
+    router.push(`/customers/${id}/measurements/new?category=${categoryId}` as never);
   }
 
   return (
@@ -187,100 +193,52 @@ export default function CustomerProfileScreen() {
               value={segment}
               onChange={setSegment}
               options={[
-                { value: 'measurements', label: 'Measurements', count: versions.data?.length },
+                { value: 'measurements', label: 'Measurements', count: takenByCategory.size },
                 { value: 'projects', label: 'Job(Project)', count: projects.data?.length },
                 { value: 'details', label: 'Details' },
               ]}
             />
 
             {segment === 'measurements' ? (
-              versions.isLoading ? (
+              categories.isLoading || measurements.isLoading ? (
                 <Card>
-                  <SkeletonText lines={3} />
+                  <SkeletonText lines={4} />
                 </Card>
-              ) : !current ? (
+              ) : offered.length === 0 ? (
                 <EmptyState
-                  title="No measurements yet"
-                  description="Record the first set — every version is kept, so re-measuring never loses the old numbers."
-                  actionLabel="Take measurements"
-                  onAction={() => router.push(`/customers/${id}/measurements/new` as never)}
+                  title="No garments yet"
+                  description="The catalogue is empty — add a garment under Settings → Categories."
                 />
               ) : (
                 <View style={styles.section}>
-                  <Button
-                    label={`New measurement · v${current.version + 1}`}
-                    onPress={() => router.push(`/customers/${id}/measurements/new` as never)}
-                  />
-                  <Card tone="brand" style={styles.currentCard}>
-                    <AppText variant="label">Version {current.version} · current</AppText>
-                    <AppText variant="caption" color={colors.inkMuted}>
-                      {formatLongDate(current.recordedAt)} · {current.unit === 'inches' ? 'inches' : 'centimetres'}
-                      {currentProvenance ? ` · ${currentProvenance}` : ''}
-                    </AppText>
-                    <View style={styles.valueGrid}>
-                      {orderedFields
-                        .filter((field) => typeof current.data[field.id] === 'number')
-                        .map((field) => (
-                          <View key={field.id} style={styles.valueCell}>
-                            <AppText variant="caption" color={colors.inkMuted} numberOfLines={1}>
-                              {field.label}
-                            </AppText>
-                            <AppText variant="label" weight="semiBold" tabular>
-                              {formatMeasurement(current.data[field.id] as number, current.unit)}
-                            </AppText>
-                          </View>
-                        ))}
-                    </View>
-
-                    {(versions.data?.length ?? 0) > 1 ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Compare versions"
-                        onPress={() => router.push(`/customers/${id}/measurements/compare` as never)}
-                        hitSlop={8}
-                        style={styles.compareLink}
+                  <Button label="Measure a garment" onPress={() => setChooserOpen(true)} />
+                  {offered.map((category) => {
+                    const taken = takenByCategory.get(category.id);
+                    return (
+                      <Card
+                        key={category.id}
+                        style={styles.garmentRow}
+                        onPress={() => measure(category.id)}
+                        accessibilityLabel={`${category.name}, ${
+                          taken ? `taken ${formatShortDate(taken.updatedAt)}` : 'not taken'
+                        }. Open`}
                       >
+                        <View style={styles.garmentCopy}>
+                          <AppText variant="label">{category.name}</AppText>
+                          <AppText variant="caption" color={colors.inkMuted}>
+                            {taken
+                              ? `Taken · ${taken.fields} ${taken.fields === 1 ? 'field' : 'fields'} · ${formatShortDate(taken.updatedAt)}`
+                              : category.fields.length === 0
+                                ? 'Not taken · no fields yet'
+                                : `Not taken · ${category.fields.length} fields`}
+                          </AppText>
+                        </View>
                         <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                          Compare with the previous version
+                          {taken ? 'Open' : 'Measure'}
                         </AppText>
-                      </Pressable>
-                    ) : null}
-                  </Card>
-
-                  {(versions.data?.length ?? 0) > 1 ? (
-                    <View style={styles.section}>
-                      <AppText variant="h3">History</AppText>
-                      {versions.data
-                        ?.filter((version) => !version.isCurrent)
-                        .map((version) => (
-                          <Card
-                            key={version.id}
-                            style={styles.versionRow}
-                            onPress={() =>
-                              router.push(`/customers/${id}/measurements/compare?from=${version.version}` as never)
-                            }
-                            accessibilityLabel={`Compare version ${version.version} with the current one`}
-                          >
-                            <View style={styles.versionCopy}>
-                              <AppText variant="label">Version {version.version}</AppText>
-                              <AppText variant="caption" color={colors.inkMuted}>
-                                {formatShortDate(version.recordedAt)} ·{' '}
-                                {Object.values(version.data).filter((value) => typeof value === 'number').length} fields ·{' '}
-                                {version.unit === 'inches' ? 'in' : 'cm'}
-                              </AppText>
-                              {provenanceLabel(version, formatShortDate) ? (
-                                <AppText variant="caption" color={colors.inkSubtle}>
-                                  {provenanceLabel(version, formatShortDate)}
-                                </AppText>
-                              ) : null}
-                            </View>
-                            <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                              Compare
-                            </AppText>
-                          </Card>
-                        ))}
-                    </View>
-                  ) : null}
+                      </Card>
+                    );
+                  })}
                 </View>
               )
             ) : null}
@@ -340,6 +298,15 @@ export default function CustomerProfileScreen() {
           </>
         )}
       </ScrollView>
+
+      <CategoryChooser
+        visible={chooserOpen}
+        onClose={() => setChooserOpen(false)}
+        categories={categories.data ?? []}
+        gender={customer.data?.gender}
+        takenCategoryIds={[...takenByCategory.keys()]}
+        onSelect={(category) => measure(category.id)}
+      />
     </View>
   );
 }
@@ -367,6 +334,8 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
   },
   section: { gap: spacing.sm },
+  garmentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  garmentCopy: { flex: 1, gap: 2 },
   currentCard: { gap: spacing.xxs },
   valueGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md, marginTop: spacing.sm },
   valueCell: { width: '50%', gap: 2, paddingRight: spacing.sm },

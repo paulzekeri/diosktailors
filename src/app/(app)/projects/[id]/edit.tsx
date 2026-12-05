@@ -14,7 +14,7 @@ import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useCustomer } from '@/features/customers/queries';
-import { useCurrentMeasurement } from '@/features/measurements/queries';
+import { useLiveCategories } from '@/features/categories/queries';
 import { ProjectForm } from '@/features/projects/ProjectForm';
 import { useProject, useUpdateProject } from '@/features/projects/queries';
 import { useReadOnly } from '@/features/subscription/queries';
@@ -34,7 +34,8 @@ export default function EditProjectScreen() {
 
   const project = useProject(id);
   const customer = useCustomer(project.data?.customerId);
-  const measurement = useCurrentMeasurement(project.data?.customerId);
+  const categories = useLiveCategories();
+  const garment = categories.data?.find((row) => row.id === project.data?.categoryId);
   const update = useUpdateProject(id ?? '');
   const readOnly = useReadOnly();
 
@@ -88,9 +89,7 @@ export default function EditProjectScreen() {
                 {customer.data?.fullName ?? 'Customer'}
               </AppText>
               <AppText variant="label" weight="semiBold">
-                {measurement.data
-                  ? `Measurements v${measurement.data.version} · ${measurement.data.unit === 'inches' ? 'inches' : 'cm'}`
-                  : 'No measurements linked'}
+                {garment ? `${garment.name} · ${garment.fields.length} fields` : 'No garment linked'}
               </AppText>
             </View>
             <StatusPill status={project.data.status} />

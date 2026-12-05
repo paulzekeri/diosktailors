@@ -130,7 +130,7 @@ describe('toNewProject', () => {
     expect(input.expectedDeliveryAt).toBe('2026-12-01');
     expect(input.instructions).toBeUndefined();
     expect(input.description).toBeUndefined();
-    expect(input.measurementId).toBeUndefined();
+    expect(input.categoryId).toBeUndefined();
   });
 
   it('carries a proposed start when one was given', () => {
@@ -139,9 +139,9 @@ describe('toNewProject', () => {
     expect(toNewProject('cus_1', result.data).proposedStartAt).toBe('2026-11-25');
   });
 
-  it('links the measurement version it was created from', () => {
+  it('links the garment the job is for (R2.2)', () => {
     const result = validateProjectForm(base);
     if (!result.success) throw new Error('expected valid');
-    expect(toNewProject('cus_1', result.data, 'mea_9').measurementId).toBe('mea_9');
+    expect(toNewProject('cus_1', result.data, 'cat_women_gown').categoryId).toBe('cat_women_gown');
   });
 });

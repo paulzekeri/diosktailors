@@ -10,6 +10,8 @@ export const customerKeys = {
   deleted: () => [...customerKeys.all, 'deleted'] as const,
   measurements: (id: string) => [...customerKeys.all, 'measurements', id] as const,
   currentMeasurement: (id: string) => [...customerKeys.all, 'measurements', id, 'current'] as const,
+  /** R2.2 — one row per garment for a customer. */
+  categoryMeasurements: (id: string) => [...customerKeys.all, 'category-measurements', id] as const,
 };
 
 export const projectKeys = {

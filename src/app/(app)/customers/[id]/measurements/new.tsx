@@ -15,6 +15,7 @@ import { goBack } from '@/lib/navigation';
 import { AppText } from '@/components/ui/AppText';
 import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MeasurementInput } from '@/components/ui/MeasurementInput';
 import { PaywallNotice } from '@/components/ui/PaywallNotice';
@@ -22,12 +23,23 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { Wash } from '@/components/ui/Wash';
-import { repositoryErrorCopy, toRepositoryError, type TemplateField, type Unit } from '@/data';
+import {
+  repositoryErrorCopy,
+  toRepositoryError,
+  type CategoryField,
+  type CategoryGender,
+  type Unit,
+} from '@/data';
+import { useLiveCategories } from '@/features/categories/queries';
 import { useCustomer } from '@/features/customers/queries';
+import { CategoryChooser } from '@/features/measurements/CategoryChooser';
 import { clearDraft, loadDraft, saveDraft } from '@/features/measurements/draftStore';
-import { useCurrentMeasurement, useSaveMeasurementVersion } from '@/features/measurements/queries';
-import { useReadOnly } from '@/features/subscription/queries';
-import { useTemplates } from '@/features/templates/queries';
+import {
+  useCategoryMeasurement,
+  useCustomerMeasurements,
+  useRemoveCategoryMeasurement,
+  useSaveCategoryMeasurement,
+} from '@/features/measurements/queries';
 import {
   convertDraft,
   draftFromValues,
@@ -38,33 +50,44 @@ import {
   type MeasurementErrors,
   type MeasurementValues,
 } from '@/features/measurements/validation';
+import { useReadOnly } from '@/features/subscription/queries';
+import { formatShortDate } from '@/lib/date';
 import { formatMeasurementValue } from '@/lib/units';
 import { colors, layout, radius, spacing } from '@/theme';
 
+/** Who a garment is for, in the tailor's words rather than the database's. */
+const GENDER_COPY: Record<CategoryGender, string> = {
+  male: 'men',
+  female: 'women',
+  unisex: 'every customer',
+};
+
 /**
- * Screen 23 — the hero screen (§4.6). Grouped fields with fraction chips and
- * last-value ghosts, a live "12 of 18 filled" counter, an in|cm toggle, a local
- * draft, and a sticky save that always creates a new version.
+ * Screen 23 — the hero screen (§4.6), rewritten by R2.2b. One garment per visit: the
+ * header names it, the fields are that garment's, and **Save is an upsert** — coming
+ * back edits the same row instead of adding a version. Opened without `?category=`
+ * (a deep link or a refresh) the chooser comes first, so there is no dead end.
  */
 export default function NewMeasurementScreen() {
-  const { id: customerId } = useLocalSearchParams<{ id: string }>();
+  const { id: customerId, category: categoryParam } = useLocalSearchParams<{
+    id: string;
+    category?: string;
+  }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const toast = useToast();
 
   const customer = useCustomer(customerId);
-  const current = useCurrentMeasurement(customerId);
-  const templates = useTemplates();
-  const saveVersion = useSaveMeasurementVersion();
+  const categories = useLiveCategories();
+  const category = categories.data?.find((row) => row.id === categoryParam);
+  const saved = useCategoryMeasurement(customerId, category?.id);
+  const savedRows = useCustomerMeasurements(customerId);
+  const saveMeasurement = useSaveCategoryMeasurement();
+  const removeMeasurement = useRemoveCategoryMeasurement(customerId ?? '');
   const readOnly = useReadOnly();
 
-  const fields = useMemo<TemplateField[]>(() => templates.data?.[0]?.fields ?? [], [templates.data]);
-  const sections = useMemo(() => groupFields(fields), [fields]);
-  const ghostValues = useMemo<MeasurementValues>(
-    () => (current.data?.data as MeasurementValues | undefined) ?? {},
-    [current.data],
-  );
-
+  const [chooserOpen, setChooserOpen] = useState(!categoryParam);
+  const [confirmClear, setConfirmClear] = useState(false);
   const [unit, setUnit] = useState<Unit>('inches');
   const [draft, setDraft] = useState<MeasurementDraft>({});
   const [errors, setErrors] = useState<MeasurementErrors>({});
@@ -73,36 +96,66 @@ export default function NewMeasurementScreen() {
 
   const scrollRef = useRef<ScrollViewInstance>(null);
   const sectionOffsets = useRef<Record<string, number>>({});
-  const initialised = useRef(false);
+  /** Which garment this form has already hydrated for — a new garment re-hydrates. */
+  const initialisedFor = useRef<string | null>(null);
 
-  // Restore the local draft once, as soon as the template and current version are known.
+  /** Archived fields leave the form; their stored numbers stay in the row. */
+  const fields = useMemo<CategoryField[]>(
+    () =>
+      [...(category?.fields ?? [])]
+        .filter((field) => !field.archivedAt)
+        .sort((a, b) => a.order - b.order),
+    [category],
+  );
+  const sections = useMemo(() => groupFields(fields), [fields]);
+  const ghostValues = useMemo<MeasurementValues>(
+    () => (saved.data?.data as MeasurementValues | undefined) ?? {},
+    [saved.data],
+  );
+
+  // Restore this garment's draft once, as soon as the saved row is known.
   useEffect(() => {
-    if (initialised.current || !customerId || templates.isLoading || current.isLoading) return;
-    initialised.current = true;
+    if (!customerId || !category?.id || categories.isLoading || saved.isLoading) return;
+    if (initialisedFor.current === category.id) return;
+    initialisedFor.current = category.id;
+    setLoaded(false);
+    setRestored(false);
 
     void (async () => {
-      const stored = await loadDraft(customerId);
+      const stored = await loadDraft(customerId, category.id);
       if (stored) {
         setDraft(stored.values);
         setUnit(stored.unit);
         setRestored(true);
-      } else if (current.data) {
-        setUnit(current.data.unit);
+      } else {
+        setDraft({});
+        if (saved.data) setUnit(saved.data.unit);
       }
       setLoaded(true);
     })();
-  }, [customerId, templates.isLoading, current.isLoading, current.data]);
+  }, [customerId, category?.id, categories.isLoading, saved.isLoading, saved.data]);
 
-  // Autosave the draft 600 ms after the last keystroke (§4.6: auto-save drafts).
+  // Autosave the draft 600 ms after the last keystroke (§4.6: drafts persist locally).
   useEffect(() => {
-    if (!loaded || !customerId) return;
-    const timer = setTimeout(() => void saveDraft(customerId, draft, unit), 600);
+    if (!loaded || !customerId || !category?.id) return;
+    const timer = setTimeout(() => void saveDraft(customerId, category.id, draft, unit), 600);
     return () => clearTimeout(timer);
-  }, [draft, unit, customerId, loaded]);
+  }, [draft, unit, customerId, category?.id, loaded]);
 
   const validation = useMemo(() => validateMeasurement(fields, draft, unit), [fields, draft, unit]);
-  const progress = useMemo(() => measurementProgress(fields, validation.values), [fields, validation.values]);
-  const nextVersion = (current.data?.version ?? 0) + 1;
+  const progress = useMemo(
+    () => measurementProgress(fields, validation.values),
+    [fields, validation.values],
+  );
+
+  /** categoryId → taken, for the chooser and the "already taken" hint. */
+  const takenCategoryIds = useMemo(
+    () => [...new Set(savedRows.data?.map((row) => row.categoryId) ?? [])],
+    [savedRows.data],
+  );
+
+  /** "Taken 3 Dec" — a date reads better than a version number ever did. */
+  const savedOn = saved.data ? formatShortDate(saved.data.updatedAt) : null;
 
   function setField(fieldId: string, text: string) {
     setDraft((previous) => ({ ...previous, [fieldId]: text }));
@@ -113,7 +166,7 @@ export default function NewMeasurementScreen() {
     setField(fieldId, formatMeasurementValue(value, unit));
   }
 
-  function copyLastVersion() {
+  function copyLastValues() {
     setDraft(draftFromValues(fields, ghostValues, unit));
     setErrors({});
   }
@@ -128,21 +181,27 @@ export default function NewMeasurementScreen() {
 
   function scrollToFirstInvalid() {
     const first = fields.find(
-      (field) => Boolean(validation.errors[field.id]) || (field.required && validation.values[field.id] === null),
+      (field) =>
+        Boolean(validation.errors[field.id]) ||
+        (field.required && validation.values[field.id] === null),
     );
     const y = first ? sectionOffsets.current[first.group] : undefined;
-    if (typeof y === 'number') scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: true });
+    if (typeof y === 'number') {
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: true });
+    }
   }
 
   function save() {
-    if (!customerId) return;
+    if (!customerId || !category) return;
 
     if (!validation.valid) {
       setErrors(validation.errors);
       toast.show({
         message:
           validation.requiredMissing > 0
-            ? `Fill ${validation.requiredMissing} required ${validation.requiredMissing === 1 ? 'field' : 'fields'}`
+            ? `Fill ${validation.requiredMissing} required ${
+                validation.requiredMissing === 1 ? 'field' : 'fields'
+              }`
             : 'Check the highlighted fields',
         tone: 'danger',
       });
@@ -150,34 +209,96 @@ export default function NewMeasurementScreen() {
       return;
     }
 
-    saveVersion.mutate(
-      { customerId, data: validation.values, unit },
+    saveMeasurement.mutate(
+      { customerId, categoryId: category.id, data: validation.values, unit },
       {
-        onSuccess: (measurement) => {
-          void clearDraft(customerId);
-          toast.show({
-            message:
-              measurement.version > 1
-                ? `Saved as v${measurement.version} · v${measurement.version - 1} kept in history`
-                : 'Saved as v1 · first version',
-            tone: 'success',
-          });
+        onSuccess: () => {
+          void clearDraft(customerId, category.id);
+          toast.show({ message: `Saved · ${category.name}`, tone: 'success' });
           goBack(router, `/customers/${customerId}`);
         },
         onError: (error) => {
-          toast.show({ message: repositoryErrorCopy[toRepositoryError(error).code], tone: 'danger', duration: 6000 });
+          toast.show({
+            message: repositoryErrorCopy[toRepositoryError(error).code],
+            tone: 'danger',
+            duration: 6000,
+          });
         },
       },
     );
   }
 
   function saveAsDraft() {
-    if (!customerId) return;
-    void saveDraft(customerId, draft, unit);
+    if (!customerId || !category) return;
+    void saveDraft(customerId, category.id, draft, unit);
     toast.show({ message: 'Draft saved on this device' });
   }
 
+  function clearCategory() {
+    if (!customerId || !category) return;
+    removeMeasurement.mutate(category.id, {
+      onSuccess: () => {
+        void clearDraft(customerId, category.id);
+        setDraft({});
+        setConfirmClear(false);
+        toast.show({ message: `${category.name} cleared · the garment stays in the list` });
+      },
+      onError: (error) => {
+        setConfirmClear(false);
+        toast.show({
+          message: repositoryErrorCopy[toRepositoryError(error).code],
+          tone: 'danger',
+          duration: 6000,
+        });
+      },
+    });
+  }
+
   if (readOnly) return <PaywallNotice backTo={`/customers/${customerId ?? ''}`} />;
+
+  const chooser = (
+    <CategoryChooser
+      visible={chooserOpen}
+      onClose={() => {
+        setChooserOpen(false);
+        if (!categoryParam) goBack(router, `/customers/${customerId ?? ''}`);
+      }}
+      categories={categories.data ?? []}
+      gender={customer.data?.gender}
+      takenCategoryIds={takenCategoryIds}
+      onSelect={(picked) => {
+        setChooserOpen(false);
+        if (picked.id === categoryParam) return;
+        router.replace(`/customers/${customerId}/measurements/new?category=${picked.id}` as never);
+      }}
+    />
+  );
+
+  if (!category) {
+    return (
+      <View style={styles.page}>
+        <Stack.Screen options={{ presentation: 'modal' }} />
+        {categories.isLoading ? (
+          <View style={[styles.content, { paddingTop: insets.top + spacing.md }]}>
+            <Skeleton height={44} />
+            <Skeleton height={44} />
+          </View>
+        ) : (
+          <EmptyState
+            title={categoryParam ? 'Garment not found' : 'Pick a garment'}
+            description={
+              categoryParam
+                ? 'That garment is no longer in the catalogue. Choose another one.'
+                : 'Measurements are kept per garment — choose the one you are taking.'
+            }
+            actionLabel="Choose a garment"
+            onAction={() => setChooserOpen(true)}
+          />
+        )}
+        {chooser}
+      </View>
+    );
+  }
 
   return (
     <View style={styles.page}>
@@ -191,41 +312,48 @@ export default function NewMeasurementScreen() {
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back"
-            onPress={() => goBack(router, `/customers/${customerId}`)}
-            hitSlop={10}
-            style={styles.back}
-          >
-            <AppText variant="label" weight="semiBold" color={colors.primary}>
-              ← Back
-            </AppText>
-          </Pressable>
+          <View style={styles.topBar}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+              onPress={() => goBack(router, `/customers/${customerId}`)}
+              hitSlop={10}
+              style={styles.back}
+            >
+              <AppText variant="label" weight="semiBold" color={colors.primary}>
+                ← Back
+              </AppText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change garment"
+              onPress={() => setChooserOpen(true)}
+              hitSlop={10}
+              style={styles.back}
+            >
+              <AppText variant="label" weight="semiBold" color={colors.primary}>
+                Change garment
+              </AppText>
+            </Pressable>
+          </View>
 
           <View style={styles.identity}>
             <Avatar name={customer.data?.fullName ?? 'Customer'} uri={customer.data?.photoUrl} size="md" />
             <View style={styles.identityCopy}>
               <AppText variant="h2" numberOfLines={1}>
-                {customer.data?.fullName ?? 'Customer'}
+                {category.name}
               </AppText>
               <AppText variant="caption" color={colors.inkMuted}>
-                Measurement v{nextVersion}
-                {current.data ? ` · v${current.data.version} is current` : ''}
+                {customer.data?.fullName ?? 'Customer'} · {GENDER_COPY[category.gender]} ·{' '}
+                {savedOn ? `taken ${savedOn}` : 'not taken yet'}
               </AppText>
             </View>
           </View>
 
-          {templates.isLoading ? (
-            <View style={styles.loading}>
-              <Skeleton height={44} />
-              <Skeleton height={44} />
-              <Skeleton height={44} />
-            </View>
-          ) : fields.length === 0 ? (
+          {fields.length === 0 ? (
             <EmptyState
-              title="No measurement fields"
-              description="Finish onboarding or pick a template first — then measurements can be recorded here."
+              title="No fields on this garment"
+              description="Add the fields you measure under Settings → Categories, or measure this customer on Custom / Other."
               actionLabel="Go back"
               onAction={() => goBack(router, `/customers/${customerId}`)}
             />
@@ -252,12 +380,16 @@ export default function NewMeasurementScreen() {
 
               {restored ? (
                 <AppText variant="caption" color={colors.info} accessibilityLiveRegion="polite">
-                  Draft restored from this device · saving a version clears it
+                  Draft restored from this device · saving clears it
                 </AppText>
               ) : null}
 
-              {current.data && progress.filled === 0 ? (
-                <Button label="Use last version's values" variant="secondary" onPress={copyLastVersion} />
+              {savedOn && progress.filled === 0 ? (
+                <Button
+                  label={`Use the values from ${savedOn}`}
+                  variant="secondary"
+                  onPress={copyLastValues}
+                />
               ) : null}
 
               {sections.map((section) => (
@@ -286,15 +418,47 @@ export default function NewMeasurementScreen() {
                   })}
                 </View>
               ))}
+
+              {savedOn ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Clear the ${category.name} measurements`}
+                  onPress={() => setConfirmClear(true)}
+                  hitSlop={8}
+                  style={styles.clearRow}
+                >
+                  <AppText variant="caption" color={colors.danger}>
+                    Clear this garment&apos;s measurements
+                  </AppText>
+                </Pressable>
+              ) : null}
             </>
           )}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.md }]}>
-          <Button label={`Save version ${nextVersion}`} loading={saveVersion.isPending} onPress={save} />
+          <Button
+            label={savedOn ? `Save · ${category.name}` : `Save ${category.name}`}
+            loading={saveMeasurement.isPending}
+            disabled={fields.length === 0}
+            onPress={save}
+          />
           <Button label="Save draft" variant="ghost" onPress={saveAsDraft} />
         </View>
       </KeyboardAvoidingView>
+
+      {chooser}
+
+      <ConfirmDialog
+        visible={confirmClear}
+        title="Clear these measurements?"
+        message={`The ${category.name} numbers for this customer are removed. Other garments, and the garment itself, stay.`}
+        confirmLabel="Clear measurements"
+        destructive
+        loading={removeMeasurement.isPending}
+        onConfirm={clearCategory}
+        onCancel={() => setConfirmClear(false)}
+      />
     </View>
   );
 }
@@ -303,10 +467,10 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.canvas },
   flex: { flex: 1 },
   content: { paddingHorizontal: layout.gutter, paddingBottom: spacing.xxl, gap: spacing.lg },
-  back: { minHeight: layout.touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  back: { minHeight: layout.touchTarget, justifyContent: 'center' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   identityCopy: { flex: 1, gap: spacing.xxs },
-  loading: { gap: spacing.md },
   progress: { gap: spacing.xs },
   progressTrack: {
     height: 6,
@@ -316,6 +480,7 @@ const styles = StyleSheet.create({
   },
   progressFill: { height: '100%', borderRadius: radius.full, backgroundColor: colors.primary },
   section: { gap: spacing.md },
+  clearRow: { minHeight: layout.touchTarget, justifyContent: 'center' },
   footer: {
     paddingHorizontal: layout.gutter,
     paddingTop: spacing.md,
@@ -325,4 +490,3 @@ const styles = StyleSheet.create({
     borderTopColor: colors.hairline,
   },
 });
-

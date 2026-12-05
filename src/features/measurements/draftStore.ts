@@ -5,10 +5,11 @@ import type { MeasurementDraft } from './validation';
 
 /**
  * Local draft persistence for the measurement form (§4.6.4: "Drafts persist
- * locally"). One draft per customer; saving a version clears it. Never throws —
- * a corrupt or missing draft just means the form starts empty.
+ * locally"). One draft per customer **and garment** (R2.2) — measuring a gown must
+ * not overwrite the half-typed trouser. Saving clears it. Never throws: a corrupt
+ * or missing draft just means the form starts empty.
  */
-const PREFIX = 'dioks.measurement.draft.v1.';
+const PREFIX = 'dioks.measurement.draft.v2.';
 
 export interface StoredDraft {
   values: MeasurementDraft;
@@ -16,13 +17,13 @@ export interface StoredDraft {
   updatedAt: string;
 }
 
-export function draftKey(customerId: string): string {
-  return `${PREFIX}${customerId}`;
+export function draftKey(customerId: string, categoryId: string): string {
+  return `${PREFIX}${customerId}.${categoryId}`;
 }
 
-export async function loadDraft(customerId: string): Promise<StoredDraft | null> {
+export async function loadDraft(customerId: string, categoryId: string): Promise<StoredDraft | null> {
   try {
-    const raw = await AsyncStorage.getItem(draftKey(customerId));
+    const raw = await AsyncStorage.getItem(draftKey(customerId, categoryId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDraft;
     if (!parsed || typeof parsed !== 'object' || !parsed.values) return null;
@@ -36,18 +37,23 @@ export async function loadDraft(customerId: string): Promise<StoredDraft | null>
   }
 }
 
-export async function saveDraft(customerId: string, values: MeasurementDraft, unit: Unit): Promise<void> {
+export async function saveDraft(
+  customerId: string,
+  categoryId: string,
+  values: MeasurementDraft,
+  unit: Unit,
+): Promise<void> {
   try {
     const draft: StoredDraft = { values, unit, updatedAt: new Date().toISOString() };
-    await AsyncStorage.setItem(draftKey(customerId), JSON.stringify(draft));
+    await AsyncStorage.setItem(draftKey(customerId, categoryId), JSON.stringify(draft));
   } catch {
     /* a full device or private mode must never block measuring */
   }
 }
 
-export async function clearDraft(customerId: string): Promise<void> {
+export async function clearDraft(customerId: string, categoryId: string): Promise<void> {
   try {
-    await AsyncStorage.removeItem(draftKey(customerId));
+    await AsyncStorage.removeItem(draftKey(customerId, categoryId));
   } catch {
     /* ignore */
   }

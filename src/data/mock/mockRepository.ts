@@ -10,9 +10,11 @@ import type {
   BusinessProfile,
   BusinessSettings,
   Category,
+  CategoryMeasurement,
   Customer,
   Measurement,
   NewBusinessProfile,
+  NewCategoryMeasurement,
   NewCustomer,
   NewMeasurement,
   NewProject,
@@ -26,7 +28,7 @@ import type {
   Template,
   WhatsAppTemplate,
 } from '../types';
-import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, seedStandardCategories, type MockDatabase } from './seed';
+import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, seedCategoryMeasurements, seedStandardCategories, type MockDatabase } from './seed';
 import { orderedCategories } from '../categories';
 import { STANDARD_TEMPLATES } from '../templates';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
@@ -559,6 +561,7 @@ export const mockRepository: Repository = {
 
       database.customers = database.customers.filter((c) => c.id !== id);
       database.measurements = database.measurements.filter((m) => m.customerId !== id);
+      database.categoryMeasurements = database.categoryMeasurements.filter((m) => m.customerId !== id);
       database.projects = database.projects.filter((p) => p.customerId !== id);
 
       await persistDb();
@@ -693,6 +696,100 @@ export const mockRepository: Repository = {
         .forEach((m) => {
           m.isCurrent = m.id === measurementId;
         });
+      await persistDb();
+    },
+
+    /** R2.2 — every garment this customer has numbers for. */
+    async listByCustomer(customerId: string) {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedCategoryMeasurements(database);
+      return database.categoryMeasurements
+        .filter((row) => row.customerId === customerId && row.businessId === businessId)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    },
+
+    async get(customerId: string, categoryId: string) {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedCategoryMeasurements(database);
+      return (
+        database.categoryMeasurements.find(
+          (row) =>
+            row.customerId === customerId &&
+            row.categoryId === categoryId &&
+            row.businessId === businessId,
+        ) ?? null
+      );
+    },
+
+    /**
+     * Upsert — "one editable measurement per customer + garment". Saving the same
+     * garment twice edits the row; it never adds a second one (the unique key the
+     * P10 table will carry).
+     */
+    async save(input: NewCategoryMeasurement) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCategoryMeasurements(database);
+
+      const customer = database.customers.find(
+        (row) => row.id === input.customerId && row.businessId === businessId,
+      );
+      if (!customer) throw new RepositoryError('not_found');
+
+      // A tailor may only measure with their own categories or the standard ones.
+      const category = database.categories.find(
+        (row) => row.id === input.categoryId && (row.businessId === null || row.businessId === businessId),
+      );
+      if (!category) throw new RepositoryError('not_found');
+
+      const existing = database.categoryMeasurements.find(
+        (row) => row.customerId === input.customerId && row.categoryId === input.categoryId,
+      );
+
+      if (existing) {
+        existing.data = input.data;
+        existing.unit = input.unit;
+        existing.notes = input.notes;
+        existing.updatedAt = nowISO();
+        await persistDb();
+        return existing;
+      }
+
+      const created: CategoryMeasurement = {
+        id: uid('cm'),
+        businessId,
+        customerId: input.customerId,
+        categoryId: input.categoryId,
+        data: input.data,
+        unit: input.unit,
+        notes: input.notes,
+        updatedAt: nowISO(),
+      };
+      database.categoryMeasurements.push(created);
+      await persistDb();
+      return created;
+    },
+
+    async remove(customerId: string, categoryId: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+
+      const before = database.categoryMeasurements.length;
+      database.categoryMeasurements = database.categoryMeasurements.filter(
+        (row) =>
+          !(row.customerId === customerId && row.categoryId === categoryId && row.businessId === businessId),
+      );
+      if (database.categoryMeasurements.length === before) throw new RepositoryError('not_found');
       await persistDb();
     },
   },
