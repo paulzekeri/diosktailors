@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+﻿import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { daysUntil, nextOccurrence, toISODate } from '@/lib/date';
 import { canTransition, isOverdue } from '@/lib/projectStatus';
@@ -12,11 +12,9 @@ import type {
   Category,
   CategoryMeasurement,
   Customer,
-  Measurement,
   NewBusinessProfile,
   NewCategoryMeasurement,
   NewCustomer,
-  NewMeasurement,
   NewProject,
   Project,
   ProjectStatus,
@@ -25,12 +23,10 @@ import type {
   SignInInput,
   SignUpInput,
   Subscription,
-  Template,
   WhatsAppTemplate,
 } from '../types';
 import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, seedCategoryMeasurements, seedStandardCategories, type MockDatabase } from './seed';
 import { orderedCategories } from '../categories';
-import { STANDARD_TEMPLATES } from '../templates';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 
 
@@ -301,17 +297,6 @@ export const mockRepository: Repository = {
         trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
       });
 
-      const starter =
-        STANDARD_TEMPLATES.find((template) => template.key === input.templateKey) ?? STANDARD_TEMPLATES[0];
-      database.templates.push({
-        id: uid('tpl'),
-        businessId: created.id,
-        name: starter.name,
-        isDefault: true,
-        fields: starter.fields,
-        createdAt: nowISO(),
-      });
-
       // P7 defaults: preferences row + the six WhatsApp messages.
       seedBusinessDefaults(database, created.id);
 
@@ -546,7 +531,7 @@ export const mockRepository: Repository = {
     /**
      * "Delete now" (trash / danger zone). Cascades like the foreign keys will in
      * P10: the customer's measurements and projects go with them. Live customers
-     * are refused — the bin is the only path to a permanent delete.
+     * are refused â€” the bin is the only path to a permanent delete.
      */
     async purge(id: string) {
       await sleep();
@@ -560,7 +545,6 @@ export const mockRepository: Repository = {
       if (!found.deletedAt) throw new RepositoryError('unknown', 'Customer must be in the trash first');
 
       database.customers = database.customers.filter((c) => c.id !== id);
-      database.measurements = database.measurements.filter((m) => m.customerId !== id);
       database.categoryMeasurements = database.categoryMeasurements.filter((m) => m.customerId !== id);
       database.projects = database.projects.filter((p) => p.customerId !== id);
 
@@ -570,7 +554,7 @@ export const mockRepository: Repository = {
 
   /**
    * Garment catalogue (R2.2a). A standard row (`businessId: null`) is read-only to
-   * every business — the same rule the P10 RLS policy enforces in the database.
+   * every business â€” the same rule the P10 RLS policy enforces in the database.
    */
   categories: {
     async list() {
@@ -626,80 +610,7 @@ export const mockRepository: Repository = {
   },
 
   measurements: {
-    async listVersions(customerId: string) {
-      await hydrate();
-      const businessId = requireBusinessId();
-      const database = requireDb();
-      return database.measurements
-        .filter((m) => m.customerId === customerId && m.businessId === businessId)
-        .sort((a, b) => b.version - a.version);
-    },
-
-    async current(customerId: string) {
-      await hydrate();
-      const businessId = requireBusinessId();
-      const database = requireDb();
-      return (
-        database.measurements.find(
-          (m) => m.customerId === customerId && m.businessId === businessId && m.isCurrent,
-        ) ?? null
-      );
-    },
-
-    async saveVersion(input: NewMeasurement) {
-      await sleep();
-      await hydrate();
-      const businessId = requireBusinessId();
-      assertWritable(businessId);
-      const database = requireDb();
-
-      database.measurements
-        .filter((m) => m.customerId === input.customerId && m.isCurrent)
-        .forEach((m) => {
-          m.isCurrent = false;
-        });
-
-      const versions = database.measurements.filter((m) => m.customerId === input.customerId);
-      const nextVersion = versions.reduce((max, m) => Math.max(max, m.version), 0) + 1;
-
-      const created: Measurement = {
-        id: uid('mea'),
-        businessId,
-        customerId: input.customerId,
-        version: nextVersion,
-        data: input.data,
-        unit: input.unit,
-        isCurrent: true,
-        notes: input.notes,
-        recordedAt: nowISO(),
-        copiedFromVersion: input.copiedFromVersion,
-        sourceRecordedAt: input.sourceRecordedAt,
-      };
-      database.measurements.push(created);
-      await persistDb();
-      return created;
-    },
-
-    async setCurrent(customerId: string, measurementId: string) {
-      await sleep();
-      await hydrate();
-      const businessId = requireBusinessId();
-      assertWritable(businessId);
-      const database = requireDb();
-      const target = database.measurements.find(
-        (m) => m.id === measurementId && m.customerId === customerId && m.businessId === businessId,
-      );
-      if (!target) throw new RepositoryError('not_found');
-
-      database.measurements
-        .filter((m) => m.customerId === customerId)
-        .forEach((m) => {
-          m.isCurrent = m.id === measurementId;
-        });
-      await persistDb();
-    },
-
-    /** R2.2 — every garment this customer has numbers for. */
+    /** R2.2 â€” every garment this customer has numbers for. */
     async listByCustomer(customerId: string) {
       await hydrate();
       const businessId = requireBusinessId();
@@ -726,7 +637,7 @@ export const mockRepository: Repository = {
     },
 
     /**
-     * Upsert — "one editable measurement per customer + garment". Saving the same
+     * Upsert â€” "one editable measurement per customer + garment". Saving the same
      * garment twice edits the row; it never adds a second one (the unique key the
      * P10 table will carry).
      */
@@ -794,53 +705,6 @@ export const mockRepository: Repository = {
     },
   },
 
-  templates: {
-    async list() {
-      await hydrate();
-      const businessId = requireBusinessId();
-      const database = requireDb();
-      return database.templates
-        .filter((t) => t.businessId === businessId)
-        .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
-    },
-
-    async save(template: Template) {
-      await sleep();
-      await hydrate();
-      const businessId = requireBusinessId();
-      assertWritable(businessId);
-      const database = requireDb();
-
-      if (template.isDefault) {
-        database.templates
-          .filter((t) => t.businessId === businessId)
-          .forEach((t) => {
-            t.isDefault = false;
-          });
-      }
-
-      const index = database.templates.findIndex((t) => t.id === template.id);
-      const saved: Template = { ...template, businessId };
-      if (index >= 0) {
-        database.templates[index] = saved;
-      } else {
-        database.templates.push(saved);
-      }
-      await persistDb();
-      return saved;
-    },
-
-    async remove(id: string) {
-      await sleep();
-      await hydrate();
-      const businessId = requireBusinessId();
-      assertWritable(businessId);
-      const database = requireDb();
-      database.templates = database.templates.filter((t) => !(t.id === id && t.businessId === businessId));
-      await persistDb();
-    },
-  },
-
   projects: {
     async list(filter: ProjectFilter = 'active') {
       await hydrate();
@@ -903,7 +767,6 @@ export const mockRepository: Repository = {
         businessId,
         customerId: input.customerId,
         name: input.name,
-        measurementId: input.measurementId,
         status: input.status ?? 'pending',
         orderReceivedAt: input.orderReceivedAt,
         proposedStartAt: input.proposedStartAt,
@@ -1040,7 +903,7 @@ export const mockRepository: Repository = {
     },
 
     /**
-     * Mock renewal — the paywall's "Renew" button. Deliberately bypasses
+     * Mock renewal â€” the paywall's "Renew" button. Deliberately bypasses
      * `assertWritable` (a lapsed account must be able to pay). Phase 13 replaces
      * this with Paystack + a signature-verified webhook that writes the same row.
      */
@@ -1074,7 +937,7 @@ export const mockRepository: Repository = {
   },
 };
 
-/** Dev helper — restores the demo dataset and signs out. */
+/** Dev helper â€” restores the demo dataset and signs out. */
 export async function resetMockDatabase(): Promise<void> {
   db = createSeedDatabase();
   session = null;
@@ -1083,7 +946,7 @@ export async function resetMockDatabase(): Promise<void> {
   await persistSession();
 }
 
-/** Dev helper — wipes persisted mock state so the next read re-seeds. */
+/** Dev helper â€” wipes persisted mock state so the next read re-seeds. */
 export async function clearMockDatabase(): Promise<void> {
   db = null;
   session = null;

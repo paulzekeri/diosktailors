@@ -1,7 +1,6 @@
-import { addDaysISO } from '@/lib/date';
+﻿import { addDaysISO } from '@/lib/date';
 
 import { createStandardCategories } from '../categories';
-import { CHILDREN_FIELDS, MEN_FIELDS, WOMEN_FIELDS } from '../templates';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 import type {
   BusinessProfile,
@@ -9,20 +8,19 @@ import type {
   Category,
   CategoryMeasurement,
   Customer,
-  Measurement,
   Project,
   Referral,
   Subscription,
-  Template,
   WhatsAppTemplate,
 } from '../types';
 
 /**
  * Bump when the seeded shape changes: `hydrate()` compares this with the stored
  * database and re-seeds rather than reading a row that no longer has the fields
- * a screen expects. v2 adds settings, WhatsApp templates and referrals (P7).
+ * a screen expects. v4 (R2.2c) removes templates and versioned measurements; the
+ * demo's numbers now live per garment.
  */
-export const MOCK_VERSION = 3;
+export const MOCK_VERSION = 4;
 
 
 export interface MockCredential {
@@ -40,11 +38,9 @@ export interface MockDatabase {
   whatsappTemplates: WhatsAppTemplate[];
   referrals: Referral[];
   customers: Customer[];
-  templates: Template[];
-  /** The platform garment catalogue (R2.2a) — `businessId: null` rows plus any of the business's own. */
+  /** The platform garment catalogue (R2.2a) â€” `businessId: null` rows plus any of the business's own. */
   categories: Category[];
-  measurements: Measurement[];
-  /** R2.2 — one editable row per customer + garment. */
+  /** R2.2 â€” one editable row per customer + garment. */
   categoryMeasurements: CategoryMeasurement[];
   projects: Project[];
   credentials: MockCredential[];
@@ -54,14 +50,14 @@ export interface MockDatabase {
 export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_ACCOUNTS = [
-  { key: 'trialing', email: 'adaeze@dioks.app', label: 'Active studio', hint: '9-day trial · full data' },
+  { key: 'trialing', email: 'adaeze@dioks.app', label: 'Active studio', hint: '9-day trial Â· full data' },
   { key: 'expired', email: 'expired@dioks.app', label: 'Expired', hint: 'read-only paywall demo' },
   { key: 'new', email: 'new@dioks.app', label: 'Brand new', hint: 'empty state demo' },
 ] as const;
 
 const now = () => new Date().toISOString();
 const iso = (days: number) => addDaysISO(days);
-/** Celebrations are month + day only (R2.1) — a year is never stored. */
+/** Celebrations are month + day only (R2.1) â€” a year is never stored. */
 const mmdd = (days: number) => addDaysISO(days).slice(5, 10);
 const stamp = (days: number) => `${iso(days)}T09:00:00.000Z`;
 
@@ -173,7 +169,35 @@ const DEMO_GARMENT_MEASUREMENTS: ReadonlyArray<{
   categoryId: string;
   data: Record<string, number>;
   daysAgo: number;
+  notes?: string;
 }> = [
+  {
+    customerId: 'cus_1',
+    categoryId: 'cat_unisex_custom',
+    // R2.2 spec Â§5: the old measurement book's 18 numbers live on, under Custom / Other.
+    notes: 'Filed from the old measurement book.',
+    data: {
+      neck: 14,
+      shoulder: 15.5,
+      bust: 38,
+      under_bust: 32,
+      waist: 32.5,
+      hip: 41,
+      sleeve_length: 23,
+      bicep: 12,
+      armhole: 17,
+      wrist: 6.25,
+      back_length: 16,
+      front_length: 17.5,
+      gown_length: 58,
+      skirt_length: 41,
+      thigh: 24,
+      knee: 15,
+      trouser_length: 40,
+      inseam: 30,
+    },
+    daysAgo: 120,
+  },
   {
     customerId: 'cus_1',
     categoryId: 'cat_women_gown',
@@ -200,29 +224,13 @@ const DEMO_GARMENT_MEASUREMENTS: ReadonlyArray<{
 ];
 
 /**
- * R2.2 — the demo's per-garment measurements. Two sources, one code path:
- *  1. **the migration** (spec §5): each customer's current *versioned* measurement is
- *     filed under **Custom / Other**, so no number disappears when versions go away;
- *  2. **a real garment** for the busiest demo customers, so the list is not all "Not taken".
- * Idempotent, so a database stored before R2.2 gains them on its next read.
+ * R2.2 â€” the demo's per-garment measurements: real garments plus the old measurement
+ * book's numbers filed under **Custom / Other** (spec Â§5), so nothing the demo used
+ * to show disappears. Idempotent, so an older store gains them on its next read.
  */
 export function seedCategoryMeasurements(database: MockDatabase): void {
   if (database.categoryMeasurements && database.categoryMeasurements.length > 0) return;
   database.categoryMeasurements = [];
-
-  for (const legacy of database.measurements ?? []) {
-    if (!legacy.isCurrent) continue;
-    database.categoryMeasurements.push({
-      id: `cm_${legacy.id}`,
-      businessId: legacy.businessId,
-      customerId: legacy.customerId,
-      categoryId: 'cat_unisex_custom',
-      data: { ...legacy.data },
-      unit: legacy.unit,
-      notes: 'Filed from the old measurement book.',
-      updatedAt: legacy.recordedAt,
-    });
-  }
 
   for (const demo of DEMO_GARMENT_MEASUREMENTS) {
     const owner = database.customers.find((customer) => customer.id === demo.customerId);
@@ -234,6 +242,7 @@ export function seedCategoryMeasurements(database: MockDatabase): void {
       categoryId: demo.categoryId,
       data: { ...demo.data },
       unit: 'inches',
+      notes: demo.notes,
       updatedAt: `${iso(-demo.daysAgo)}T09:00:00.000Z`,
     });
   }
@@ -300,87 +309,6 @@ export function createSeedDatabase(): MockDatabase {
     },
   ];
 
-  const templates: Template[] = [
-    {
-      id: 'tpl_women',
-      businessId: b1.id,
-      name: 'Women — Standard',
-      isDefault: true,
-      fields: WOMEN_FIELDS,
-      createdAt: now(),
-    },
-    {
-      id: 'tpl_men',
-      businessId: b1.id,
-      name: 'Men — Standard',
-      isDefault: false,
-      fields: MEN_FIELDS,
-      createdAt: now(),
-    },
-    {
-      id: 'tpl_children',
-      businessId: b1.id,
-      name: 'Children — Standard',
-      isDefault: false,
-      fields: CHILDREN_FIELDS,
-      createdAt: now(),
-    },
-  ];
-
-  const womenValues: Record<string, number> = {
-    neck: 14,
-    shoulder: 15.5,
-    bust: 38,
-    under_bust: 32,
-    waist: 32.5,
-    hip: 41,
-    sleeve_length: 23,
-    bicep: 12,
-    armhole: 17,
-    wrist: 6.25,
-    back_length: 16,
-    front_length: 17.5,
-    gown_length: 58,
-    skirt_length: 41,
-    thigh: 24,
-    knee: 15,
-    trouser_length: 40,
-    inseam: 30,
-  };
-
-  const measurements: Measurement[] = [
-    {
-      id: 'mea_1_v1',
-      businessId: b1.id,
-      customerId: 'cus_1',
-      version: 1,
-      data: { ...womenValues, waist: 31, hip: 40 },
-      unit: 'inches',
-      isCurrent: false,
-      recordedAt: stamp(-120),
-    },
-    {
-      id: 'mea_1_v2',
-      businessId: b1.id,
-      customerId: 'cus_1',
-      version: 2,
-      data: womenValues,
-      unit: 'inches',
-      isCurrent: true,
-      notes: 'Re-measured after fitting.',
-      recordedAt: stamp(-12),
-    },
-    {
-      id: 'mea_2_v1',
-      businessId: b1.id,
-      customerId: 'cus_2',
-      version: 1,
-      data: { ...womenValues, bust: 36, waist: 30, hip: 39 },
-      unit: 'inches',
-      isCurrent: true,
-      recordedAt: stamp(-30),
-    },
-  ];
 
   const projects: Project[] = [
     project(1, b1.id, 'cus_1', 'Wedding gown', 'in_progress', 5, {
@@ -429,15 +357,13 @@ export function createSeedDatabase(): MockDatabase {
     whatsappTemplates: [...whatsappTemplatesFor(b1.id), ...whatsappTemplatesFor(b2.id)],
     referrals,
     customers,
-    templates,
     categories: createStandardCategories(),
-    measurements,
     categoryMeasurements: [],
     projects,
     credentials,
   };
 
-  // One code path for the per-garment demo data — fresh seed or upgraded store alike.
+  // One code path for the per-garment demo data â€” fresh seed or upgraded store alike.
   seedCategoryMeasurements(database);
   return database;
 }

@@ -52,7 +52,14 @@ export interface Customer {
   updatedAt: string;
 }
 
-export interface TemplateField {
+/** Which customers a garment category applies to (`unisex` = everyone). */
+export type CategoryGender = 'male' | 'female' | 'unisex';
+
+/**
+ * One field of a garment category (R2.2). `id` is IMMUTABLE — it is the key inside
+ * `CategoryMeasurement.data`, so renaming `label` never re-points a saved number.
+ */
+export interface CategoryField {
   id: string;
   label: string;
   group: FieldGroup;
@@ -61,27 +68,6 @@ export interface TemplateField {
   required?: boolean;
   hint?: string;
   order: number;
-}
-
-export interface Template {
-  id: string;
-  businessId: string;
-  name: string;
-  isDefault: boolean;
-  fields: TemplateField[];
-  createdAt: string;
-}
-
-/** Which customers a garment category applies to (`unisex` = everyone). */
-export type CategoryGender = 'male' | 'female' | 'unisex';
-
-/**
- * One field of a garment category (R2.2). Same shape as `TemplateField`, plus the
- * two things a category needs: a body-diagram anchor and a soft delete.
- * `id` is IMMUTABLE — it is the key inside `CategoryMeasurement.data`, so
- * renaming `label` never re-points a saved number.
- */
-export interface CategoryField extends TemplateField {
   /** Body-diagram hotspot id (R2.2f). Defaults to the field id when absent. */
   bodyAnchor?: string;
   /** Soft delete: hides the field from the form, keeps the historical numbers. */
@@ -104,26 +90,9 @@ export interface Category {
   createdAt: string;
 }
 
-export interface Measurement {
-  id: string;
-  customerId: string;
-  businessId: string;
-  version: number;
-  data: Record<string, number | string | null>;
-  unit: Unit;
-  isCurrent: boolean;
-  notes?: string;
-  recordedAt: string;
-  /** Set when this version was created by reverting: the version it copied. */
-  copiedFromVersion?: number;
-  /** The original measurement date carried through a copy (may predate `recordedAt`). */
-  sourceRecordedAt?: string;
-}
-
 /**
- * One editable measurement per **customer + category** (R2.2 — no versions).
- * Named `CategoryMeasurement` only while the versioned `Measurement` above still
- * exists; R2.2c deletes the version model and this becomes `Measurement`.
+ * One editable measurement per **customer + garment** (R2.2 — no versions).
+ * The unique key is `(businessId, customerId, categoryId)`; saving again edits it.
  */
 export interface CategoryMeasurement {
   id: string;
@@ -156,8 +125,6 @@ export interface Project {
   name: string;
   /** The garment this job uses (R2.2) — its measurement is the one printed on the job. */
   categoryId?: string;
-  /** @deprecated legacy versioned measurement id — deleted with versioning in R2.2c. */
-  measurementId?: string;
   status: ProjectStatus;
   /** When the customer handed the job over. Editable — tailors often log a job late. */
   orderReceivedAt: string;
@@ -214,7 +181,6 @@ export interface NewBusinessProfile {
   socialMedia: SocialLinks;
   registrationInfo?: string;
   preferredUnit: Unit;
-  templateKey: 'women' | 'men' | 'children' | 'blank';
   /** Code of the business that invited this one (optional). */
   referrerCode?: string;
 }
@@ -241,15 +207,6 @@ export type NewProject = Omit<
   status?: ProjectStatus;
   attachmentIds?: string[];
 };
-
-export interface NewMeasurement {
-  customerId: string;
-  data: Measurement['data'];
-  unit: Unit;
-  notes?: string;
-  copiedFromVersion?: number;
-  sourceRecordedAt?: string;
-}
 
 /** Upsert input for the R2.2 measurement — one row per customer + category. */
 export interface NewCategoryMeasurement {

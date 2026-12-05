@@ -3,8 +3,6 @@ import { mockRepository } from './mock/mockRepository';
 
 export * from './types';
 export * from './queryKeys';
-export { STANDARD_TEMPLATES } from './templates';
-export type { StarterTemplateKey } from './templates';
 export {
   STANDARD_CATEGORIES,
   categoriesForGender,

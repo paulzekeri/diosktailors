@@ -15,7 +15,6 @@ import { useDeletedCustomers } from '@/features/customers/queries';
 import { useBusiness, useBusinessSettings } from '@/features/settings/queries';
 import { subscriptionRowValue } from '@/features/subscription/copy';
 import { useReadOnly, useSubscription } from '@/features/subscription/queries';
-import { useTemplates } from '@/features/templates/queries';
 import { useWhatsAppTemplates } from '@/features/whatsapp/queries';
 import { formatLongDate } from '@/lib/date';
 import { formatPhoneDisplay } from '@/lib/phone';
@@ -35,7 +34,6 @@ export default function SettingsScreen() {
   const settings = useBusinessSettings();
   const subscription = useSubscription();
   const readOnly = useReadOnly();
-  const templates = useTemplates();
   const whatsapp = useWhatsAppTemplates();
   const deleted = useDeletedCustomers();
 
@@ -70,12 +68,6 @@ export default function SettingsScreen() {
         : undefined,
       onPress: () => router.push('/settings/preferences' as never),
       accessibilityHint: 'Units, default template, reminder time',
-    },
-    {
-      key: 'templates',
-      label: 'Measurement templates',
-      value: templates.data ? `${templates.data.length} templates` : undefined,
-      onPress: () => router.push('/templates' as never),
     },
     {
       key: 'whatsapp',

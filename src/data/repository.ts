@@ -5,11 +5,9 @@ import type {
   Category,
   CategoryMeasurement,
   Customer,
-  Measurement,
   NewBusinessProfile,
   NewCategoryMeasurement,
   NewCustomer,
-  NewMeasurement,
   NewProject,
   Project,
   ProjectStatus,
@@ -18,7 +16,6 @@ import type {
   SignInInput,
   SignUpInput,
   Subscription,
-  Template,
   WhatsAppTemplate,
 } from './types';
 
@@ -98,11 +95,6 @@ export interface Repository {
   };
 
   measurements: {
-    listVersions(customerId: string): Promise<Measurement[]>;
-    current(customerId: string): Promise<Measurement | null>;
-    saveVersion(input: NewMeasurement): Promise<Measurement>;
-    setCurrent(customerId: string, measurementId: string): Promise<void>;
-
     /**
      * R2.2 — measurements are per garment, one editable row each.
      * `save` is an upsert: saving the same garment twice edits the row.
@@ -112,11 +104,6 @@ export interface Repository {
     save(input: NewCategoryMeasurement): Promise<CategoryMeasurement>;
     /** Drops the garment's numbers for this customer; the category itself stays. */
     remove(customerId: string, categoryId: string): Promise<void>;
-  };
-  templates: {
-    list(): Promise<Template[]>;
-    save(template: Template): Promise<Template>;
-    remove(id: string): Promise<void>;
   };
   projects: {
     list(filter?: ProjectFilter): Promise<Project[]>;

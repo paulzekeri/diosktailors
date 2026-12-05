@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
-import type { StarterTemplateKey, Unit } from '@/data';
+import type { Unit } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 
 export interface OnboardingDraft {
@@ -15,7 +15,6 @@ export interface OnboardingDraft {
   tiktok: string;
   registrationInfo: string;
   unit: Unit;
-  templateKey: StarterTemplateKey;
   referrerCode: string;
 }
 
@@ -31,7 +30,6 @@ const EMPTY: OnboardingDraft = {
   tiktok: '',
   registrationInfo: '',
   unit: 'inches',
-  templateKey: 'women',
   referrerCode: '',
 };
 

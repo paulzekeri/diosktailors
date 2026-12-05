@@ -1,9 +1,11 @@
 /**
- * Template field maths. The rule this module exists to protect: **a field's `id`
- * is permanent and a rename only changes `label`**, so saved measurements can
- * never be orphaned. Custom fields get a stable `custom_<slug>` id.
+ * Category field maths (R2.2). Two rules this module exists to protect:
+ *  1. a field's `id` is **permanent** and a rename only changes `label`, so saved
+ *     numbers can never be orphaned;
+ *  2. a field that holds values is **archived**, never deleted.
+ * Custom fields get a stable `custom_<slug>` id.
  */
-import type { FieldGroup, TemplateField, Unit } from '@/data/types';
+import type { CategoryField, FieldGroup, Unit } from '@/data/types';
 
 export const FIELD_LABEL_MAX = 40;
 const CUSTOM_PREFIX = 'custom_';
@@ -18,7 +20,7 @@ export function slugifyLabel(label: string): string {
 }
 
 /** Stable id for a new custom field: `custom_<slug>`, then `_2`, `_3`… on collision. */
-export function customFieldId(fields: TemplateField[], label: string): string {
+export function customFieldId(fields: CategoryField[], label: string): string {
   const base = `${CUSTOM_PREFIX}${slugifyLabel(label)}`;
   if (!fields.some((field) => field.id === base)) return base;
 
@@ -27,12 +29,17 @@ export function customFieldId(fields: TemplateField[], label: string): string {
   return `${base}_${attempt}`;
 }
 
-export function nextOrder(fields: TemplateField[]): number {
+export function nextOrder(fields: CategoryField[]): number {
   return fields.reduce((max, field) => Math.max(max, field.order), 0) + 1;
 }
 
-export function orderedFields(fields: TemplateField[]): TemplateField[] {
+export function orderedFields(fields: CategoryField[]): CategoryField[] {
   return [...fields].sort((a, b) => a.order - b.order);
+}
+
+/** Fields the entry form shows — archived ones keep their numbers but leave the form. */
+export function activeFields(fields: CategoryField[]): CategoryField[] {
+  return orderedFields(fields.filter((field) => !field.archivedAt));
 }
 
 export interface NewFieldInput {
@@ -41,9 +48,11 @@ export interface NewFieldInput {
   type?: 'number' | 'text';
   unit?: Unit;
   required?: boolean;
+  /** Body-diagram hotspot (R2.2f). */
+  bodyAnchor?: string;
 }
 
-export function createField(fields: TemplateField[], input: NewFieldInput): TemplateField {
+export function createField(fields: CategoryField[], input: NewFieldInput): CategoryField {
   return {
     id: customFieldId(fields, input.label),
     label: input.label.trim(),
@@ -52,20 +61,25 @@ export function createField(fields: TemplateField[], input: NewFieldInput): Temp
     unit: input.unit,
     required: input.required ?? false,
     order: nextOrder(fields),
+    bodyAnchor: input.bodyAnchor,
   };
 }
 
 /** Rename only. The id never moves — that is the history guarantee, in one line. */
-export function renameField(fields: TemplateField[], id: string, label: string): TemplateField[] {
+export function renameField(fields: CategoryField[], id: string, label: string): CategoryField[] {
   return fields.map((field) => (field.id === id ? { ...field, label: label.trim() } : field));
 }
 
-export function setFieldRequired(fields: TemplateField[], id: string, required: boolean): TemplateField[] {
+export function setFieldRequired(
+  fields: CategoryField[],
+  id: string,
+  required: boolean,
+): CategoryField[] {
   return fields.map((field) => (field.id === id ? { ...field, required } : field));
 }
 
 /** Swaps a field with its neighbour and renumbers, so order stays 1..n with no gaps. */
-export function moveField(fields: TemplateField[], id: string, direction: -1 | 1): TemplateField[] {
+export function moveField(fields: CategoryField[], id: string, direction: -1 | 1): CategoryField[] {
   const ordered = orderedFields(fields);
   const index = ordered.findIndex((field) => field.id === id);
   const target = index + direction;
@@ -79,20 +93,29 @@ export function moveField(fields: TemplateField[], id: string, direction: -1 | 1
   return swapped.map((field, position) => ({ ...field, order: position + 1 }));
 }
 
-export function removeField(fields: TemplateField[], id: string): TemplateField[] {
-  return orderedFields(fields)
-    .filter((field) => field.id !== id)
-    .map((field, position) => ({ ...field, order: position + 1 }));
+/** Soft delete. Never a hard delete: the values stay in every saved measurement. */
+export function archiveField(fields: CategoryField[], id: string): CategoryField[] {
+  return fields.map((field) =>
+    field.id === id ? { ...field, archivedAt: new Date().toISOString() } : field,
+  );
 }
 
-/** Ids that already hold a value in at least one saved version. */
+export function restoreField(fields: CategoryField[], id: string): CategoryField[] {
+  return fields.map((field) => {
+    if (field.id !== id) return field;
+    const { archivedAt: _archived, ...rest } = field;
+    return rest;
+  });
+}
+
+/** Ids that already hold a value in at least one saved measurement. */
 export function fieldsWithValues(
-  fields: TemplateField[],
-  versions: ReadonlyArray<{ data: Record<string, unknown> }>,
+  fields: CategoryField[],
+  rows: ReadonlyArray<{ data: Record<string, unknown> }>,
 ): string[] {
   const used = new Set<string>();
-  for (const version of versions) {
-    for (const [id, value] of Object.entries(version.data)) {
+  for (const row of rows) {
+    for (const [id, value] of Object.entries(row.data)) {
       if (value !== null && value !== undefined && value !== '') used.add(id);
     }
   }
@@ -101,10 +124,10 @@ export function fieldsWithValues(
 
 /** Case-insensitive duplicate check, ignoring the field being edited. */
 export function duplicateLabel(
-  fields: TemplateField[],
+  fields: CategoryField[],
   label: string,
   exceptId?: string,
-): TemplateField | undefined {
+): CategoryField | undefined {
   const target = label.trim().toLowerCase();
   return fields.find((field) => field.id !== exceptId && field.label.trim().toLowerCase() === target);
 }

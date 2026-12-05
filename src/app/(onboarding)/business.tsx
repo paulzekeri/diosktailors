@@ -56,7 +56,7 @@ export default function BusinessProfileScreen() {
             tiktok: values.tiktok,
             registrationInfo: values.registrationInfo,
           });
-          router.push('/unit-and-template');
+          router.push('/units');
         }}
         footer={
           <Pressable

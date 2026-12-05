@@ -6,13 +6,36 @@ import {
   createStandardCategories,
   orderedCategories,
 } from '../categories';
-import { CHILDREN_FIELDS, MEN_FIELDS, WOMEN_FIELDS } from '../templates';
-import type { TemplateField } from '../types';
 
-/** Ids that already existed before R2.2 — a number saved against one keeps its home. */
-const LEGACY_FIELDS = new Map<string, TemplateField>(
-  [...WOMEN_FIELDS, ...MEN_FIELDS, ...CHILDREN_FIELDS].map((field) => [field.id, field]),
-);
+/**
+ * Ids that existed before R2.2 (the P6 templates, now deleted). A number saved under
+ * one of these must still find a garment that defines it, or the migration would
+ * orphan it. `armhole` is the one deliberate omission — no approved garment uses it,
+ * and the Custom / Other row keeps its values anyway.
+ */
+const LEGACY_FIELD_IDS = [
+  'neck',
+  'shoulder',
+  'chest',
+  'bust',
+  'under_bust',
+  'waist',
+  'hip',
+  'bicep',
+  'wrist',
+  'sleeve_length',
+  'shirt_length',
+  'jacket_length',
+  'top_length',
+  'back_length',
+  'front_length',
+  'gown_length',
+  'skirt_length',
+  'trouser_length',
+  'inseam',
+  'thigh',
+  'knee',
+];
 
 /** Approved 5 Dec 2026: the four ★ ids in the spec plus crotch/rise. */
 const NEW_FIELD_IDS = ['ankle', 'crotch_rise', 'danshiki_length', 'kaftan_length', 'shorts_length'];
@@ -75,18 +98,16 @@ describe('standard category catalogue (R2.2a)', () => {
     }
   });
 
-  it('reuses the existing ids, labels and groups', () => {
-    for (const field of allFields()) {
-      const legacy = LEGACY_FIELDS.get(field.id);
-      if (!legacy) continue; // one of the five approved new ids, asserted below
-      expect(field.label).toBe(legacy.label);
-      expect(field.group).toBe(legacy.group);
-      expect(field.unit).toBe('inches');
+  it('still defines every id a saved number could be keyed by', () => {
+    const ids = new Set(allFields().map((field) => field.id));
+    for (const legacyId of LEGACY_FIELD_IDS) {
+      expect(ids.has(legacyId), `no garment defines "${legacyId}"`).toBe(true);
     }
+    for (const field of allFields()) expect(field.unit).toBe('inches');
   });
 
   it('adds exactly the five approved field ids and nothing else', () => {
-    const legacyIds = new Set(LEGACY_FIELDS.keys());
+    const legacyIds = new Set(LEGACY_FIELD_IDS);
     const added = [...new Set(allFields().map((field) => field.id))].filter(
       (id) => !legacyIds.has(id),
     );

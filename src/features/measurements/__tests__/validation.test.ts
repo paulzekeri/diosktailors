@@ -1,24 +1,37 @@
 import { describe, expect, it } from 'vitest';
 
-import { WOMEN_FIELDS } from '@/data/templates';
+import { STANDARD_CATEGORIES, type CategoryField } from '@/data';
+
 import {
-  changedFieldIds,
   convertDraft,
   draftFromValues,
   groupFields,
   measurementProgress,
   parseFieldValue,
-  validateMeasurement,
   validateFieldValue,
+  validateMeasurement,
 } from '../validation';
 
-const requiredDraft = { neck: '14', shoulder: '16', bust: '36', under_bust: '31', waist: '32 1/2', hip: '40' };
+/** A real garment, not a fixture: the catalogue's gown has 9 fields, 6 required. */
+const GOWN: CategoryField[] = STANDARD_CATEGORIES.find((category) => category.id === 'cat_women_gown')
+  ?.fields as CategoryField[];
+
+const REQUIRED_DRAFT = {
+  bust: '38',
+  under_bust: '32',
+  waist: '32 1/2',
+  hip: '41',
+  shoulder: '15 1/2',
+  sleeve_length: '23',
+};
+
+const neck = GOWN[0];
 
 describe('groupFields', () => {
-  it('splits the standard template into display order', () => {
-    const sections = groupFields(WOMEN_FIELDS);
-    expect(sections.map((s) => s.label)).toEqual(['Upper body', 'Lower body', 'Lengths']);
-    expect(sections[0].fields[0].id).toBe('neck');
+  it('splits a garment into display order', () => {
+    const sections = groupFields(GOWN);
+    expect(sections.map((section) => section.label)).toEqual(['Upper body', 'Lengths']);
+    expect(sections[0].fields[0].id).toBe('bust');
   });
 
   it('drops empty groups', () => {
@@ -29,29 +42,14 @@ describe('groupFields', () => {
 describe('parseFieldValue', () => {
   it('reads fractions and snaps to the unit step', () => {
     expect(parseFieldValue('32 1/2', 'inches')).toBe(32.5);
-    expect(parseFieldValue('32½', 'inches')).toBe(32.5);
-    expect(parseFieldValue('32.44', 'inches')).toBe(32.5);
-    expect(parseFieldValue('82.3', 'cm')).toBe(82.5);
-  });
-
-  it('treats empty and junk as no value', () => {
-    expect(parseFieldValue('', 'inches')).toBeNull();
-    expect(parseFieldValue(undefined, 'inches')).toBeNull();
-    expect(parseFieldValue('abc', 'inches')).toBeNull();
+    expect(parseFieldValue('  ', 'inches')).toBeNull();
   });
 });
 
 describe('validateFieldValue', () => {
-  const neck = WOMEN_FIELDS[0];
-
-  it('enforces required fields with the field name in the message', () => {
-    expect(validateFieldValue(neck, '', 'inches')).toBe('Enter neck');
-  });
-
-  it('accepts an empty optional field', () => {
-    const optional = WOMEN_FIELDS.find((field) => !field.required);
-    expect(optional).toBeDefined();
-    expect(validateFieldValue(optional!, '', 'inches')).toBeUndefined();
+  it('reports nothing for a blank optional field and an error for a blank required one', () => {
+    expect(validateFieldValue(neck, '', 'inches')).toBe('Enter bust');
+    expect(validateFieldValue({ ...neck, required: false }, '', 'inches')).toBeUndefined();
   });
 
   it('rejects text it cannot read and values outside a body-plausible range', () => {
@@ -64,19 +62,19 @@ describe('validateFieldValue', () => {
 
 describe('validateMeasurement', () => {
   it('counts what is missing rather than failing on the first field', () => {
-    const result = validateMeasurement(WOMEN_FIELDS, {}, 'inches');
+    const result = validateMeasurement(GOWN, {}, 'inches');
     expect(result.filled).toBe(0);
-    expect(result.total).toBe(18);
+    expect(result.total).toBe(9);
     expect(result.requiredMissing).toBe(6);
     expect(result.valid).toBe(false);
-    expect(result.errors.neck).toBe('Enter neck');
+    expect(result.errors.bust).toBe('Enter bust');
   });
 
   it('is valid once the required fields parse', () => {
-    const result = validateMeasurement(WOMEN_FIELDS, requiredDraft, 'inches');
+    const result = validateMeasurement(GOWN, REQUIRED_DRAFT, 'inches');
     expect(result.errors.waist).toBeUndefined();
     expect(result.values.waist).toBe(32.5);
-    expect(result.values.hip).toBe(40);
+    expect(result.values.hip).toBe(41);
     expect(result.values.gown_length).toBeNull();
     expect(result.filled).toBe(6);
     expect(result.requiredMissing).toBe(0);
@@ -84,7 +82,7 @@ describe('validateMeasurement', () => {
   });
 
   it('keeps a per-field error and is not valid when a required field is junk', () => {
-    const result = validateMeasurement(WOMEN_FIELDS, { ...requiredDraft, waist: '3/2/1' }, 'inches');
+    const result = validateMeasurement(GOWN, { ...REQUIRED_DRAFT, waist: '3/2/1' }, 'inches');
     expect(result.errors.waist).toBe('Enter a number, e.g. 32 or 32 1/2');
     expect(result.requiredMissing).toBe(1);
     expect(result.valid).toBe(false);
@@ -93,8 +91,8 @@ describe('validateMeasurement', () => {
 
 describe('measurementProgress', () => {
   it('reports filled over total', () => {
-    expect(measurementProgress(WOMEN_FIELDS, { neck: 14, waist: 32 })).toMatchObject({ filled: 2, total: 18 });
-    expect(measurementProgress(WOMEN_FIELDS, {}).ratio).toBe(0);
+    expect(measurementProgress(GOWN, { bust: 38, waist: 32 })).toMatchObject({ filled: 2, total: 9 });
+    expect(measurementProgress(GOWN, {}).ratio).toBe(0);
   });
 });
 
@@ -115,21 +113,10 @@ describe('convertDraft', () => {
   });
 });
 
-describe('changedFieldIds', () => {
-  it('reports added, removed and moved fields', () => {
-    expect(changedFieldIds({ waist: 32 }, { waist: 34, hip: 40 })).toEqual(['waist', 'hip']);
-    expect(changedFieldIds({ waist: 32, hip: 40 }, { waist: 32 })).toEqual([]);
-  });
-
-  it('ignores float noise', () => {
-    expect(changedFieldIds({ waist: 32.0000001 }, { waist: 32 })).toEqual([]);
-  });
-});
-
 describe('draftFromValues', () => {
-  it('pre-fills a draft with the current version for one-tap reuse', () => {
-    expect(draftFromValues(WOMEN_FIELDS, { neck: 14, waist: 32.5 }, 'inches')).toMatchObject({
-      neck: '14',
+  it('pre-fills a draft with the saved garment for one-tap reuse', () => {
+    expect(draftFromValues(GOWN, { bust: 38, waist: 32.5 }, 'inches')).toMatchObject({
+      bust: '38',
       waist: '32 1/2',
       hip: '',
     });

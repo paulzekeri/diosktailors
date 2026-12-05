@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+﻿import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,7 +20,6 @@ import {
   useSaveBusinessSettings,
 } from '@/features/settings/queries';
 import { useReadOnly } from '@/features/subscription/queries';
-import { useSaveTemplate, useTemplates } from '@/features/templates/queries';
 import { cancelScheduledReminders, requestNotificationPermission } from '@/lib/notifications';
 import { goBack } from '@/lib/navigation';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -33,7 +32,7 @@ const UNITS: ReadonlyArray<{ value: Unit; label: string }> = [
 const REMINDER_TIMES = ['07:00', '08:00', '12:00', '18:00', '20:00'] as const;
 
 /**
- * Screen 34 — units, default template, reminders and theme.
+ * Screen 34 â€” units, default template, reminders and theme.
  *
  * The notifications switch and time are **preferences only** in P7: device
  * scheduling lands in P8 with `expo-notifications`, and the screen says so
@@ -47,11 +46,9 @@ export default function PreferencesScreen() {
   const readOnly = useReadOnly();
   const business = useBusiness();
   const settings = useBusinessSettings();
-  const templates = useTemplates();
 
   const saveBusiness = useSaveBusiness();
   const saveSettings = useSaveBusinessSettings();
-  const saveTemplate = useSaveTemplate();
 
   const [timePicker, setTimePicker] = useState(false);
 
@@ -82,7 +79,7 @@ export default function PreferencesScreen() {
 
       if (permission === 'denied') {
         toast.show({
-          message: 'Notifications are blocked — allow them in your phone settings, then try again.',
+          message: 'Notifications are blocked â€” allow them in your phone settings, then try again.',
           tone: 'danger',
           duration: 6000,
         });
@@ -96,8 +93,8 @@ export default function PreferencesScreen() {
             toast.show({
               message:
                 permission === 'unsupported'
-                  ? 'Saved — device reminders work in the installed app'
-                  : `Reminders on · ${reminderTime} each day`,
+                  ? 'Saved â€” device reminders work in the installed app'
+                  : `Reminders on Â· ${reminderTime} each day`,
               tone: 'success',
               duration: permission === 'unsupported' ? 6000 : 4200,
             }),
@@ -112,24 +109,6 @@ export default function PreferencesScreen() {
   const unit = business.data?.preferredUnit ?? 'inches';
   const remindersOn = settings.data?.remindersEnabled ?? false;
   const reminderTime = settings.data?.reminderTime ?? '08:00';
-
-  const templateRows: SettingsRow[] = (templates.data ?? []).map((template) => ({
-    key: template.id,
-    label: template.name,
-    hint: `${template.fields.length} fields`,
-    value: template.isDefault ? 'Default' : undefined,
-    onPress: template.isDefault
-      ? undefined
-      : () =>
-          saveTemplate.mutate(
-            { ...template, isDefault: true },
-            {
-              onSuccess: () =>
-                toast.show({ message: `${template.name} is now the default`, tone: 'success' }),
-              onError: report,
-            },
-          ),
-  }));
 
   const reminderRows: SettingsRow[] = [
     {
@@ -168,7 +147,7 @@ export default function PreferencesScreen() {
           style={styles.back}
         >
           <AppText variant="label" weight="semiBold" color={colors.primary}>
-            ← Settings
+            â† Settings
           </AppText>
         </Pressable>
 
@@ -208,15 +187,9 @@ export default function PreferencesScreen() {
                 options={UNITS}
               />
               <AppText variant="caption" color={colors.inkSubtle}>
-                Saved versions keep the unit they were recorded in — switching never rewrites history.
+                Saved versions keep the unit they were recorded in â€” switching never rewrites history.
               </AppText>
             </View>
-
-            <SettingsSection
-              title="Default template"
-              rows={templateRows}
-              footnote="Used when you start a new set of measurements."
-            />
 
             <Card style={styles.reminders}>
               <Pressable

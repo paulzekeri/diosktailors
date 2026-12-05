@@ -1,12 +1,18 @@
 /**
- * Measurement entry logic — the hero screen (design plan §4.6).
+ * Measurement entry logic — the hero screen (design plan §4.6, R2.2 rewrite).
  *
  * Rows hold raw text (fractions allowed: `32 1/2`, `32½`); this module parses,
  * range-checks, counts progress and converts a draft when the unit toggle moves.
- * Pure functions only, so the entry form, history and compare screens agree.
+ * Pure functions only, and it works on one **garment's** fields at a time.
  */
-import type { FieldGroup, TemplateField, Unit } from '@/data/types';
-import { convert, formatMeasurementValue, measurementBounds, parseMeasurement, roundForUnit } from '@/lib/units';
+import type { CategoryField, FieldGroup, Unit } from '@/data/types';
+import {
+  convert,
+  formatMeasurementValue,
+  measurementBounds,
+  parseMeasurement,
+  roundForUnit,
+} from '@/lib/units';
 
 export type MeasurementValues = Record<string, number | null>;
 export type MeasurementDraft = Record<string, string>;
@@ -23,11 +29,11 @@ export const FIELD_GROUPS: ReadonlyArray<{ group: FieldGroup; label: string }> =
 export interface FieldSection {
   group: FieldGroup;
   label: string;
-  fields: TemplateField[];
+  fields: CategoryField[];
 }
 
 /** Groups in display order, field order respected, empty groups dropped. */
-export function groupFields(fields: TemplateField[]): FieldSection[] {
+export function groupFields(fields: CategoryField[]): FieldSection[] {
   return FIELD_GROUPS.map(({ group, label }) => ({
     group,
     label,
@@ -50,7 +56,11 @@ export function parseFieldValue(raw: string | undefined, unit: Unit): number | n
   return parsed === null ? null : roundForUnit(parsed, unit);
 }
 
-export function validateFieldValue(field: TemplateField, raw: string | undefined, unit: Unit): string | undefined {
+export function validateFieldValue(
+  field: CategoryField,
+  raw: string | undefined,
+  unit: Unit,
+): string | undefined {
   const trimmed = raw?.trim() ?? '';
   if (!trimmed) return field.required ? `Enter ${field.label.toLowerCase()}` : undefined;
 
@@ -65,7 +75,7 @@ export function validateFieldValue(field: TemplateField, raw: string | undefined
 export interface MeasurementValidation {
   errors: MeasurementErrors;
   values: MeasurementValues;
-  /** Fields with a usable number — the "12 of 18 filled" counter. */
+  /** Fields with a usable number — the "12 of 14 filled" counter. */
   filled: number;
   total: number;
   requiredMissing: number;
@@ -73,7 +83,7 @@ export interface MeasurementValidation {
 }
 
 export function validateMeasurement(
-  fields: TemplateField[],
+  fields: CategoryField[],
   draft: MeasurementDraft,
   unit: Unit,
 ): MeasurementValidation {
@@ -101,10 +111,12 @@ export function validateMeasurement(
   };
 }
 
-/** Progress bar + "12 of 18 filled" label. */
-export function measurementProgress(fields: TemplateField[], values: MeasurementValues) {
+/** Progress bar + "12 of 14 filled" label. */
+export function measurementProgress(fields: CategoryField[], values: MeasurementValues) {
   const total = fields.length;
-  const filled = fields.filter((field) => values[field.id] !== null && values[field.id] !== undefined).length;
+  const filled = fields.filter(
+    (field) => values[field.id] !== null && values[field.id] !== undefined,
+  ).length;
   return { filled, total, ratio: total === 0 ? 0 : filled / total };
 }
 
@@ -119,19 +131,12 @@ export function convertDraft(draft: MeasurementDraft, from: Unit, to: Unit): Mea
   return next;
 }
 
-/** Compare screen: which fields actually moved between two versions. */
-export function changedFieldIds(previous: MeasurementValues, next: MeasurementValues): string[] {
-  return Object.keys(next).filter((id) => {
-    const before = previous[id] ?? null;
-    const after = next[id] ?? null;
-    if (before === null && after === null) return false;
-    if (before === null || after === null) return true;
-    return Math.abs(before - after) > 0.0001;
-  });
-}
-
-/** A draft pre-filled from the current version — "same as last time" in one tap. */
-export function draftFromValues(fields: TemplateField[], values: MeasurementValues, unit: Unit): MeasurementDraft {
+/** A draft pre-filled from the saved row — "same as last time" in one tap. */
+export function draftFromValues(
+  fields: CategoryField[],
+  values: MeasurementValues,
+  unit: Unit,
+): MeasurementDraft {
   const draft: MeasurementDraft = {};
   for (const field of fields) {
     const value = values[field.id];

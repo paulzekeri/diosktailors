@@ -269,7 +269,7 @@ async function main() {
       for (const [name, route] of [
         ['06-onboarding-welcome', '/welcome'],
         ['07-onboarding-business', '/business'],
-        ['08-onboarding-units', '/unit-and-template'],
+        ['08-onboarding-units', '/units'],
         ['09-onboarding-referral', '/referral'],
         ['10-onboarding-done', '/done'],
       ]) {
@@ -283,16 +283,16 @@ async function main() {
         ['13-new-customer', '/customers/new'],
         ['14-customer-profile', '/customers/cus_1'],
         ['15-customer-edit', '/customers/cus_1/edit'],
-        ['16-measurement-entry', '/customers/cus_1/measurements/new'],
-        ['17-measurement-compare', '/customers/cus_1/measurements/compare'],
+        ['16-measurement-entry', '/customers/cus_1/measurements/new?category=cat_women_gown'],
+        ['17-measurement-chooser', '/customers/cus_1/measurements/new'],
         ['18-new-project', '/customers/cus_1/projects/new'],
         ['19-projects', '/projects'],
         ['20-project-detail', '/projects/prj_1'],
         ['21-project-edit', '/projects/prj_1/edit'],
         ['22-attachments', '/projects/prj_1/attachments'],
         ['23-archived', '/archived'],
-        ['24-templates', '/templates'],
-        ['25-template-editor', '/templates/tpl_women'],
+        ['24-categories', '/settings/categories'],
+        ['25-category-editor', '/settings/categories/cat_women_gown'],
         ['26-due', '/due'],
         ['27-settings', '/settings'],
         ['28-settings-business', '/settings/business'],
@@ -375,8 +375,8 @@ async function main() {
     await sleep(5500);
     await step('08-subscription', 'MVP Regular');
 
-    await nav('/templates');
-    await step('09-templates', 'Templates');
+    await nav('/settings/categories');
+    await step('09-categories', 'Garments');
 
     await nav('/trash');
     await step('10-trash', 'Recently deleted');

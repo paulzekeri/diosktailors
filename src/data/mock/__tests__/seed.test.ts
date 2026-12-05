@@ -16,7 +16,7 @@ describe('seeded demo dataset', () => {
   const bola = 'biz_expired';
 
   it('is versioned so stored databases re-seed when the shape changes', () => {
-    expect(MOCK_VERSION).toBe(3);
+    expect(MOCK_VERSION).toBe(4);
     expect(db.version).toBe(MOCK_VERSION);
   });
 
@@ -40,13 +40,6 @@ describe('seeded demo dataset', () => {
     expect(db.customers.filter((customer) => customer.businessId === bola)).toHaveLength(2);
   });
 
-  it('seeds three templates with a default', () => {
-    const templates = db.templates.filter((template) => template.businessId === adaeze);
-    expect(templates.map((template) => template.id)).toEqual(['tpl_women', 'tpl_men', 'tpl_children']);
-    expect(templates.find((template) => template.isDefault)?.id).toBe('tpl_women');
-    expect(templates.map((template) => template.fields.length)).toEqual([18, 14, 10]);
-  });
-
   it('seeds the fourteen standard categories as platform-owned rows', () => {
     expect(db.categories).toHaveLength(14);
     expect(db.categories.every((category) => category.businessId === null)).toBe(true);
@@ -56,18 +49,15 @@ describe('seeded demo dataset', () => {
     );
   });
 
-  it('seeds one measurement per customer + garment, with the legacy set migrated', () => {
+  it('seeds one measurement per customer + garment, with the old book filed as Custom', () => {
     expect(db.categoryMeasurements.length).toBeGreaterThan(0);
-
-    // The unique rule the P10 table will carry: one row per customer + garment.
-    const pairs = db.categoryMeasurements.map((row) => `${row.customerId}:${row.categoryId}`);
-    expect(new Set(pairs).size).toBe(pairs.length);
     expect(db.categoryMeasurements.every((row) => Boolean(row.businessId))).toBe(true);
 
-    // R2.2 spec §5: the old versioned measurement is filed under Custom / Other…
-    const migrated = db.categoryMeasurements.filter((row) => row.categoryId === 'cat_unisex_custom');
-    expect(migrated.map((row) => row.customerId).sort()).toEqual(['cus_1', 'cus_2']);
-    expect(Object.keys(migrated.find((row) => row.customerId === 'cus_1')?.data ?? {})).toHaveLength(18);
+    // R2.2 spec §5: the old measurement book's numbers are filed under Custom / Other…
+    const filed = db.categoryMeasurements.find(
+      (row) => row.customerId === 'cus_1' && row.categoryId === 'cat_unisex_custom',
+    );
+    expect(Object.keys(filed?.data ?? {})).toHaveLength(18);
 
     // …and the demo still shows real garments beside it.
     expect(db.categoryMeasurements.some((row) => row.categoryId === 'cat_women_gown')).toBe(true);
@@ -89,19 +79,13 @@ describe('seeded demo dataset', () => {
     expect(db.projects.filter((project) => project.businessId === bola)).toHaveLength(2);
   });
 
-  it('keeps exactly one current measurement per customer with versions', () => {
-    const versionsForAdaeze = db.measurements.filter((measurement) => measurement.customerId === 'cus_1');
-    expect(versionsForAdaeze.map((measurement) => measurement.version)).toEqual([1, 2]);
-    expect(versionsForAdaeze.filter((measurement) => measurement.isCurrent)).toHaveLength(1);
-    expect(versionsForAdaeze.find((measurement) => measurement.isCurrent)?.version).toBe(2);
+  it('keeps one measurement per garment and no versioned rows at all', () => {
+    expect(db).not.toHaveProperty('measurements');
+    expect(db).not.toHaveProperty('templates');
 
-    const customersWithVersions = new Set(db.measurements.map((measurement) => measurement.customerId));
-    for (const customerId of customersWithVersions) {
-      const current = db.measurements.filter(
-        (measurement) => measurement.customerId === customerId && measurement.isCurrent,
-      );
-      expect(current).toHaveLength(1);
-    }
+    // The unique rule the P10 table carries: one row per customer + garment.
+    const pairs = db.categoryMeasurements.map((row) => `${row.customerId}:${row.categoryId}`);
+    expect(new Set(pairs).size).toBe(pairs.length);
   });
 
   it('gives both studios a settings row and the six WhatsApp messages', () => {
@@ -136,14 +120,25 @@ describe('seeded demo dataset', () => {
   it('has no dangling references or duplicate ids', () => {
     const customerIds = new Set(db.customers.map((customer) => customer.id));
     expect(db.projects.every((project) => customerIds.has(project.customerId))).toBe(true);
-    expect(db.measurements.every((measurement) => customerIds.has(measurement.customerId))).toBe(true);
+    expect(
+      db.categoryMeasurements.every((measurement) => customerIds.has(measurement.customerId)),
+    ).toBe(true);
+
+    const categoryIds = new Set(db.categories.map((category) => category.id));
+    expect(
+      db.categoryMeasurements.every((measurement) => categoryIds.has(measurement.categoryId)),
+    ).toBe(true);
+    expect(
+      db.projects
+        .filter((project) => project.categoryId)
+        .every((project) => categoryIds.has(project.categoryId as string)),
+    ).toBe(true);
 
     for (const collection of [
       db.businesses,
       db.customers,
-      db.templates,
       db.categories,
-      db.measurements,
+      db.categoryMeasurements,
       db.projects,
       db.whatsappTemplates,
       db.referrals,

@@ -48,7 +48,7 @@ const BENEFITS = [
   {
     n: '01',
     title: 'Measure once, keep it forever',
-    body: 'Measurements are versioned. Re-measure in six months and the old numbers are still there to compare.',
+    body: 'Measured per garment. Take a gown once and it is there next season — no re-measuring from memory.',
   },
   {
     n: '02',

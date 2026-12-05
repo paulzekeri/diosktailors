@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+﻿import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -7,7 +7,7 @@ import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Stepper } from '@/components/ui/Stepper';
-import { repo, repositoryErrorCopy, STANDARD_TEMPLATES, toRepositoryError } from '@/data';
+import { repo, repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useOnboarding } from '@/features/onboarding/OnboardingProvider';
 import { formatPhoneDisplay, toE164 } from '@/lib/phone';
@@ -21,7 +21,6 @@ export default function DoneScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const whatsapp = toE164(draft.whatsappInput) ?? draft.whatsappInput;
-  const templateName = STANDARD_TEMPLATES.find((template) => template.key === draft.templateKey)?.name ?? '—';
 
   async function create() {
     setBusy(true);
@@ -41,7 +40,7 @@ export default function DoneScreen() {
         },
         registrationInfo: draft.registrationInfo || undefined,
         preferredUnit: draft.unit,
-        templateKey: draft.templateKey,
+
         referrerCode: draft.referrerCode || undefined,
       });
       await refresh();
@@ -82,9 +81,9 @@ export default function DoneScreen() {
       <Card style={styles.summary}>
         {[
           { label: 'Business', value: draft.businessName },
-          { label: 'WhatsApp', value: formatPhoneDisplay(whatsapp) || '—' },
+          { label: 'WhatsApp', value: formatPhoneDisplay(whatsapp) || 'â€”' },
           { label: 'Measurement unit', value: draft.unit === 'inches' ? 'Inches' : 'Centimetres' },
-          { label: 'Template', value: templateName },
+
           ...(draft.referrerCode ? [{ label: 'Referral', value: draft.referrerCode }] : []),
         ].map((row, index, rows) => (
           <View key={row.label} style={[styles.summaryRow, index < rows.length - 1 && styles.summaryDivider]}>
@@ -100,7 +99,7 @@ export default function DoneScreen() {
 
       <View style={styles.reassurance}>
         {[
-          'Your 14-day free trial starts now — no card needed.',
+          'Your 14-day free trial starts now â€” no card needed.',
           'Customers never install anything; you message them on WhatsApp.',
           'Only you can see your customers and measurements.',
         ].map((line) => (
