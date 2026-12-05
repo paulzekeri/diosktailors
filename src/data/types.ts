@@ -72,6 +72,38 @@ export interface Template {
   createdAt: string;
 }
 
+/** Which customers a garment category applies to (`unisex` = everyone). */
+export type CategoryGender = 'male' | 'female' | 'unisex';
+
+/**
+ * One field of a garment category (R2.2). Same shape as `TemplateField`, plus the
+ * two things a category needs: a body-diagram anchor and a soft delete.
+ * `id` is IMMUTABLE — it is the key inside `CategoryMeasurement.data`, so
+ * renaming `label` never re-points a saved number.
+ */
+export interface CategoryField extends TemplateField {
+  /** Body-diagram hotspot id (R2.2f). Defaults to the field id when absent. */
+  bodyAnchor?: string;
+  /** Soft delete: hides the field from the form, keeps the historical numbers. */
+  archivedAt?: string;
+}
+
+/**
+ * A garment that gets measured (R2.2). `businessId: null` means platform standard:
+ * owned by the admin, read-only to tailors (R2 plan §8.3).
+ */
+export interface Category {
+  id: string;
+  /** `null` = platform standard (admin-owned, read-only). */
+  businessId: string | null;
+  name: string;
+  gender: CategoryGender;
+  fields: CategoryField[];
+  order: number;
+  archivedAt?: string;
+  createdAt: string;
+}
+
 export interface Measurement {
   id: string;
   customerId: string;
@@ -86,6 +118,23 @@ export interface Measurement {
   copiedFromVersion?: number;
   /** The original measurement date carried through a copy (may predate `recordedAt`). */
   sourceRecordedAt?: string;
+}
+
+/**
+ * One editable measurement per **customer + category** (R2.2 — no versions).
+ * Named `CategoryMeasurement` only while the versioned `Measurement` above still
+ * exists; R2.2c deletes the version model and this becomes `Measurement`.
+ */
+export interface CategoryMeasurement {
+  id: string;
+  businessId: string;
+  customerId: string;
+  categoryId: string;
+  /** Keyed by `CategoryField.id`. */
+  data: Record<string, number | string | null>;
+  unit: Unit;
+  notes?: string;
+  updatedAt: string;
 }
 
 export type AttachmentKind = 'photo' | 'reference' | 'wa_screenshot' | 'voice';

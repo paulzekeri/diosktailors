@@ -1,12 +1,17 @@
 # R2.2 — Measurements per category: build spec
 
-**Status:** awaiting catalogue approval · no code written for this yet
+**Status:** ✅ catalogue approved (5 Dec 2026) · **R2.2a built** — types, catalogue, repository, seed and tests, all green
 **Supersedes** the versioned measurement model from P6 (§2.5 of `CLIENT_FEEDBACK_R2_PLAN.md`)
 **Must land before P10 Supabase** — it replaces the measurement table
 
 Assumed answers (say otherwise and I will change them):
 auto-file the old demo measurement under **Custom / Other** · **vector** body diagram we draw ·
 share to **any** number.
+
+Answered 5 Dec 2026: the four ★ field ids and **crotch / rise** are approved; **children's garments
+are deferred to P14** (until then school uniforms are measured under *Custom / Other*). R2.2a is in
+the build — `src/data/categories.ts` (14 standard categories), the `categories` repository contract,
+the mock seed and 18 new tests.
 
 ---
 
@@ -129,16 +134,17 @@ tailoring shop.
 |---|---|
 | **Custom / Other** | empty — the tailor adds the fields they need; this is also where the old demo measurement is filed |
 
-**Questions on the catalogue (answer inline, I will apply them before coding):**
+**Answers (5 Dec 2026) — applied in R2.2a:**
 
-1. Approve the four new ids: **ankle**, **danshiki length**, **shorts length**, **kaftan length**?
-   (Everything else reuses an existing id, so historical numbers keep working.)
-2. Is **crotch / rise** needed on trousers? Many tailors measure it; it is not in the list.
-3. Children's garments (school uniform shirt / trouser / skirt / shorts) — seed them now as
-   `unisex`, or leave them until the admin manages the list in P14?
-4. Anything missing for men (agbada, kaftan, senator, jabba)? For women (wrapper, iro & buba, jumpsuit)?
-5. Any field that should be **required** rather than optional per category? (Today only the first six
-   are required.)
+1. The four new ids are **approved**: `ankle`, `danshiki_length`, `shorts_length`, `kaftan_length`.
+   Everything else reuses an existing id, so historical numbers keep working.
+2. **Crotch / rise is in** as `crotch_rise` — on both Trouser categories **and** both suits (the rule the
+   build enforces: wherever a category measures `trouser_length`, it measures the rise too).
+3. Children's garments are **deferred to P14**; a school uniform is measured under *Custom / Other*.
+4. Not added — the catalogue stays exactly as listed, so nothing unapproved reaches the client demo.
+   (Agbada / kaftan-for-men / senator / jabba, wrapper / iro & buba / jumpsuit are still worth a P14 pass.)
+5. Required stays **the first six fields of each garment**; lower-body extras sit at the end of a suit
+   so neck, shoulder, chest, waist, hip and sleeve length stay required.
 
 ---
 
@@ -179,7 +185,7 @@ migration maps every legacy key to a real field id.
 
 | # | Step | Visible? |
 |---|---|---|
-| **R2.2a** | Data layer: `Category`/`CategoryField`/`Measurement` types, `data/categories.ts` (14 standard categories), `categories` repository + seed. Purely additive. | no |
+| **R2.2a** | Data layer: `Category`/`CategoryField`/`Measurement` types, `data/categories.ts` (14 standard categories), `categories` repository + seed. Purely additive. | no — ✅ **built 5 Dec 2026** |
 | **R2.2b** | Profile category list + chooser + entry-by-category with upsert save; project card shows the category. | **yes — the big one** |
 | **R2.2c** | Remove versioning: compare screen/engine/tests, history, old measurement API, onboarding units-only, landing copy, activate the v4 migration. | yes |
 | **R2.2d** | **Share measurements on WhatsApp** (`measurement_share` template + "send to another number"). | yes |

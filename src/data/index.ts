@@ -6,6 +6,12 @@ export * from './queryKeys';
 export { STANDARD_TEMPLATES } from './templates';
 export type { StarterTemplateKey } from './templates';
 export {
+  STANDARD_CATEGORIES,
+  categoriesForGender,
+  createStandardCategories,
+  orderedCategories,
+} from './categories';
+export {
   DEFAULT_WHATSAPP_TEMPLATES,
   WHATSAPP_TOKENS,
   WHATSAPP_TOKEN_HELP,

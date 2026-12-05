@@ -2,6 +2,7 @@ import type {
   AuthSession,
   BusinessProfile,
   BusinessSettings,
+  Category,
   Customer,
   Measurement,
   NewBusinessProfile,
@@ -80,6 +81,20 @@ export interface Repository {
     purge(id: string): Promise<void>;
   };
 
+  /**
+   * The garment catalogue (R2.2). Standard rows (`businessId: null`) are the admin's:
+   * every business reads them, none may change them — `read_only` is thrown instead,
+   * mirroring the RLS policy that makes a standard row unwritable in P10.
+   * `list()` returns archived rows too; screens decide whether to show them.
+   */
+  categories: {
+    list(): Promise<Category[]>;
+    /** Business-owned only. A standard category is refused with `read_only`. */
+    save(category: Category): Promise<Category>;
+    /** Soft delete: the garment leaves the picker, its saved numbers stay put. */
+    archive(id: string): Promise<void>;
+  };
+
   measurements: {
     listVersions(customerId: string): Promise<Measurement[]>;
     current(customerId: string): Promise<Measurement | null>;
@@ -122,6 +137,7 @@ export class RepositoryError extends Error {
       | 'not_found'
       | 'not_authenticated'
       | 'subscription_expired'
+      | 'read_only'
       | 'invalid_transition'
       | 'network'
       | 'unknown',
@@ -140,6 +156,7 @@ export const repositoryErrorCopy: Record<RepositoryError['code'], string> = {
   not_found: 'We could not find that record. It may have been deleted.',
   not_authenticated: 'Please sign in again to continue.',
   subscription_expired: 'Your subscription has ended. Renew to make changes — your records are safe.',
+  read_only: 'That garment belongs to the standard DIOKS catalogue and cannot be changed.',
   invalid_transition: 'That status change is not allowed. Pull to refresh and try again.',
   network: 'No connection. Your changes are saved and will sync when you are back online.',
   unknown: 'Something went wrong. Please try again.',

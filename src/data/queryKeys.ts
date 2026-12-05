@@ -24,6 +24,12 @@ export const templateKeys = {
   list: () => [...templateKeys.all, 'list'] as const,
 };
 
+/** The garment catalogue (R2.2). One cache entry — picker, form and manager share it. */
+export const categoryKeys = {
+  all: ['categories'] as const,
+  list: () => [...categoryKeys.all, 'list'] as const,
+};
+
 export const reminderKeys = {
   all: ['reminders'] as const,
   due: (windowDays: number) => [...reminderKeys.all, 'due', windowDays] as const,

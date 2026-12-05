@@ -47,6 +47,15 @@ describe('seeded demo dataset', () => {
     expect(templates.map((template) => template.fields.length)).toEqual([18, 14, 10]);
   });
 
+  it('seeds the fourteen standard categories as platform-owned rows', () => {
+    expect(db.categories).toHaveLength(14);
+    expect(db.categories.every((category) => category.businessId === null)).toBe(true);
+    expect(db.categories.map((category) => category.id)).toContain('cat_unisex_custom');
+    expect(db.categories.every((category) => category.fields.every((field) => field.order > 0))).toBe(
+      true,
+    );
+  });
+
   it('seeds the eight jobs the walkthrough describes', () => {
     const projects = db.projects.filter((project) => project.businessId === adaeze);
     expect(projects).toHaveLength(8);
@@ -116,6 +125,7 @@ describe('seeded demo dataset', () => {
       db.businesses,
       db.customers,
       db.templates,
+      db.categories,
       db.measurements,
       db.projects,
       db.whatsappTemplates,

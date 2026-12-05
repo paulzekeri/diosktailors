@@ -9,6 +9,7 @@ import type {
   AuthSession,
   BusinessProfile,
   BusinessSettings,
+  Category,
   Customer,
   Measurement,
   NewBusinessProfile,
@@ -25,7 +26,8 @@ import type {
   Template,
   WhatsAppTemplate,
 } from '../types';
-import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, type MockDatabase } from './seed';
+import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, seedStandardCategories, type MockDatabase } from './seed';
+import { orderedCategories } from '../categories';
 import { STANDARD_TEMPLATES } from '../templates';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 
@@ -559,6 +561,63 @@ export const mockRepository: Repository = {
       database.measurements = database.measurements.filter((m) => m.customerId !== id);
       database.projects = database.projects.filter((p) => p.customerId !== id);
 
+      await persistDb();
+    },
+  },
+
+  /**
+   * Garment catalogue (R2.2a). A standard row (`businessId: null`) is read-only to
+   * every business — the same rule the P10 RLS policy enforces in the database.
+   */
+  categories: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedStandardCategories(database);
+      return orderedCategories(
+        database.categories.filter(
+          (category) => category.businessId === null || category.businessId === businessId,
+        ),
+      );
+    },
+
+    async save(category: Category) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedStandardCategories(database);
+
+      // Editing the platform catalogue is the admin's job (P14), never a tailor's.
+      if (category.businessId !== businessId) throw new RepositoryError('read_only');
+
+      const saved: Category = { ...category, businessId };
+      const index = database.categories.findIndex((row) => row.id === saved.id);
+      if (index >= 0) {
+        database.categories[index] = saved;
+      } else {
+        database.categories.push(saved);
+      }
+      await persistDb();
+      return saved;
+    },
+
+    async archive(id: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedStandardCategories(database);
+
+      const found = database.categories.find((category) => category.id === id);
+      if (!found) throw new RepositoryError('not_found');
+      if (found.businessId !== businessId) throw new RepositoryError('read_only');
+
+      // Soft delete only: the numbers already saved against this garment stay put.
+      found.archivedAt = nowISO();
       await persistDb();
     },
   },

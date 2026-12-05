@@ -1,10 +1,12 @@
 import { addDaysISO } from '@/lib/date';
 
+import { createStandardCategories } from '../categories';
 import { CHILDREN_FIELDS, MEN_FIELDS, WOMEN_FIELDS } from '../templates';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 import type {
   BusinessProfile,
   BusinessSettings,
+  Category,
   Customer,
   Measurement,
   Project,
@@ -38,6 +40,8 @@ export interface MockDatabase {
   referrals: Referral[];
   customers: Customer[];
   templates: Template[];
+  /** The platform garment catalogue (R2.2a) — `businessId: null` rows plus any of the business's own. */
+  categories: Category[];
   measurements: Measurement[];
   projects: Project[];
   credentials: MockCredential[];
@@ -148,6 +152,16 @@ export function seedBusinessDefaults(database: MockDatabase, businessId: string)
   if (!database.whatsappTemplates.some((row) => row.businessId === businessId)) {
     database.whatsappTemplates.push(...whatsappTemplatesFor(businessId));
   }
+}
+
+/**
+ * The standard garment catalogue (R2.2a). Idempotent on purpose: a database stored
+ * before this round gains the catalogue on its next read, instead of a MOCK_VERSION
+ * bump that would throw away the customers a tailor already entered.
+ */
+export function seedStandardCategories(database: MockDatabase): void {
+  if (database.categories && database.categories.length > 0) return;
+  database.categories = createStandardCategories();
 }
 
 export function createSeedDatabase(): MockDatabase {
@@ -341,6 +355,7 @@ export function createSeedDatabase(): MockDatabase {
     referrals,
     customers,
     templates,
+    categories: createStandardCategories(),
     measurements,
     projects,
     credentials,
