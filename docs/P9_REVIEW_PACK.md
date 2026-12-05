@@ -6,6 +6,12 @@ command to regenerate. The journey test (`npm run e2e:web`) proves the main path
 
 Plan §5.2 numbers are given so a reviewer can compare against the specification.
 
+> **R2 round — this pack needs re-capturing (5 Dec 2026).** The R2 feedback changed these routes and added
+> screens, so `-- --screens` must be re-run before the next review: `/` is now **`/login`** (landing moved to
+> `/about`), `/customers/cus_1/measurements/new?category=…` is the entry form, the **compare** shot is retired,
+> `/templates` is now **`/settings/categories`** (plus a category editor), and there are three new captures —
+> **`/more`**, **`/notifications`** and **`/support`**. Everything else in this pack still describes the build.
+
 ## A. Public and auth
 
 | Shot | Screen | Route | §5.2 | Notes |

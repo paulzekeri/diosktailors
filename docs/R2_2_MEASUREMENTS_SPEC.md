@@ -1,17 +1,15 @@
 # R2.2 — Measurements per category: build spec
 
-**Status:** ✅ catalogue approved (5 Dec 2026) · **R2.2a built** — types, catalogue, repository, seed and tests, all green
+**Status:** ✅ **all six steps built (5 Dec 2026)** — R2.2a–f shipped, typecheck clean, 258 tests green · awaiting the client's walkthrough and re-signature
 **Supersedes** the versioned measurement model from P6 (§2.5 of `CLIENT_FEEDBACK_R2_PLAN.md`)
 **Must land before P10 Supabase** — it replaces the measurement table
 
-Assumed answers (say otherwise and I will change them):
-auto-file the old demo measurement under **Custom / Other** · **vector** body diagram we draw ·
-share to **any** number.
-
 Answered 5 Dec 2026: the four ★ field ids and **crotch / rise** are approved; **children's garments
-are deferred to P14** (until then school uniforms are measured under *Custom / Other*). R2.2a is in
-the build — `src/data/categories.ts` (14 standard categories), the `categories` repository contract,
-the mock seed and 18 new tests.
+are deferred to P14** (until then school uniforms are measured under *Custom / Other*).
+
+**Built, in the order §6 planned:** `data/categories.ts` + repository (a) · profile list, chooser and
+upsert entry (b) · versioning deleted, onboarding units-only (c) · `measurement_share` on WhatsApp (d) ·
+Settings → Categories (e) · body diagram (f). Verification for each step is in the plan's §7.0b.
 
 ---
 
@@ -186,11 +184,11 @@ migration maps every legacy key to a real field id.
 | # | Step | Visible? |
 |---|---|---|
 | **R2.2a** | Data layer: `Category`/`CategoryField`/`Measurement` types, `data/categories.ts` (14 standard categories), `categories` repository + seed. Purely additive. | no — ✅ **built 5 Dec 2026** |
-| **R2.2b** | Profile category list + chooser + entry-by-category with upsert save; project card shows the category. | **yes — the big one** |
-| **R2.2c** | Remove versioning: compare screen/engine/tests, history, old measurement API, onboarding units-only, landing copy, activate the v4 migration. | yes |
-| **R2.2d** | **Share measurements on WhatsApp** (`measurement_share` template + "send to another number"). | yes |
-| **R2.2e** | Settings → Categories manager (standard read-only, own editable). | yes |
-| **R2.2f** | Body-diagram modal with hotspots driven by `bodyAnchor`. | yes |
+| **R2.2b** | Profile category list + chooser + entry-by-category with upsert save; project card shows the category. | **yes — the big one** · ✅ built |
+| **R2.2c** | Remove versioning: compare screen/engine/tests, history, old measurement API, onboarding units-only, landing copy, activate the v4 migration. | yes · ✅ built |
+| **R2.2d** | **Share measurements on WhatsApp** (`measurement_share` template + "send to another number"). | yes · ✅ built |
+| **R2.2e** | Settings → Categories manager (standard read-only, own editable). | yes · ✅ built |
+| **R2.2f** | Body-diagram modal with hotspots driven by `bodyAnchor`. | yes · ✅ built |
 
 Estimate: **7–10 build days** for the six, in that order, one commit each — same rhythm as R2.1.
 

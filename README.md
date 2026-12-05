@@ -27,7 +27,7 @@ On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
 
 ## What exists today (P0–P8 + R2, mock data)
 
-Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.0c for the client-feedback round, §7.1 + §7.0b for phases and sessions). Summary: **the client tested the P9 demo and returned 13 items → R2 round (5 Dec 2026).** **R2.1 shipped** (project rows link to detail, all filters incl. overdue, job dates, birthday month+day, login-first) and **R2.2a shipped** (the category data layer: 14 standard garments). **Next: R2.2b** — customer profile category list, chooser, entry by garment with upsert. P10 Supabase starts only after R2.2 finishes, because R2.2 rewrites the measurement table.
+Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.0c for the client-feedback round, §7.1 + §7.0b for phases and sessions). Summary: **the R2 round is built (5 Dec 2026).** R2.1 shipped the five quick wins; R2.2a–f rebuilt measurements **per garment** (14-garment catalogue, chooser, upsert entry, share on WhatsApp, categories manager, body diagram) and deleted versioning; R2.3 added the **More** hub, the bell feed, support and the plan gate. **Next: the client's R2 walkthrough and the re-signature** (`docs/P9_DEMO_SCRIPT.md` now includes the R2 route), then **P10 · Supabase** with the measurement schema in §9.4–9.5.
 
 | Area | State |
 |---|---|

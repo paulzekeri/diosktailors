@@ -7,6 +7,14 @@
 > This is the design-freeze gate from `DIOKS_FashionSuite_Design_and_Dev_Plan.md` §7.2 (P9). Backend work
 > (P10 Supabase, P11 real data, P13 payments) does not start until this form is signed.
 
+> **⚠️ Re-signature required — R2 round (5 Dec 2026).** The client tested the P9 build and returned 13 items,
+> all recorded in the plan's **§7.0c**. Those items changed these screens: **sign-in is now the entry point**
+> (landing → `/about`), **measurements are per garment** (the version history and Compare screen are gone),
+> **new job carries three dates**, **projects gained filters**, **birthday/anniversary are month + day**, and the
+> fifth tab is **More** (with a bell feed and a support screen). The P9 signature covers everything else; this
+> form is signed again once the R2 demo has been walked through (`docs/P9_DEMO_SCRIPT.md`, which now includes
+> the R2 route).
+
 ---
 
 ## 1. What is being reviewed

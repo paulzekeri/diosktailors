@@ -10,12 +10,12 @@
 >
 > | | |
 > |---|---|
-> | **Current phase** | **R2 · customer-feedback round**, opened after the client tested the P9 demo — **R2.1 shipped**, **R2.2a built**, **next: R2.2b** (category list, chooser, entry by garment). Full record: §7.0c |
-> | **Built** | P0–P8 ✅ (38 screens, due engine, WhatsApp sending, device reminders) · **R2.1** the 5 quick wins · **R2.2a** category data layer (14 standard garments) |
+> | **Current phase** | **R2 round complete** — R2.1, R2.2a–f and R2.3 all shipped; **awaiting the client's walkthrough + re-signature** (`docs/P9_SIGNOFF.md`, script in `docs/P9_DEMO_SCRIPT.md`). Full record: §7.0c |
+> | **Built** | P0–P8 ✅ (38 screens, due engine, WhatsApp sending, device reminders) · **R2.1** 5 quick wins · **R2.2** measurements per garment (catalogue, chooser, upsert entry, share, manager, body diagram) · **R2.3** More hub, bell feed, support, plan gate |
 > | **Runs today** | `cd app && npm start` (Expo web + Expo Go). Mock data, 3 demo accounts |
-> | **Verified** | `npm run typecheck` clean · `npm test` **280/280** (25 files) · `npm run build:web` exports · journey test 14/14 · a11y audit clean |
-> | **Superseded by R2** | versioned measurements + the compare screen, templates chosen at onboarding, the "Units & template" step — all deleted in **R2.2c** (§7.0c). P10's measurement schema is rewritten in §9.4–9.5 before it is built |
-> | **Read next** | §7.0c (R2 scope, decisions, build order) → §7.1 (per-gate status) → §7.0b (session log + known gaps) |
+> | **Verified** | `npm run typecheck` clean · `npm test` **258/258** (24 files) · `npm run build:web` exports |
+> | **Removed in R2** | versioned measurements, the compare screen and engine, `templates` (organisation and screens), the "Units & template" onboarding step — all replaced by garments + the categories manager |
+> | **Read next** | §7.0c (R2 scope, decisions, statuses) → §7.1 (per-gate status) → §7.0b (session log) |
 >
 > **Rule:** status is ticked in §7.1 and logged in §7.0b **in the same commit that passes a gate**. A new session must be able to resume from this file alone — no memory, no chat history.
 
@@ -800,6 +800,37 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
 
+#### 2026-12-05 (session 25) · R2.3 — More hub, bell, support and the plan gate
+
+**Shipped**
+
+- **Fifth tab is More** (`(tabs)/more.tsx`): Settings, Garments & fields, Support, log out — plus the four roadmap items (income tracker, community, catalog, bulk entry) as **"Coming soon"** rows. Settings became a pushed screen at `/settings` with a back link.
+- **Compact home header**: the display greeting shrank to `h2`, and **bell** + **help** icons sit beside a smaller avatar. The bell opens `/notifications` — the in-app due feed the P8 engine already computes (push is DEF-03); the help icon opens `/support`.
+- **Support** (`/support`): WhatsApp-first with four real FAQs and a disabled "In-app chat" row reserved for V3.
+- **Plan gate** (`features/plans/entitlements.ts`): feature keys + `PLAN_FEATURES` where every plan carries everything until the client answers the matrix — so the answer becomes data, not a screen change.
+
+**Verified:** `npm run typecheck` clean · `npm test` **258/258** · e2e screen list extended (`/more`, `/notifications`, `/support`).
+
+#### 2026-12-05 (session 24) · R2.2f — body diagram
+
+`features/measurements/BodyDiagram.tsx`: a front figure drawn in SVG (no commissioned asset), one hotspot per `bodyAnchor` the chosen garment actually uses — a trouser lights the lower body, a gown the whole front. Tapping a hotspot or a field name scrolls to that group. Opens from **Where to measure →** on the entry screen.
+
+#### 2026-12-05 (session 23) · R2.2e — the categories manager
+
+`/settings/categories` lists the 14 standard garments (locked) and the tailor's own. A garment opens its fields: add (label, group, required), rename (the key never moves), reorder, **archive a field that holds values** (the numbers stay), archive the garment. Every edit saves immediately. The repository now refuses only `businessId === null` rows and stamps the caller's business on everything else — the RLS rule P10 enforces.
+
+#### 2026-12-05 (session 22) · R2.2d — share measurements on WhatsApp
+
+A seventh editable message, `measurement_share`, with three new tokens (`category`, `gender`, `fields`). **Share** appears on each measured garment: preview, then send — and the "Send to" field accepts **any number**, because a colleague helping with 100 uniforms is not a customer record. Stored databases gain the new template on their next read.
+
+#### 2026-12-05 (session 21) · R2.2b + R2.2c — measure by garment, and delete versioning
+
+- **R2.2b** (`5be6df1`): the customer profile's Measurements segment is a **garment list** (Taken / Not taken, filtered by gender); **Measure** opens a chooser; the entry screen works one garment at a time with per-garment drafts and an **upsert** save; jobs link a garment (`categoryId`) instead of a measurement version.
+- **R2.2c** (`f3a8659`): `Measurement`, `Template`, `StandardTemplate`, the compare engine, its screen and its tests are **deleted**; onboarding is units-only; `MOCK_VERSION 4` re-seeds the demo with the old measurement book filed under **Custom / Other** (18 numbers) beside real garments; the field editor's maths moved to `features/categories/fields.ts` with **archive-not-delete** semantics; landing copy no longer sells versioning.
+- Tests: 281 → 258 (28 version tests removed, 9 field tests added).
+
+**Note for the next session:** the R2 demo script (`docs/P9_DEMO_SCRIPT.md`) now covers the round; the review pack needs `npm run e2e:web -- --screens` re-run before the client walkthrough, and the P9 signature is re-taken on that walkthrough.
+
 #### 2026-12-05 (session 20) · R2.2a — category data layer (14 standard garments)
 
 **Why:** the client's feedback (§7.0c) replaces "one versioned measurement per customer" with "one editable measurement per **garment**". That decision belongs in the data layer first, and it has to exist before P10 writes the measurement schema.
@@ -1242,15 +1273,17 @@ Items 11–13 ship as inert rows with an "available on…" badge, so the intent 
 |---|---|---|
 | **R2.1** | Project rows link to detail · all filters · job dates · birthday month+day · login-first | ✅ shipped (262 tests) |
 | **R2.2a** | Data layer: types, 14-garment catalogue, `categories` repository, seed, hooks | ✅ **shipped 5 Dec 2026** (`de96c9c`, 280 tests) |
-| **R2.2b** | Customer profile category list · chooser sheet · entry by garment (upsert) · job measurement card | ⬜ **next** |
-| **R2.2c** | Delete versioning: compare screen + engine + tests, history block, old measurement API, onboarding to units-only, landing copy, activate the `MOCK_VERSION` 4 migration | ⬜ |
-| **R2.2d** | Share measurements on WhatsApp: `measurement_share` template, "send to another number" | ⬜ |
-| **R2.2e** | Settings → Categories manager (standard read-only, the tailor's own editable) | ⬜ |
-| **R2.2f** | Body-diagram modal, hotspots from `bodyAnchor`, front and back | ⬜ |
-| **R2.3** | Compact home + bell + support · "More" hub · `useFeature` plan gate + V2 placeholders | ⬜ |
-| **P10** | Supabase — unchanged scope, **new measurement schema** (§9.4–9.5); the category model makes it simpler than the versioned one | ⬜ |
+| **R2.2b** | Customer profile category list · chooser sheet · entry by garment (upsert) · job measurement card | ✅ **shipped** (`5be6df1`) |
+| **R2.2c** | Delete versioning: compare screen + engine + tests, history block, old measurement API, onboarding to units-only, landing copy, activate the `MOCK_VERSION` 4 migration | ✅ **shipped** (`f3a8659`) |
+| **R2.2d** | Share measurements on WhatsApp: `measurement_share` template, "send to another number" | ✅ **shipped** (`4818354`) |
+| **R2.2e** | Settings → Categories manager (standard read-only, the tailor's own editable) | ✅ **shipped** (`1332813`) |
+| **R2.2f** | Body-diagram modal, hotspots from `bodyAnchor`, front and back | ✅ **shipped** (`d4ff3ef`) |
+| **R2.3** | Compact home + bell + support · "More" hub · `useFeature` plan gate + V2 placeholders | ✅ **shipped** (`c0f4fe1`) |
+| **P10** | Supabase — unchanged scope, **new measurement schema** (§9.4–9.5); the category model makes it simpler than the versioned one | ⬜ **next after the re-signature** |
 
 Estimate: **13–19 build days** of mock-data work for the whole round (quick wins ≈ 3, measurements ≈ 7–10, navigation + the plan gate ≈ 4–5½). The sequencing rule that matters: **R2.2 finishes before P10 starts**, or the measurement schema gets written twice.
+
+**Outcome (5 Dec 2026): the round is built.** R2.1, R2.2a–f and R2.3 all shipped in one session, each as its own commit, with `npm run typecheck` clean and `npm test` at **258/258** throughout. Two things are deliberately left for the client: re-capturing the review-pack screenshots and the re-signature — both need the walkthrough in `docs/P9_DEMO_SCRIPT.md`, which now includes the R2 route.
 
 ### 7.1 Overview
 
@@ -1260,12 +1293,12 @@ Estimate: **13–19 build days** of mock-data work for the whole round (quick wi
 | P1 | Design system & shell | 3 | `theme.ts`, 24 shared components, `AppFrame`, component gallery route; 430px contract verified on 5 viewports | ◐ tokens · `AppFrame` · gallery ✅ · **11 of 24 components** · 430px verified at 360 / 430 / 1440 |
 | P2 | Landing + auth (mock) | 4 | Landing, pricing, login, register, forgot/reset, verify — all navigable, no dead ends | ◐ landing + 4 auth screens ✅ · **no pricing block** · **no verify screen** (P11) |
 | P3 | Onboarding + dashboard | 4 | New user reaches a populated demo dashboard in <60s; skeleton/empty/populated states | ◐ onboarding + dashboard ✅ · empty/populated ✅ · **no skeleton loading states** |
-| P4 | Customers + measurements | 6 | Create/read/update/soft-delete customer; measurement entry per garment with persistence | ◐ **re-opened by R2.2 (§7.0c)** — the customer half is ✅ (create · read · update · soft-delete + restore · 18-field entry all verified in-browser, 17 Nov 2026); the measurement half is being rebuilt per **category**: the entry screen becomes category-driven (R2.2b) and the version history is deleted (R2.2c). Open (not gate): 500-row perf unmeasured |
+| P4 | Customers + measurements | 6 | Create/read/update/soft-delete customer; measurement entry per garment with persistence | ✅ **gate re-met 5 Dec 2026 (R2.2)** — the customer half unchanged; the measurement half rebuilt per **garment**: list, chooser, entry with per-garment drafts, upsert save, clear-with-confirmation, body diagram, share. Open (not gate): 500-row perf unmeasured |
 | P5 | Projects + status flow | 5 | Full status machine with confirmations; attachments; archive; overdue derivation | ✅ **gate met 17 Nov 2026** — 6-move machine (12 tests + enforced in the mock), filtered list, detail with confirmations, new/edit job, attachments grid (add/caption/remove), archive by year + reopen, overdue derivation used across home/list/detail. Open (not gate): attachments store local URIs in the mock (P12 swaps to signed URLs), 12-photo cap, project soft-delete deliberately not built (§7.0b session 9) |
 | P6 | Templates + compare | 4 | Editor with reorder/rename/add/delete + validation; compare with deltas and revert | ⛔ **superseded by R2.2 (§7.0c)** — shipped and proven 17 Nov 2026 (compare 9 tests, editor, `custom_<slug>` ids, rename keeps the id), then deleted by client feedback: no versioning, no compare, and the template editor becomes the **categories manager** (R2.2e). The rename-keeps-the-id rule survives into `CategoryField` |
 | P7 | Settings, paywall, referral UI | 4 | Subscription/expiry/referral/export/trash/danger screens with mock states | ✅ **gate met 26 Nov 2026** — 9 settings/route screens + paywall; read-only enforced in the UI on every write screen and in the repository; 44 new pure tests (subscription phase, 30-day trash, WhatsApp tokens, business profile). Verified in-browser incl. expired-account block and renewal. Open (not gate): export simulated until P15, notifications preference only until P8, credits stated as ₦0.00 (P13B descoped) |
 | P8 | Due engine + WhatsApp + notifications | 3 | Due list correct across time-travel; WhatsApp preview + deep link; local notification scheduled | ✅ **gate met 26 Nov 2026** — engine over projects + customers (deliveries, pickups/follow-ups, birthdays, anniversaries) with studio-timezone boundaries and a +30-day clock test; Due tab + Home "Today" card; WhatsApp preview sheet driven by the six saved templates (kind → template, tokens filled, `wa.me` digits only); `expo-notifications` permission flow + nearest-20 scheduling at the saved time, with an explicit browser fallback. Open (not gate): native builds not booted here, so a scheduled notification firing on a device is still to be observed; `follow_up` currently means "completed, awaiting collection" |
-| P9 | **Polish + DEMO + client sign-off** | 3 | All screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ◐ **client device pass done 5 Dec 2026 — it returned 13 items, so the signature is void for the changed screens and the round continues as R2 (§7.0c).** Engineering was complete 26 Nov 2026: journey test 14/14, a11y audit clean, 38 screens captured, seed locked by a dataset test, dev surfaces gated, `docs/P9_*.md` written. **Re-signature due after R2.2 + R2.3** |
+| P9 | **Polish + DEMO + client sign-off** | 3 | All screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ◐ **client pass done 5 Dec 2026; the 13 items it produced are now built (R2).** Journey 14/14 at P9 close, a11y clean, seed locked, `docs/P9_*.md` written; the demo script now includes the R2 route and the review pack needs re-capturing. **Remaining: the R2 walkthrough and the re-signature** |
 | P10 | Supabase foundation & hardened schema | 5 | Migrations applied; RLS negative tests pass; buckets + policies; seed data; ERD matches §9 | ⬜ not started |
 | P11 | Auth + real data wiring | 5 | Real signup/login/reset on web + native; onboarding writes business_profile; CRUD on all entities | ⬜ not started |
 | P12 | Storage, images, offline outbox | 4 | Photos ≤120 KB, private access via signed URLs; offline create/sync with no duplicates | ⬜ not started |
@@ -1275,7 +1308,7 @@ Estimate: **13–19 build days** of mock-data work for the whole round (quick wi
 | P15 | Export, retention, analytics, QA | 5 | Export + purge + events; full QA matrix; a11y & perf budgets met | ⬜ not started |
 | P16 | PWA release + store packaging + pilot | 5 | Live PWA on domain; EAS builds; store submissions; 3 pilot tailors onboarded | ⬜ not started |
 
-**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⛔ superseded by R2 · ⬜ not started. **P5, P7 and P8 are `✅`. P4 is `◐`** (re-opened by R2.2 for its measurement half), **P6 is `⛔`** (superseded by R2.2), **P9 is `◐`** (the signature is re-taken after R2.2 + R2.3). P0–P3 remain `◐` with the gaps listed above. **The active work is the R2 round — its steps, decisions and statuses live in §7.0c.**
+**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⛔ superseded by R2 · ⬜ not started. **P4, P5, P7 and P8 are `✅`** (P4 re-met by R2.2), **P6 is `⛔`** (superseded), **P9 is `◐`** (the R2 walkthrough and the re-signature remain). P0–P3 remain `◐` with the gaps listed above. **The R2 round is built and its steps, decisions and statuses live in §7.0c.**
 
 **Total:** ≈ **70 working days** to pilot (~14 weeks at 5 days/week, plus review buffer), **73** if the optional referral-credit phase (P13B) is funded. The R2 feedback round adds **13–19 days** of mock-data work (it consumes front-end days, not backend ones). Of the original estimate, **P0–P9 = 38 working days (~7.5 weeks)** is the mock front end; backend, payments, QA and release are the remaining 32.
 
