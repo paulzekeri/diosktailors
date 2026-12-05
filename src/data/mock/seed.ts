@@ -1,4 +1,4 @@
-﻿import { addDaysISO } from '@/lib/date';
+import { addDaysISO } from '@/lib/date';
 
 import { createStandardCategories } from '../categories';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
@@ -38,9 +38,9 @@ export interface MockDatabase {
   whatsappTemplates: WhatsAppTemplate[];
   referrals: Referral[];
   customers: Customer[];
-  /** The platform garment catalogue (R2.2a) â€” `businessId: null` rows plus any of the business's own. */
+  /** The platform garment catalogue (R2.2a) — `businessId: null` rows plus any of the business's own. */
   categories: Category[];
-  /** R2.2 â€” one editable row per customer + garment. */
+  /** R2.2 — one editable row per customer + garment. */
   categoryMeasurements: CategoryMeasurement[];
   projects: Project[];
   credentials: MockCredential[];
@@ -50,14 +50,14 @@ export interface MockDatabase {
 export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_ACCOUNTS = [
-  { key: 'trialing', email: 'adaeze@dioks.app', label: 'Active studio', hint: '9-day trial Â· full data' },
+  { key: 'trialing', email: 'adaeze@dioks.app', label: 'Active studio', hint: '9-day trial · full data' },
   { key: 'expired', email: 'expired@dioks.app', label: 'Expired', hint: 'read-only paywall demo' },
   { key: 'new', email: 'new@dioks.app', label: 'Brand new', hint: 'empty state demo' },
 ] as const;
 
 const now = () => new Date().toISOString();
 const iso = (days: number) => addDaysISO(days);
-/** Celebrations are month + day only (R2.1) â€” a year is never stored. */
+/** Celebrations are month + day only (R2.1) — a year is never stored. */
 const mmdd = (days: number) => addDaysISO(days).slice(5, 10);
 const stamp = (days: number) => `${iso(days)}T09:00:00.000Z`;
 
@@ -174,7 +174,7 @@ const DEMO_GARMENT_MEASUREMENTS: ReadonlyArray<{
   {
     customerId: 'cus_1',
     categoryId: 'cat_unisex_custom',
-    // R2.2 spec Â§5: the old measurement book's 18 numbers live on, under Custom / Other.
+    // R2.2 spec §5: the old measurement book's 18 numbers live on, under Custom / Other.
     notes: 'Filed from the old measurement book.',
     data: {
       neck: 14,
@@ -224,8 +224,8 @@ const DEMO_GARMENT_MEASUREMENTS: ReadonlyArray<{
 ];
 
 /**
- * R2.2 â€” the demo's per-garment measurements: real garments plus the old measurement
- * book's numbers filed under **Custom / Other** (spec Â§5), so nothing the demo used
+ * R2.2 — the demo's per-garment measurements: real garments plus the old measurement
+ * book's numbers filed under **Custom / Other** (spec §5), so nothing the demo used
  * to show disappears. Idempotent, so an older store gains them on its next read.
  */
 export function seedCategoryMeasurements(database: MockDatabase): void {
@@ -363,7 +363,7 @@ export function createSeedDatabase(): MockDatabase {
     credentials,
   };
 
-  // One code path for the per-garment demo data â€” fresh seed or upgraded store alike.
+  // One code path for the per-garment demo data — fresh seed or upgraded store alike.
   seedCategoryMeasurements(database);
   return database;
 }

@@ -1,4 +1,4 @@
-﻿import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -42,7 +42,7 @@ const GROUP_OPTIONS: ReadonlyArray<{ value: FieldGroup; label: string }> = [
 ];
 
 /**
- * Screen 32 (Â§5) â€” one garment's fields (R2.2e). Standard garments open read-only;
+ * Screen 32 (§5) — one garment's fields (R2.2e). Standard garments open read-only;
  * a tailor's own can add, rename, reorder and archive fields. **Archiving never
  * deletes numbers**: the field leaves the form, the saved value stays.
  */
@@ -184,15 +184,15 @@ export default function CategoryEditorScreen() {
           style={styles.back}
         >
           <AppText variant="label" weight="semiBold" color={colors.primary}>
-            â† Garments
+            ← Garments
           </AppText>
         </Pressable>
 
         <View style={styles.header}>
           <AppText variant="h1">{category.name}</AppText>
           <AppText variant="body" color={colors.inkMuted}>
-            {fields.length} {fields.length === 1 ? 'field' : 'fields'} Â·{' '}
-            {editable ? 'yours â€” you can change it' : 'standard â€” maintained by DIOKS'}
+            {fields.length} {fields.length === 1 ? 'field' : 'fields'} ·{' '}
+            {editable ? 'yours — you can change it' : 'standard — maintained by DIOKS'}
           </AppText>
         </View>
 
@@ -215,7 +215,7 @@ export default function CategoryEditorScreen() {
                 </AppText>
                 <AppText variant="caption" color={colors.inkSubtle}>
                   {field.group}
-                  {field.archivedAt ? ' Â· archived' : ''}
+                  {field.archivedAt ? ' · archived' : ''}
                 </AppText>
               </View>
 
@@ -230,7 +230,7 @@ export default function CategoryEditorScreen() {
                     style={styles.action}
                   >
                     <AppText variant="label" color={index === 0 ? colors.inkSubtle : colors.primary}>
-                      â†‘
+                      ↑
                     </AppText>
                   </Pressable>
                   <Pressable
@@ -245,7 +245,7 @@ export default function CategoryEditorScreen() {
                       variant="label"
                       color={index === fields.length - 1 ? colors.inkSubtle : colors.primary}
                     >
-                      â†“
+                      ↓
                     </AppText>
                   </Pressable>
                   <Pressable
@@ -341,7 +341,7 @@ export default function CategoryEditorScreen() {
         visible={renaming !== null}
         onClose={() => setRenaming(null)}
         title={`Rename ${renaming?.label ?? 'field'}`}
-        subtitle="The saved numbers stay attached â€” only the wording changes."
+        subtitle="The saved numbers stay attached — only the wording changes."
         footer={
           <>
             <Button label="Save name" onPress={confirmRename} />

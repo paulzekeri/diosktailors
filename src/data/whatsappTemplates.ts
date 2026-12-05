@@ -17,7 +17,15 @@ export interface WhatsAppTemplateDefault {
   body: string;
 }
 
-export const WHATSAPP_TOKENS = ['customer', 'project', 'date', 'business'] as const;
+export const WHATSAPP_TOKENS = [
+  'customer',
+  'project',
+  'date',
+  'business',
+  'category',
+  'gender',
+  'fields',
+] as const;
 
 export type WhatsAppToken = (typeof WHATSAPP_TOKENS)[number];
 
@@ -26,6 +34,9 @@ export const WHATSAPP_TOKEN_HELP: Record<WhatsAppToken, string> = {
   project: 'the job name',
   date: 'the delivery or appointment date',
   business: 'your business name',
+  category: 'the garment being measured',
+  gender: 'who the garment is for',
+  fields: 'the measurements themselves',
 };
 
 export const DEFAULT_WHATSAPP_TEMPLATES: ReadonlyArray<WhatsAppTemplateDefault> = [
@@ -52,6 +63,12 @@ export const DEFAULT_WHATSAPP_TEMPLATES: ReadonlyArray<WhatsAppTemplateDefault> 
     label: 'Measurement reminder',
     description: 'Before a fitting or a new order',
     body: 'Hello {{customer}}! Please come in for your measurements for {{project}} on {{date}}. — {{business}}',
+  },
+  {
+    key: 'measurement_share',
+    label: 'Share measurements',
+    description: 'Sending a customer’s numbers to a colleague',
+    body: '{{customer}} — {{category}} ({{gender}}), {{date}}:\n{{fields}}\n— {{business}}',
   },
   {
     key: 'birthday',

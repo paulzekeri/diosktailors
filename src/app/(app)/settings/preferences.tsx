@@ -1,4 +1,4 @@
-﻿import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -32,7 +32,7 @@ const UNITS: ReadonlyArray<{ value: Unit; label: string }> = [
 const REMINDER_TIMES = ['07:00', '08:00', '12:00', '18:00', '20:00'] as const;
 
 /**
- * Screen 34 â€” units, default template, reminders and theme.
+ * Screen 34 — units, default template, reminders and theme.
  *
  * The notifications switch and time are **preferences only** in P7: device
  * scheduling lands in P8 with `expo-notifications`, and the screen says so
@@ -79,7 +79,7 @@ export default function PreferencesScreen() {
 
       if (permission === 'denied') {
         toast.show({
-          message: 'Notifications are blocked â€” allow them in your phone settings, then try again.',
+          message: 'Notifications are blocked — allow them in your phone settings, then try again.',
           tone: 'danger',
           duration: 6000,
         });
@@ -93,8 +93,8 @@ export default function PreferencesScreen() {
             toast.show({
               message:
                 permission === 'unsupported'
-                  ? 'Saved â€” device reminders work in the installed app'
-                  : `Reminders on Â· ${reminderTime} each day`,
+                  ? 'Saved — device reminders work in the installed app'
+                  : `Reminders on · ${reminderTime} each day`,
               tone: 'success',
               duration: permission === 'unsupported' ? 6000 : 4200,
             }),
@@ -147,7 +147,7 @@ export default function PreferencesScreen() {
           style={styles.back}
         >
           <AppText variant="label" weight="semiBold" color={colors.primary}>
-            â† Settings
+            ← Settings
           </AppText>
         </Pressable>
 
@@ -187,7 +187,7 @@ export default function PreferencesScreen() {
                 options={UNITS}
               />
               <AppText variant="caption" color={colors.inkSubtle}>
-                Saved versions keep the unit they were recorded in â€” switching never rewrites history.
+                Saved versions keep the unit they were recorded in — switching never rewrites history.
               </AppText>
             </View>
 

@@ -1,4 +1,4 @@
-﻿import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { daysUntil, nextOccurrence, toISODate } from '@/lib/date';
 import { canTransition, isOverdue } from '@/lib/projectStatus';
@@ -127,13 +127,20 @@ function settingsFor(businessId: string): BusinessSettings {
   return created;
 }
 
-/** The six messages, seeded from the domain defaults on first read. */
+/**
+ * The editable WhatsApp messages, seeded from the domain defaults on first read.
+ * Missing keys are **topped up**, so a store created before a new template (R2.2d's
+ * `measurement_share`) gains it instead of silently lacking a message.
+ */
 function whatsappTemplatesFor(businessId: string): WhatsAppTemplate[] {
   const database = requireDb();
   const existing = database.whatsappTemplates.filter((row) => row.businessId === businessId);
-  if (existing.length > 0) return existing;
+  const missing = DEFAULT_WHATSAPP_TEMPLATES.filter(
+    (template) => !existing.some((row) => row.key === template.key),
+  );
+  if (missing.length === 0) return existing;
 
-  const created: WhatsAppTemplate[] = DEFAULT_WHATSAPP_TEMPLATES.map((template) => ({
+  const created: WhatsAppTemplate[] = missing.map((template) => ({
     id: uid('wa'),
     businessId,
     key: template.key,
@@ -142,7 +149,7 @@ function whatsappTemplatesFor(businessId: string): WhatsAppTemplate[] {
     updatedAt: nowISO(),
   }));
   database.whatsappTemplates.push(...created);
-  return created;
+  return [...existing, ...created];
 }
 
 /** Mirrors the database rule: expired subscriptions may read, never write. */
@@ -531,7 +538,7 @@ export const mockRepository: Repository = {
     /**
      * "Delete now" (trash / danger zone). Cascades like the foreign keys will in
      * P10: the customer's measurements and projects go with them. Live customers
-     * are refused â€” the bin is the only path to a permanent delete.
+     * are refused — the bin is the only path to a permanent delete.
      */
     async purge(id: string) {
       await sleep();
@@ -554,7 +561,7 @@ export const mockRepository: Repository = {
 
   /**
    * Garment catalogue (R2.2a). A standard row (`businessId: null`) is read-only to
-   * every business â€” the same rule the P10 RLS policy enforces in the database.
+   * every business — the same rule the P10 RLS policy enforces in the database.
    */
   categories: {
     async list() {
@@ -611,7 +618,7 @@ export const mockRepository: Repository = {
   },
 
   measurements: {
-    /** R2.2 â€” every garment this customer has numbers for. */
+    /** R2.2 — every garment this customer has numbers for. */
     async listByCustomer(customerId: string) {
       await hydrate();
       const businessId = requireBusinessId();
@@ -638,7 +645,7 @@ export const mockRepository: Repository = {
     },
 
     /**
-     * Upsert â€” "one editable measurement per customer + garment". Saving the same
+     * Upsert — "one editable measurement per customer + garment". Saving the same
      * garment twice edits the row; it never adds a second one (the unique key the
      * P10 table will carry).
      */
@@ -904,7 +911,7 @@ export const mockRepository: Repository = {
     },
 
     /**
-     * Mock renewal â€” the paywall's "Renew" button. Deliberately bypasses
+     * Mock renewal — the paywall's "Renew" button. Deliberately bypasses
      * `assertWritable` (a lapsed account must be able to pay). Phase 13 replaces
      * this with Paystack + a signature-verified webhook that writes the same row.
      */
@@ -938,7 +945,7 @@ export const mockRepository: Repository = {
   },
 };
 
-/** Dev helper â€” restores the demo dataset and signs out. */
+/** Dev helper — restores the demo dataset and signs out. */
 export async function resetMockDatabase(): Promise<void> {
   db = createSeedDatabase();
   session = null;
@@ -947,7 +954,7 @@ export async function resetMockDatabase(): Promise<void> {
   await persistSession();
 }
 
-/** Dev helper â€” wipes persisted mock state so the next read re-seeds. */
+/** Dev helper — wipes persisted mock state so the next read re-seeds. */
 export async function clearMockDatabase(): Promise<void> {
   db = null;
   session = null;

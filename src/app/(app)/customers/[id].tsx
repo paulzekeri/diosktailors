@@ -13,10 +13,11 @@ import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { Wash } from '@/components/ui/Wash';
-import { categoriesForGender, repositoryErrorCopy, toRepositoryError } from '@/data';
+import { categoriesForGender, repositoryErrorCopy, toRepositoryError, type Category, type CategoryMeasurement } from '@/data';
 import { useLiveCategories } from '@/features/categories/queries';
 import { useCustomer, useCustomerProjects } from '@/features/customers/queries';
 import { CategoryChooser } from '@/features/measurements/CategoryChooser';
+import { ShareMeasurementsSheet } from '@/features/measurements/ShareMeasurementsSheet';
 import { useCustomerMeasurements } from '@/features/measurements/queries';
 import { formatMonthDay, formatShortDate } from '@/lib/date';
 import { formatPhoneDisplay, whatsappUrl } from '@/lib/phone';
@@ -42,17 +43,17 @@ export default function CustomerProfileScreen() {
   const measurements = useCustomerMeasurements(id);
   const categories = useLiveCategories();
 
-  /** categoryId → what is saved, so the list can say "Taken · 9 fields · 3 Dec". */
+  /** categoryId → the saved row, so the list can say "Taken · 9 fields · 3 Dec". */
   const takenByCategory = useMemo(() => {
-    const map = new Map<string, { fields: number; updatedAt: string }>();
-    measurements.data?.forEach((row) => {
-      map.set(row.categoryId, {
-        fields: Object.values(row.data).filter((value) => value !== null && value !== '').length,
-        updatedAt: row.updatedAt,
-      });
-    });
+    const map = new Map<string, CategoryMeasurement>();
+    measurements.data?.forEach((row) => map.set(row.categoryId, row));
     return map;
   }, [measurements.data]);
+
+  const [sharing, setSharing] = useState<{
+    category: Category;
+    measurement: CategoryMeasurement;
+  } | null>(null);
 
   /** Garments this customer is offered: their own gender plus every unisex one. */
   const offered = useMemo(
@@ -214,6 +215,9 @@ export default function CustomerProfileScreen() {
                   <Button label="Measure a garment" onPress={() => setChooserOpen(true)} />
                   {offered.map((category) => {
                     const taken = takenByCategory.get(category.id);
+                    const fieldCount = taken
+                      ? Object.values(taken.data).filter((value) => value !== null && value !== '').length
+                      : 0;
                     return (
                       <Card
                         key={category.id}
@@ -227,12 +231,25 @@ export default function CustomerProfileScreen() {
                           <AppText variant="label">{category.name}</AppText>
                           <AppText variant="caption" color={colors.inkMuted}>
                             {taken
-                              ? `Taken · ${taken.fields} ${taken.fields === 1 ? 'field' : 'fields'} · ${formatShortDate(taken.updatedAt)}`
+                              ? `Taken · ${fieldCount} ${fieldCount === 1 ? 'field' : 'fields'} · ${formatShortDate(taken.updatedAt)}`
                               : category.fields.length === 0
                                 ? 'Not taken · no fields yet'
                                 : `Not taken · ${category.fields.length} fields`}
                           </AppText>
                         </View>
+                        {taken ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Share ${category.name} on WhatsApp`}
+                            onPress={() => setSharing({ category, measurement: taken })}
+                            hitSlop={8}
+                            style={styles.shareAction}
+                          >
+                            <AppText variant="caption" weight="semiBold" color={colors.whatsappDeep}>
+                              Share
+                            </AppText>
+                          </Pressable>
+                        ) : null}
                         <AppText variant="caption" weight="semiBold" color={colors.primary}>
                           {taken ? 'Open' : 'Measure'}
                         </AppText>
@@ -307,6 +324,15 @@ export default function CustomerProfileScreen() {
         takenCategoryIds={[...takenByCategory.keys()]}
         onSelect={(category) => measure(category.id)}
       />
+
+      <ShareMeasurementsSheet
+        visible={sharing !== null}
+        onClose={() => setSharing(null)}
+        customerName={customer.data?.fullName ?? 'Customer'}
+        category={sharing?.category ?? null}
+        measurement={sharing?.measurement ?? null}
+        defaultPhone={whatsapp ?? ''}
+      />
     </View>
   );
 }
@@ -336,6 +362,7 @@ const styles = StyleSheet.create({
   section: { gap: spacing.sm },
   garmentRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   garmentCopy: { flex: 1, gap: 2 },
+  shareAction: { minHeight: layout.touchTarget, justifyContent: 'center', paddingHorizontal: spacing.xs },
   currentCard: { gap: spacing.xxs },
   valueGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md, marginTop: spacing.sm },
   valueCell: { width: '50%', gap: 2, paddingRight: spacing.sm },

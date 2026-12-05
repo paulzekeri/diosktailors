@@ -59,6 +59,9 @@ export const SAMPLE_TEMPLATE_VALUES: TemplateValues = {
   project: 'Wedding gown',
   date: '12 Dec',
   business: 'Adaeze Couture',
+  category: 'Gown / dress',
+  gender: 'women',
+  fields: 'Bust 38 · Waist 32½ · Hip 41',
 };
 
 export function previewMessage(body: string, values: TemplateValues = SAMPLE_TEMPLATE_VALUES): string {
@@ -75,7 +78,7 @@ export function validateTemplateBody(body: string): string | undefined {
   if (unknown.length > 0) {
     return `Replace the unknown token${unknown.length === 1 ? '' : 's'} ${unknown
       .map((token) => `{{${token}}}`)
-      .join(', ')} — use {{customer}}, {{project}}, {{date}} or {{business}}`;
+      .join(', ')} — use ${WHATSAPP_TOKENS.map((token) => `{{${token}}}`).join(', ')}`;
   }
   return undefined;
 }

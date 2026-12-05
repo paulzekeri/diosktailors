@@ -107,11 +107,12 @@ describe('validateTemplateBody', () => {
   });
 
   it('names the unknown token so the tailor can fix it', () => {
+    const tokens = '{{customer}}, {{project}}, {{date}}, {{business}}, {{category}}, {{gender}}, {{fields}}';
     expect(validateTemplateBody('Hello {{nickname}}, your order is ready')).toBe(
-      'Replace the unknown token {{nickname}} — use {{customer}}, {{project}}, {{date}} or {{business}}',
+      `Replace the unknown token {{nickname}} — use ${tokens}`,
     );
     expect(validateTemplateBody('Hi {{nickname}} and {{names}}, ready now')).toBe(
-      'Replace the unknown tokens {{nickname}}, {{names}} — use {{customer}}, {{project}}, {{date}} or {{business}}',
+      `Replace the unknown tokens {{nickname}}, {{names}} — use ${tokens}`,
     );
   });
 

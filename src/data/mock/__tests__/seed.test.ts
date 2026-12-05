@@ -88,7 +88,7 @@ describe('seeded demo dataset', () => {
     expect(new Set(pairs).size).toBe(pairs.length);
   });
 
-  it('gives both studios a settings row and the six WhatsApp messages', () => {
+  it('gives both studios a settings row and the seven WhatsApp messages', () => {
     expect(db.settings).toHaveLength(2);
     expect(db.settings.every((row) => row.remindersEnabled && row.reminderTime === '08:00')).toBe(true);
     for (const businessId of [adaeze, bola]) {
@@ -99,6 +99,7 @@ describe('seeded demo dataset', () => {
           'birthday',
           'delivery_reminder',
           'measurement_reminder',
+          'measurement_share',
           'order_received',
           'ready_for_pickup',
         ].sort(),

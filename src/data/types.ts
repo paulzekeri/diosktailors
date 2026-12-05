@@ -217,12 +217,13 @@ export interface NewCategoryMeasurement {
   notes?: string;
 }
 
-/** The six messages a tailor sends (screen 35). Bodies are editable per business. */
+/** The seven messages a tailor sends (screen 35). Bodies are editable per business. */
 export type WhatsAppTemplateKey =
   | 'order_received'
   | 'ready_for_pickup'
   | 'delivery_reminder'
   | 'measurement_reminder'
+  | 'measurement_share'
   | 'birthday'
   | 'anniversary';
 

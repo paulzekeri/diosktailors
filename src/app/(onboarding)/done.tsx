@@ -1,4 +1,4 @@
-﻿import { useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -81,7 +81,7 @@ export default function DoneScreen() {
       <Card style={styles.summary}>
         {[
           { label: 'Business', value: draft.businessName },
-          { label: 'WhatsApp', value: formatPhoneDisplay(whatsapp) || 'â€”' },
+          { label: 'WhatsApp', value: formatPhoneDisplay(whatsapp) || '—' },
           { label: 'Measurement unit', value: draft.unit === 'inches' ? 'Inches' : 'Centimetres' },
 
           ...(draft.referrerCode ? [{ label: 'Referral', value: draft.referrerCode }] : []),
@@ -99,7 +99,7 @@ export default function DoneScreen() {
 
       <View style={styles.reassurance}>
         {[
-          'Your 14-day free trial starts now â€” no card needed.',
+          'Your 14-day free trial starts now — no card needed.',
           'Customers never install anything; you message them on WhatsApp.',
           'Only you can see your customers and measurements.',
         ].map((line) => (
