@@ -70,6 +70,13 @@ export default function SettingsScreen() {
       accessibilityHint: 'Units, default template, reminder time',
     },
     {
+      key: 'categories',
+      label: 'Garments & fields',
+      value: 'Standard + yours',
+      onPress: () => router.push('/settings/categories' as never),
+      accessibilityHint: 'The garments you measure and the fields in each',
+    },
+    {
       key: 'whatsapp',
       label: 'WhatsApp messages',
       value: whatsapp.data ? `${whatsapp.data.length} templates` : undefined,

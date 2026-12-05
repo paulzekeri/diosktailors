@@ -577,8 +577,9 @@ export const mockRepository: Repository = {
       const database = requireDb();
       seedStandardCategories(database);
 
-      // Editing the platform catalogue is the admin's job (P14), never a tailor's.
-      if (category.businessId !== businessId) throw new RepositoryError('read_only');
+      // The platform catalogue is the admin's (P14). A `null` business is standard,
+      // so it is refused; anything else is stamped with the caller's business.
+      if (category.businessId === null) throw new RepositoryError('read_only');
 
       const saved: Category = { ...category, businessId };
       const index = database.categories.findIndex((row) => row.id === saved.id);
@@ -601,7 +602,7 @@ export const mockRepository: Repository = {
 
       const found = database.categories.find((category) => category.id === id);
       if (!found) throw new RepositoryError('not_found');
-      if (found.businessId !== businessId) throw new RepositoryError('read_only');
+      if (found.businessId === null) throw new RepositoryError('read_only');
 
       // Soft delete only: the numbers already saved against this garment stay put.
       found.archivedAt = nowISO();
