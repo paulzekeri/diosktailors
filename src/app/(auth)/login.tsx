@@ -2,7 +2,6 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { goBack } from '@/lib/navigation';
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { BrandMark } from '@/components/ui/BrandMark';
@@ -44,9 +43,14 @@ export default function LoginScreen() {
 
   return (
     <Screen contentStyle={styles.content} ambience="hero">
-      <Pressable accessibilityRole="button" onPress={() => goBack(router, "/")} style={styles.backRow}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="About DIOKS"
+        onPress={() => router.push('/about' as never)}
+        style={styles.backRow}
+      >
         <AppText variant="label" color={colors.primary}>
-          ← Back
+          About DIOKS
         </AppText>
       </Pressable>
 

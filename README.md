@@ -14,7 +14,7 @@ npm run typecheck  # tsc --noEmit
 npm test           # vitest (pure logic: dates, auth, subscription, trash, due engine)
 npm run build:web  # production SPA export into dist/ (dev surfaces hidden)
 npm run brand:icons # re-render icon/favicon/splash/PWA PNGs from assets/brand/mark.svg
-npm run e2e:web    # journey test against dist/ (14 steps; needs Chrome)
+npm run e2e:web    # journey test against dist/ (15 steps; needs Chrome)
 npm run e2e:web -- --a11y    # + accessibility audit and 130% zoom shots
 npm run e2e:web -- --screens # + 38 review screenshots
 npm run e2e:web -- --devices # + iPhone SE / 13 / Pixel 6a viewports and overflow check
@@ -90,7 +90,7 @@ Reset the demo data at any time from a dev build with `resetMockDatabase()` (`sr
 - **Walkthrough:** `docs/P9_DEMO_SCRIPT.md` — two minutes, click by click, with the words to say
 - **Screen evidence:** `docs/P9_REVIEW_PACK.md` — all 38 built screens mapped to §5.2, with what is deliberately absent
 - **Demo build:** `EXPO_PUBLIC_SHOW_DEV=1 npm run build:web` (keeps the design-system CTA and `/dev/gallery`); a plain `npm run build:web` hides both and redirects `/dev/gallery` to the landing
-- **Journey test:** `npm run e2e:web` (14 steps, real login, fails loudly) · `-- --a11y` adds the audit · `-- --screens` writes the review screenshots to `.tmp-shots/e2e/screens`
+- **Journey test:** `npm run e2e:web` (15 steps, real login, fails loudly) · `-- --a11y` adds the audit · `-- --screens` writes the review screenshots to `.tmp-shots/e2e/screens`
 - **Home backdrop preview:** Home carries the “forest dusk” sky from the client's paywall reference; `EXPO_PUBLIC_BACKDROP=night` switches to the reference's indigo. The other screens stay light until the client decides whether to roll it out (`docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` §7.0b session 18).
 
 

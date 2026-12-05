@@ -187,7 +187,7 @@ async function main() {
       ];
 
       const ROUTES = [
-        ['landing', '/'],
+        ['about', '/about'],
         ['home', '/home'],
         ['due', '/due'],
         ['customer', '/customers/cus_1'],
@@ -253,7 +253,8 @@ async function main() {
 
       await nav('/');
       await run('localStorage.clear()');
-      await capture('01-landing', '/');
+      await capture('01-login-first', '/');
+      await capture('01b-about', '/about');
 
       for (const [name, route] of [
         ['02-login', '/login'],
@@ -332,11 +333,14 @@ async function main() {
       return ok;
     };
 
-    // ── Landing and a real login ────────────────────────────────────────────
+    // ── Login first; the landing page lives at /about ───────────────────────
     await nav('/');
     await run("localStorage.clear()");
     await nav('/');
-    await step('01-landing', 'Your measurement');
+    await step('01-login-first', 'Welcome back');
+
+    await nav('/about');
+    await step('01b-about', 'Your measurement');
 
     await nav('/login');
     await run(clickText('Use', 0));
@@ -424,7 +428,7 @@ async function main() {
       }
 
       await send('Emulation.setPageScaleFactor', { pageScaleFactor: 1.3 });
-      await nav('/', 5000);
+      await nav('/about', 5000);
       await shot('a11y-landing-130');
       await nav('/settings', 5000);
       await shot('a11y-settings-130');

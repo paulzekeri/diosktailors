@@ -341,7 +341,7 @@ unique constraint, no version table, no `is_current` flag to keep in sync.
 | Area | Impact |
 |---|---|
 | Tests (251) | #1 rewrites the birthday cases in the due-engine tests; #5 deletes `compare.test.ts` and rewrites ~40 measurement assertions; #2/#3 add validation + filter cases |
-| e2e journey (14 steps) | step 04 (customer profile) and 09 (templates) need updating for categories; add one category-measurement step |
+| e2e journey (15 steps) | step 04 (customer profile) and 09 (templates) need updating for categories; add one category-measurement step |
 | P9 sign-off | this is a **signed-off screen set**: #1, #2, #3, #5, #6, #7, #8 all change screens already reviewed. Needs the client's written approval (these notes) and a re-open of the affected gates |
 | Plan doc | add these items to §7.0a (scope lock) and the session log §7.0b |
 | V1.1 register | add **Community**, **Income tracker**, **In-app chat (V3)**, **Catalog (V2)**, **Bulk entry (V2)** and **plan entitlements + admin mapping (P14)** as DEF items with the reasons above |

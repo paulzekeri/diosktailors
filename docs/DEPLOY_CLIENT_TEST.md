@@ -229,7 +229,7 @@ The E2E harness already serves `dist/` with the same SPA fallback cPanel uses:
 ```powershell
 cd C:\diosktailors\app
 npm run build:web
-npm run e2e:web            # 14-step journey against dist/ (needs Chrome)
+npm run e2e:web            # 15-step journey against dist/ (needs Chrome)
 ```
 
 That proves the exported files are self-sufficient — the only extra on cPanel is Apache honouring `.htaccess`.
