@@ -10,6 +10,7 @@ import { ReadOnlyBanner } from '@/components/ui/ReadOnlyBanner';
 import { SettingsSection, type SettingsRow } from '@/components/ui/SettingsSection';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
+import { goBack } from '@/lib/navigation';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useDeletedCustomers } from '@/features/customers/queries';
 import { useBusiness, useBusinessSettings } from '@/features/settings/queries';
@@ -131,6 +132,17 @@ export default function SettingsScreen() {
 
   return (
     <Screen contentStyle={styles.content} bottomPadding={spacing.xxl + layout.tabBarHeight}>
+      <AppText
+        accessibilityRole="button"
+        accessibilityLabel="Back to More"
+        variant="label"
+        weight="semiBold"
+        color={colors.primary}
+        onPress={() => goBack(router, '/more')}
+        style={styles.back}
+      >
+        ← More
+      </AppText>
       <AppText variant="h1">Settings</AppText>
 
       {business.isError ? (
@@ -199,6 +211,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingTop: spacing.lg, gap: spacing.lg },
+  back: { minHeight: layout.touchTarget, paddingTop: spacing.sm },
   cardAction: { alignItems: 'flex-start', paddingTop: spacing.md },
   businessCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   businessCopy: { flex: 1, gap: spacing.xxs },

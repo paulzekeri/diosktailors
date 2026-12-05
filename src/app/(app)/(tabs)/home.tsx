@@ -9,7 +9,7 @@ import { Avatar } from '@/components/ui/Avatar';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { StatusPill } from '@/components/ui/StatusPill';
-import { CheckIcon, CustomersIcon, DueIcon, ProjectsIcon } from '@/components/ui/icons';
+import { BellIcon, CheckIcon, CustomersIcon, DueIcon, HelpIcon, ProjectsIcon } from '@/components/ui/icons';
 import {
   repo,
   repositoryErrorCopy,
@@ -162,13 +162,33 @@ export default function HomeScreen() {
           <AppText variant="caption" color={onCanvas.muted}>
             {business?.businessName ?? 'Your studio'}
           </AppText>
-          <AppText variant="display" color={onCanvas.strong}>
+          <AppText variant="h2" color={onCanvas.strong} numberOfLines={1}>
             Hello, {firstName}
           </AppText>
         </View>
-        <View style={styles.avatarWrap}>
-          <Avatar name={business?.businessName ?? firstName} uri={business?.logoUrl} size="lg" />
-          <View style={styles.presence} />
+        <View style={styles.headerActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            onPress={() => router.push('/notifications' as never)}
+            hitSlop={8}
+            style={styles.iconButton}
+          >
+            <BellIcon size={20} color={onCanvas.strong} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Support"
+            onPress={() => router.push('/support' as never)}
+            hitSlop={8}
+            style={styles.iconButton}
+          >
+            <HelpIcon size={20} color={onCanvas.strong} />
+          </Pressable>
+          <View style={styles.avatarWrap}>
+            <Avatar name={business?.businessName ?? firstName} uri={business?.logoUrl} size="md" />
+            <View style={styles.presence} />
+          </View>
         </View>
       </View>
 
@@ -434,6 +454,15 @@ const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: 'transparent' },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   headerCopy: { flex: 1, gap: spacing.xxs },
+  /** Compact header (R2.3): name shrinks, bell + support sit beside the avatar. */
+  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  iconButton: {
+    width: layout.touchTarget,
+    height: layout.touchTarget,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.full,
+  },
   avatarWrap: { alignItems: 'center', justifyContent: 'center' },
   /** Online dot on the business avatar — presence, not status. */
   presence: {

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CustomersIcon, DueIcon, HomeIcon, ProjectsIcon, SettingsIcon } from '@/components/ui/icons';
+import { CustomersIcon, DueIcon, HomeIcon, MenuIcon, ProjectsIcon } from '@/components/ui/icons';
 import { fontFamily, layout, radius, shadows, tabBarTheme } from '@/theme';
 
 /** Active-tab pill — the lighter wine capsule from the reference bar. */
@@ -86,12 +86,12 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="more"
         options={{
-          title: 'Settings',
+          title: 'More',
           tabBarIcon: ({ color, size, focused }) => (
             <TabChip focused={focused}>
-              <SettingsIcon color={color} size={size - 2} />
+              <MenuIcon color={color} size={size - 2} />
             </TabChip>
           ),
         }}
