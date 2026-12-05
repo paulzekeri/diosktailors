@@ -2,19 +2,20 @@
 
 **Product:** DIOKS FashionSuite · **Company:** DIOKS TAILORS
 **Document type:** Design Specification + Phased Build/Test Plan + Spec Audit
-**Version:** 1.0 · **Date:** 14 November 2026
-**Companions:** `prd.txt` (v1.0), `pcd.txt` (v1.0), `srf.txt` (v1.0, incomplete), `DIOKS_FashionSuite_Master_Build_Spec.md`, **`DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md`** (approved deferral register)
-**Execution rule of this document:** the client approves the **entire mock-data front end (Phases 0–9)** before **any** backend wiring begins (Phase 10+).
+**Version:** 1.2 · **Date:** 5 December 2026
+**Companions:** `prd.txt` (v1.0), `pcd.txt` (v1.0), `srf.txt` (v1.0, incomplete), `DIOKS_FashionSuite_Master_Build_Spec.md`, **`DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md`** (approved deferral register), **`CLIENT_FEEDBACK_R2_PLAN.md`** + **`R2_2_MEASUREMENTS_SPEC.md`** (the client-feedback round this document now absorbs — §7.0c)
+**Execution rule of this document:** the client approves the **entire mock-data front end** before **any** backend wiring begins (Phase 10+). That approval is now conditional on the **R2 feedback round** (§7.0c), which re-opens the measurement model and the navigation *before* P10 — building Supabase first would mean writing the versioned schema and then migrating it.
 
-> ### BUILD STATUS — last updated 26 Nov 2026
+> ### BUILD STATUS — last updated 5 December 2026
 >
 > | | |
 > |---|---|
-> | **Current phase** | **P9 · demo build ready (26 Nov 2026)** — engineering complete; **awaiting device review + written sign-off** (`docs/P9_SIGNOFF.md`) |
-> | **Built** | P0–P8 (P4–P8 ✅) + client brand identity — 38 screens on mock data, due engine, WhatsApp sending, device reminders |
+> | **Current phase** | **R2 · customer-feedback round**, opened after the client tested the P9 demo — **R2.1 shipped**, **R2.2a built**, **next: R2.2b** (category list, chooser, entry by garment). Full record: §7.0c |
+> | **Built** | P0–P8 ✅ (38 screens, due engine, WhatsApp sending, device reminders) · **R2.1** the 5 quick wins · **R2.2a** category data layer (14 standard garments) |
 > | **Runs today** | `cd app && npm start` (Expo web + Expo Go). Mock data, 3 demo accounts |
-> | **Verified** | `npm run typecheck` clean · `npm test` 248/248 · `npm run build:web` exports · journey test 14/14 · a11y audit clean · 38 screens captured |
-> | **Read next** | §7.1 (per-gate status) → §7.0b (session log + known gaps) → §7.2 P8 |
+> | **Verified** | `npm run typecheck` clean · `npm test` **280/280** (25 files) · `npm run build:web` exports · journey test 14/14 · a11y audit clean |
+> | **Superseded by R2** | versioned measurements + the compare screen, templates chosen at onboarding, the "Units & template" step — all deleted in **R2.2c** (§7.0c). P10's measurement schema is rewritten in §9.4–9.5 before it is built |
+> | **Read next** | §7.0c (R2 scope, decisions, build order) → §7.1 (per-gate status) → §7.0b (session log + known gaps) |
 >
 > **Rule:** status is ticked in §7.1 and logged in §7.0b **in the same commit that passes a gate**. A new session must be able to resume from this file alone — no memory, no chat history.
 
@@ -38,6 +39,8 @@
 
 The three source documents (PCD → PRD → SRS) are coherent and the Master Build Spec picks a pragmatic stack. What is missing is not vision — it is **security hardening, network/reminder reality, and sequencing discipline**. The most important sequencing change is the one you already asked for: **build the entire product against mock data, freeze the design, then wire Supabase once**. Doing it the other way round is what turns a "small measurement book" into 3× its estimate. Two hard truths to accept up front: (a) a tailor who currently uses a notebook will judge this app in the first 90 seconds, so **the measurement entry screen is the product**; (b) nothing running on the client can be trusted — every lockout, permission and money value must be enforced in Postgres, not in React.
 
+**Update 5 December 2026 — the client has now used the demo, and the product got better for it (§7.0c).** The assumption this document made about measurement history — append-only versions per customer — was wrong for the trade: a tailor thinks in garments, not versions, so **one editable measurement per customer + garment** replaced it, and the category list became admin-maintained data. That is a change to the core table, so it is being finished **before P10** rather than migrated afterwards. The mock front end remains the right first investment: five of the client's thirteen requests were shipped in a day precisely because the data layer was swappable.
+
 ---
 
 ## 1. SPEC AUDIT — IS IT IN ORDER?
@@ -51,7 +54,7 @@ The three source documents (PCD → PRD → SRS) are coherent and the Master Bui
 | One codebase → PWA + iOS + Android | Correct for a small team; no duplicate native builds; the web demo accelerates client approval. |
 | Supabase as backend | Correct: Postgres + Auth + Storage + RLS + Edge Functions + pg_cron covers every MVP need with no custom server. |
 | `business_id` scoping on every table | Correct long-term; enables staff/apprentice logins in V2 without migrations. |
-| Measurement versioning (`is_current`, `version_number`) | Right model for a tailor who re-measures a customer months later. |
+| ~~Measurement versioning (`is_current`, `version_number`)~~ | Judged right on 14 Nov 2026, **overturned by the client on 5 Dec 2026** (§7.0c): a tailor edits one measurement per garment instead of keeping versions. Kept here as history, not as guidance |
 | `Completed` ≠ `Delivered` ≠ `Archived` | Matches the domain exactly (PRD §8.3/8.4). |
 | Soft delete (`deleted_at`) | Correct for "I lost my phone" anxiety; enables a Recently Deleted bin. |
 | Client-side image compression | Essential — it is the difference between 1 GB lasting 2 months or 2 years. |
@@ -68,8 +71,8 @@ Severity: **P0** = build-blocking (security/data correctness) · **P1** = missin
 | S-01 | **P0** | `business_profiles` RLS is `for all using (auth.uid() = user_id)` and that table holds `role` **and** `referral_credit_balance` | Any user can run `update business_profiles set role='admin'` or credit themselves ₦50,000 from the browser console. Privilege escalation + financial fraud. | Move `role` to `platform_admins` (no client write grant); move money to a ledger written only by Edge Functions. §9.1 |
 | S-02 | **P0** | Subscription expiry is only a UI "renewal paywall" | The anon key is public; a lapsed user can still write to Postgres directly. PRD §10.4 lockout is unenforceable. | `subscription_is_active(business_id)` `SECURITY DEFINER`, required in every write policy's `with check`. §9.2 |
 | S-03 | **P0** | No storage buckets and **no `storage.objects` RLS policies** in the migration | Photos are either public (PRD §10.3 breach) or uploads fail. | Private buckets + `{business_id}/{customer_id}/…` paths + 4 policies + signed URLs. §9.3 |
-| S-04 | **P0** | No constraint preventing two `is_current = true` measurements per customer | History corrupts; "current measurement" becomes undefined; comparison screen shows garbage. | Partial unique index + `set_current_measurement()` RPC. §9.4 |
-| S-05 | **P0** | `measurement_templates.fields_definition` is opaque JSONB with **no schema** and **no seeded standard template** | The template editor and measurement form cannot be built; PRD §7.1 unmet. | Versioned schema + 3 seed templates. §9.5 |
+| S-04 | **P0** | No constraint preventing two `is_current = true` measurements per customer | History corrupts; "current measurement" becomes undefined; comparison screen shows garbage. | **Moot since R2.2** — one row per customer + category via a unique key, no `is_current` flag. §9.4 |
+| S-05 | **P0** | `measurement_templates.fields_definition` is opaque JSONB with **no schema** and **no seeded standard template** | The template editor and measurement form cannot be built; PRD §7.1 unmet. | **Superseded by R2.2** — definitions are rows (`categories` + `category_fields`) and the 14-garment catalogue is seeded. §9.5 |
 | S-06 | **P0** | Referral signup writes `referred_by_id` + a rewards row from the client; `referral_code` is `unique not null` with no generation strategy | Code-collision aborts signup; referral linkage is client-forgeable → free credits via fake signups. | `create_business_profile()` RPC only (retry, validate, write server-side). §9.6 |
 | S-07 | P1 | **Reminders/notifications are absent from the spec**, yet PRD §8.4 (delivery reminders), §6.3 (celebrations) and MVP scope demand them | A core PRD promise is unbuilt, and "what's due today" is the #1 daily-return reason. | In-app due engine + `expo-notifications` local scheduling on native; web gets in-app + WhatsApp nudge. §9.7 |
 | S-08 | P1 | `web.output: "static"` with dynamic routes (`/customers/[id]`) and auth | Static rendering emits one HTML file per route; dynamic routes 404 on refresh. A `_redirects` file does not fix `static` — it only matters for SPA output. | `web.output: "single"` + `public/index.html` + manifest + service worker. §3.2 C1 |
@@ -105,7 +108,7 @@ Severity: **P0** = build-blocking (security/data correctness) · **P1** = missin
 | §6.3 | Birthday/anniversary reminders + celebrations | ⚠️ | Card + manual WhatsApp only; "automated" must be reworded. |
 | §7.1 | **Standard** measurement template | ❌ | Not seeded; JSONB shape undefined (S-05). |
 | §7.2 | Add/edit/rename/remove fields | ⚠️ | Stored, but editor UI + validation model undefined. |
-| §7.3 | Measurement history & comparison | ⚠️ | Columns exist; uniqueness + compare UX missing (S-04). |
+| §7.3 | Measurement history & comparison | ⛔ | **Dropped on 5 Dec 2026** — the client chose one measurement per garment; history and compare are deleted (§7.0c) |
 | §8.2 | Project info incl. saved WhatsApp messages/attachments | ⚠️ | `design_photos text[]` only (S-12). |
 | §8.3–8.4 | Statuses, delivery confirmation, archive reminder | ✅ | Copy matches; needs a tested state machine. |
 | §8.4 / §4 | **Delivery notifications and reminders** | ❌ | Entirely absent (S-07). |
@@ -137,7 +140,7 @@ Severity: **P0** = build-blocking (security/data correctness) · **P1** = missin
 | G-02 | Subscription gate only in the UI | SQL `subscription_is_active()` in every `with check`; paywall remains UX, not security | P10 |
 | G-03 | Credit balance client-writable | `credit_ledger` append-only + `SECURITY DEFINER` balance function; zero client grants | P13B (if funded) |
 | G-04 | Storage buckets & policies undefined | 2 private buckets (`customer-media`, `business-assets`), path `{business_id}/…`, signed URLs (1 h), 5 MB cap, MIME allowlist | P12 |
-| G-05 | Multiple `is_current` measurements possible | Partial unique index + RPC that flips the flag transactionally | P10 |
+| G-05 | Multiple `is_current` measurements possible | **Closed by the R2 design change:** versions are gone; the unique key `(business_id, customer_id, category_id)` makes duplicates impossible, with no flag to keep in sync | R2.2 ✅ · P10 |
 | G-06 | Template JSON shape undefined | `TemplateV1` schema (§9.5) + one zod validator shared by form and DB check | P6 / P10 |
 | G-07 | Referral code race + forgeable linkage | `create_business_profile()` RPC: `DIOKS-XXXX` with collision retry ×5, referrer validated server-side | P10 |
 | G-08 | Soft-deleted rows leaking into lists | Central `v_customers` / `v_projects` views (`deleted_at is null`) + restore RPC; all screens read views | P10 |
@@ -165,7 +168,7 @@ Severity: **P0** = build-blocking (security/data correctness) · **P1** = missin
 
 | ID | Gap | Bridge decision | Phase |
 |---|---|---|---|
-| G-23 | Missing indexes | `business_id`, `(business_id, deleted_at)`, `(customer_id, is_current)`, `status`, `expected_delivery_date`, phone trigram | P10 |
+| G-23 | Missing indexes | `business_id`, `(business_id, deleted_at)`, `(business_id, customer_id)` on `measurements`, `status`, `expected_delivery_date`, phone trigram | P10 |
 | G-24 | No `updated_at` triggers | One `set_updated_at()` trigger on 6 tables | P10 |
 | G-25 | Image lifecycle | 800px / 70% JPEG ≈ 110 KB, store `width`/`height`, orphan sweep on delete | P12 |
 | G-26 | Accessibility | ≥4.5:1 contrast, 44×44 targets, dynamic type to 130%, labelled inputs, `accessibilityRole` | every phase |
@@ -289,7 +292,7 @@ Sizing math: 100 tailors × 150 customers × 2 photos × 110 KB ≈ 3.3 GB → c
 
 ### 3.5 Deliberately **not** in MVP (prevents phase drift)
 
-Google/Apple sign-in · referral credit payouts · Meta WhatsApp Cloud API · **SMS gateway (V1.1 paid add-on)** · **server push notifications (V1.1)** · real-time chat/collaboration · invoice/accounting (V2) · inventory (V2) · multi-staff seats (V1.1) · PDF invoices · tablet/desktop layouts · dark mode (tokens prepared, not shipped) · i18n beyond `en-NG`. Full register with reasons and reinstatement costs: `DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md`.
+Google/Apple sign-in · referral credit payouts · Meta WhatsApp Cloud API · **SMS gateway (V1.1 paid add-on)** · **server push notifications (V1.1)** · real-time chat/collaboration (**in-app chat = V3**) · invoice/accounting (V2) · inventory (V2) · **income tracker (V2)** · **community / tailors-by-address (V1.1 spec first)** · **catalog of work photos (V2)** · **bulk entry for large orders (V2)** · multi-staff seats (V1.1) · PDF invoices · tablet/desktop layouts · dark mode (tokens prepared, not shipped) · i18n beyond `en-NG`. The R2 round added the last four to this list and ships **placeholders** for three of them so the intent is visible in the demo (§7.0c). Full register with reasons and reinstatement costs: `DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md`.
 
 ---
 
@@ -468,15 +471,15 @@ delivered → archived           (only after confirmation + reminder)
 - **Mark delivered** → `ConfirmDialog`: "Mark as delivered? This does not archive the job." → on confirm, set `delivered`, then toast **"Delivered. Archive when you've handed it over."** with an `Archive` action. Archiving is always manual (PRD §8.4).
 - Archiving requires a second confirmation; archived jobs stay reachable under the customer profile's Archived tab.
 
-**Measurement entry — the hero screen.** This screen decides adoption, so it is specified fully:
+**Measurement entry — the hero screen.** This screen decides adoption, so it is specified fully (rewritten by R2.2b):
 
-1. Header: customer name + avatar, "Measurement v3", unit toggle `in | cm`.
-2. Progress `12 of 18 filled`; fields grouped (Upper body / Lower body / Lengths / Custom).
-3. Each row: label, `MeasurementInput` with decimal keypad, fraction chips, and a grey ghost of the last recorded value — tapping the ghost fills it ("same as last time").
-4. Sticky footer: **Save new version** (primary) + **Save draft** (ghost). Drafts persist locally.
-5. Saving creates a **new version** (`version_number + 1`, `is_current = true`, previous flipped false) — never an in-place overwrite. Toast: "Saved as v3 · v2 kept in history".
-6. History: version list (date, count of changed fields) → **Compare** shows old vs new with deltas (`Waist 32 → 34 (+2)`); "revert to v2" creates a *new* version from old values — never destructive.
-7. Empty state: "No measurements yet" + **Use standard template**.
+1. Header: customer name + avatar, the **garment and its gender** ("Suit (two-piece) · male"), unit toggle `in | cm`, and a **body-diagram** button (R2.2f).
+2. Progress `12 of 14 filled`; fields grouped by the category's `group` (Upper body / Lower body / Lengths / Custom).
+3. Each row: label, `MeasurementInput` with decimal keypad, fraction chips, and a grey ghost of the **last value saved for this garment** — tapping the ghost fills it ("same as last time").
+4. Sticky footer: **Save** (primary) + **Save draft** (ghost). Drafts persist locally.
+5. Saving is an **upsert** — one row per customer + garment, corrected in place. Toast: "Saved · Suit (two-piece) · 3 Dec".
+6. There is no version history and no compare screen (both deleted by client feedback). A quiet **Clear this category** sits at the bottom behind a confirmation; an archived field keeps its value but leaves the form.
+7. Empty state: "Not measured yet" with the garment's field count. Opened without a `category` → the **chooser** comes first.
 
 **Forms.** One column, 16px gaps, label above input, helper text where unit/format matters. Validate on blur, not per keystroke. Errors inline in `danger`, announced via `accessibilityLiveRegion`. Sticky primary CTA, disabled until required fields are valid; on failure scroll to the first invalid field. Auto-save drafts on measurement and project forms.
 
@@ -521,16 +524,18 @@ src/app/
   (app)/
     _layout.tsx                    # auth + onboarding + subscription guards + TabBar
     (tabs)/
-      index.tsx                    # HOME dashboard
-      customers.tsx  projects.tsx  due.tsx  settings.tsx
+      index.tsx                    # HOME dashboard (compact header + bell, R2.3)
+      customers.tsx  projects.tsx  due.tsx  more.tsx   # 5th tab is MORE (R2.3); Settings lives inside it
+    notifications.tsx  support.tsx                     # R2.3: bell feed, FAQ + WhatsApp support
     customers/
       new.tsx  [id]/index.tsx  [id]/edit.tsx
-      [id]/measurements/index.tsx  new.tsx  compare.tsx
+      [id]/measurements/new.tsx                        # ?category=<id> — compare.tsx deleted (R2.2c)
       [id]/projects/new.tsx
     projects/
       [id]/index.tsx  [id]/edit.tsx  [id]/attachments.tsx
-    templates/
-      index.tsx  [id].tsx
+    settings/
+      index.tsx  business.tsx  preferences.tsx  whatsapp-templates.tsx
+      categories/index.tsx  categories/[id].tsx        # replaces templates/ (R2.2e)
     settings/
       business.tsx  preferences.tsx  whatsapp-templates.tsx
       subscription.tsx  referral.tsx  export.tsx  danger.tsx
@@ -557,28 +562,28 @@ Columns: **P** = phase where it is built in the mock build · **States** = requi
 | 8 | Verify email | `/(auth)/verify-email` | 2 | Instruction, resend (60s cooldown) | waiting, resent, verified |
 | 9 | Onboarding welcome | `/(onboarding)/welcome` | 3 | 3-slide value carousel, skip | default |
 | 10 | **Business profile** | `/(onboarding)/business` | 3 | Brand name*, WhatsApp*, phone, email, logo (compress preview), address, socials, registration info (optional) | idle, uploading, error, saved |
-| 11 | Units & template | `/(onboarding)/unit-and-template` | 3 | `inches`/`cm`, starter template (Women / Men / Children / Blank), 6-field preview | default |
+| 11 | Units only | `/(onboarding)/unit-and-template` | 3 → R2.2c | `inches`/`cm`. The starter-template picker is **removed**: garments come from the platform catalogue, so there is nothing to choose at signup | default |
 | 12 | Referral | `/(onboarding)/referral` | 3 | "Were you invited?" code (validated live) or show own code | valid, invalid, skipped |
 | 13 | Done / tour | `/(onboarding)/done` | 3 | "You're set" + 3 coach marks pointing at tabs | default |
 | 14 | **Home dashboard** | `/(app)/(tabs)` | 3 | Greeting + avatar; trial banner; 4 stat tiles; **Due today** (3); **Celebrations this week**; recent customers; primary CTA "New customer" | loading skeleton, first-run empty, populated, offline, trial-ending, expired-banner |
 | 15 | **Customers** | `/(app)/(tabs)/customers` | 4 | Search, A–Z sections, 72px rows (avatar, name, phone, active jobs) | loading, empty, no-results, populated, 500+ rows |
-| 16 | **Projects** | `/(app)/(tabs)/projects` | 5 | Segmented filters (Active / Completed / Delivered / Archived), sorted by expected delivery, overdue highlighted | loading, empty per filter, populated |
+| 16 | **Projects** | `/(app)/(tabs)/projects` | 5 · R2.1 | Scrollable filter chips — **Active · Pending · In progress · Overdue · Completed · Delivered · Archived · All** — sorted by expected delivery, overdue highlighted, count per chip | loading, empty per filter, populated |
 | 17 | **Due** | `/(app)/(tabs)/due` | 8 | Overdue / Today / This week; deliveries, follow-ups, celebrations; 1-tap WhatsApp nudge | loading, all-clear, notifications-denied, populated |
 | 18 | Settings hub | `/(app)/(tabs)/settings` | 7 | Business card, section list, subscription pill, version, sign out | default, expired |
-| 19 | **New customer** | `/(app)/customers/new` | 4 | Name*, phone* (E.164 preview), WhatsApp, email, gender, birthday, anniversary, photo, notes; "Add measurements next" toggle | idle, duplicate-phone warning, saving, offline-queued |
-| 20 | **Customer profile** | `/(app)/customers/[id]` | 4 | Photo, name, phone, WhatsApp + call buttons; action pills (New job, Measure, Edit); SegmentedTabs: **Measurements / Projects / Details** | loading, no-measurements, no-projects, deleted (restore) |
+| 19 | **New customer** | `/(app)/customers/new` | 4 · R2.1 | Name*, phone* (E.164 preview), WhatsApp, email, gender, **birthday month + day (`MM-DD`, no year)**, **anniversary month + day**, photo, notes; "Add measurements next" toggle | idle, duplicate-phone warning, saving, offline-queued |
+| 20 | **Customer profile** | `/(app)/customers/[id]` | 4 · R2.1/R2.2b | Photo, name, phone, WhatsApp + call buttons; action pills (**New Job (Project)**, **Measure**, **Share measurements**, Edit); SegmentedTabs: **Measurements** (one row per garment) / **Projects** (rows open the job) / Details | loading, no-measurements, no-projects, deleted (restore) |
 | 21 | Edit customer | `/(app)/customers/[id]/edit` | 4 | Prefilled form; Delete (soft) at the bottom in `danger` | idle, saving, confirm-delete |
-| 22 | Measurements history | `/(app)/customers/[id]/measurements` | 4 | Current version card (grouped values), version list with dates, Compare, New measurement | loading, empty, single-version |
-| 23 | **Measurement entry** | `/(app)/customers/[id]/measurements/new` | 4 | Grouped fields, fraction chips, ghost last-values, progress, unit toggle, sticky save | idle, draft-restored, invalid, saving, offline-queued |
-| 24 | Compare versions | `/(app)/customers/[id]/measurements/compare` | 6 | Old vs new columns, deltas with arrows, changed-only filter, revert | no-differences, many-changes |
-| 25 | **New project** | `/(app)/customers/[id]/projects/new` | 5 | Name*, linked measurement version, expected delivery* (date picker), job description, instructions, notes, photos (compress), status defaults `pending` | idle, no-measurement-linked warning, saving |
+| 22 | **Measurements by category** | `/(app)/customers/[id]` (segment) | 4 → R2.2b | One row per garment: *"Suit · 12 fields · 3 Dec"* or *"Not taken"*, tap to open the entry form; **Measure** opens the category chooser; **Share measurements**; a quiet **Clear this category** with confirmation | loading, none taken, some taken, all taken |
+| 23 | **Measurement entry** | `/(app)/customers/[id]/measurements/new?category=<id>` | 4 → R2.2b | Header shows the **garment + gender**; grouped fields for that category (fraction chips, ghost last-values, progress, unit toggle); sticky **Save** = upsert | no `category` → chooser first, draft-restored, invalid, saving, offline-queued |
+| 24 | ~~Compare versions~~ | — | 6 → **deleted R2.2c** | **Deleted by client feedback** — there is no versioning, so there is nothing to compare. Its engine and 13 tests go with it | — |
+| 25 | **New Job (Project)** | `/(app)/customers/[id]/projects/new` | 5 · R2.1 | Name*, **date received*** (defaults to today, editable) ≤ **proposed start** ≤ **due***, linked measurement (the garment card, optional), job description, instructions, notes, photos (compress), status defaults `pending` | idle, no-measurement-linked warning, date-order error, saving |
 | 26 | **Project detail** | `/(app)/projects/[id]` | 5 | Status pill + timeline, dates (received / expected / collection), customer strip with WhatsApp, measurements summary (tap → full), description, notes, attachments grid, primary action that matches current status | loading, overdue, completed, delivered, archived |
 | 27 | Edit project | `/(app)/projects/[id]/edit` | 5 | Prefilled; cannot change customer; delete (soft) | idle, saving |
 | 28 | Status transition sheet | `/(app)/projects/[id]` (sheet) | 5 | Contextual next-step buttons + confirmation for Delivered + archive reminder | idle, confirming, success |
 | 29 | Attachments | `/(app)/projects/[id]/attachments` | 5 | Grid + add (camera / library / file), caption, save-from-WhatsApp screenshot, delete one | empty, uploading, failed-retry |
 | 30 | Archived projects | `/(app)/archived` | 5 | Archived only, grouped by year, search, "reopen" (admin-free, user action) | empty, populated |
-| 31 | Templates list | `/(app)/templates` | 6 | Standard + custom templates, field counts, default badge, duplicate | empty, populated |
-| 32 | **Template editor** | `/(app)/templates/[id]` | 6 | Reorder (drag), rename, add field (label/group/type/unit/required), delete with warning if measurements exist, live preview | dirty, validation-error, saving |
+| 31 | **Categories (Settings)** | `/(app)/settings/categories` | 6 → R2.2e | Two sections: **Standard** (admin-owned, lock icon, read-only) and **Yours** (add / rename / reorder / archive fields; add a garment with a name + gender) | empty, populated, archived |
+| 32 | **Category editor** | `/(app)/settings/categories/[id]` | 6 → R2.2e | One garment's fields: add (label/group/type/unit/required/body anchor), rename (`id` never moves), reorder, archive a field that already holds values | dirty, validation-error, saving |
 | 33 | Business profile (settings) | `/(app)/settings/business` | 7 | Same fields as onboarding + logo replace | idle, saving |
 | 34 | Preferences | `/(app)/settings/preferences` | 7 | Units, default template, notification permission + time-of-day for reminders, theme (light only, disabled) | default, permission-denied |
 | 35 | WhatsApp templates | `/(app)/settings/whatsapp-templates` | 7 | List of 6 templates, edit message with `{{name}} {{project}} {{date}}` tokens, preview | default, saved |
@@ -591,6 +596,23 @@ Columns: **P** = phase where it is built in the mock build · **States** = requi
 | 42 | Admin overview | `/(admin)` | 14 | Counts (users, active subs, trials ending 7d, MRR), 30-day signup sparkline, recent payments table (no PII) | loading, empty |
 | 43 | Admin users | `/(admin)/users` | 14 | Search by business name/email, status, trial end, last active, suspend/unsuspend (with reason) | loading, filtered, suspended |
 | 44 | Admin subscriptions | `/(admin)/subscriptions` | 14 | Payments list, webhook failures, retry verify, plan config | loading, failed-events |
+
+#### 5.2a Screens added or removed by R2 (5 December 2026)
+
+The table above is amended **in place** wherever the feedback changed a screen, so the numbers the review pack references stay stable. The new and deleted screens are listed here — the count moves from **44 to 50** (one deleted, seven added):
+
+| Screen | Route | Step | Why it exists |
+|---|---|---|---|
+| **Category chooser** | sheet on the customer profile | R2.2b | "Measure" has to ask *which garment*; options are filtered by the customer's gender plus every `unisex` garment |
+| **Body diagram** | sheet inside measurement entry | R2.2f | Front/back vector figure with labelled hotspots — only the labels for the chosen garment; tapping one jumps to that field |
+| **Notification list** | `/(app)/notifications` | R2.3 | The in-app due/reminder feed the P8 engine already computes. Push stays deferred (DEF-03) |
+| **Support** | `/(app)/support` | R2.3 | FAQ + "Chat on WhatsApp" (`wa.me`); the disabled "Chat" row is the V3 planning hook |
+| **More hub** | `/(app)/(tabs)/more` (5th tab) | R2.3 | Settings · Income tracker · Community · Catalog · Bulk entry · Support · Log out |
+| **Bulk entry** (placeholder) | inside More | R2.3 | Inert row + "available on a higher plan" badge — the 100-piece workflow is V2, but its entry point is reserved now |
+| **Catalog** (placeholder) | inside More | R2.3 | Same treatment; real use needs server-side image storage (V2) |
+| ~~Compare versions~~ | — | **deleted R2.2c** | Deleted with versioning |
+
+**Consequences for the review pack:** `P9_REVIEW_PACK.md` §5.2 numbering no longer matches the build — screenshots must be regenerated (`npm run e2e:web -- --screens`) and `P9_DEMO_SCRIPT.md` re-scripted for the category flow. Both are re-issued **with** the R2 sign-off, not before.
 
 ---
 
@@ -621,21 +643,34 @@ export interface Customer {
   id: string; businessId: string;
   fullName: string; phoneE164: string; whatsappE164?: string; email?: string;
   photoUrl?: string; gender?: 'female' | 'male' | 'other';
-  birthday?: string; anniversary?: string; notes?: string;
+  birthday?: string; anniversary?: string;   // 'MM-DD' — no year is ever stored
+  notes?: string;
   deletedAt?: string; createdAt: string; updatedAt: string;
 }
 
-export interface TemplateField {
-  id: string; label: string;
+export interface CategoryField {
+  id: string;              // IMMUTABLE — the key inside CategoryMeasurement.data
+  label: string;           // editable: renaming "Chest" never moves a saved number
   group: 'upper' | 'lower' | 'length' | 'custom';
   type: 'number' | 'text'; unit?: Unit; required?: boolean; hint?: string;
+  order: number;
+  bodyAnchor?: string;     // body-diagram hotspot (R2.2f)
+  archivedAt?: string;     // soft delete: leaves the form, keeps its numbers
 }
-export interface Template { id: string; businessId: string; name: string; isDefault: boolean; fields: TemplateField[] }
+export interface Category {
+  id: string;
+  businessId: string | null;   // null = platform standard, admin-owned, read-only to tailors
+  name: string;
+  gender: 'male' | 'female' | 'unisex';
+  fields: CategoryField[];
+  order: number; archivedAt?: string; createdAt: string;
+}
 
-export interface Measurement {
-  id: string; customerId: string; version: number;
-  data: Record<string, number | string | null>;   // keyed by TemplateField.id
-  unit: Unit; isCurrent: boolean; notes?: string; recordedAt: string;
+/** One editable row per customer + category. No versions, no isCurrent (R2.2). */
+export interface CategoryMeasurement {
+  id: string; businessId: string; customerId: string; categoryId: string;
+  data: Record<string, number | string | null>;   // keyed by CategoryField.id
+  unit: Unit; notes?: string; updatedAt: string;
 }
 
 export interface Attachment {
@@ -645,7 +680,9 @@ export interface Attachment {
 export interface Project {
   id: string; customerId: string; name: string; measurementId?: string;
   status: ProjectStatus;
-  orderReceivedAt: string; expectedDeliveryAt: string; collectedAt?: string;
+  orderReceivedAt: string;        // editable; defaults to today (R2.1)
+  proposedStartAt?: string;       // optional — many jobs start the same day
+  expectedDeliveryAt: string; collectedAt?: string;
   description?: string; instructions?: string; notes?: string;
   attachments: Attachment[]; createdAt: string; updatedAt: string;
 }
@@ -676,14 +713,21 @@ export interface Repository {
     restore(id: string): Promise<void>;
     listDeleted(): Promise<Customer[]>;
   };
-  measurements: {
-    listVersions(customerId: string): Promise<Measurement[]>;
-    saveVersion(input: { customerId: string; data: Measurement['data']; unit: Unit }): Promise<Measurement>;
-    setCurrent(customerId: string, measurementId: string): Promise<void>;
+  /** Garment catalogue (R2.2). Standard rows are readable by all, writable by none. */
+  categories: {
+    list(): Promise<Category[]>;
+    save(category: Category): Promise<Category>;   // business-owned only → else 'read_only'
+    archive(id: string): Promise<void>;            // soft delete; values survive
   };
-  templates: { list(): Promise<Template[]>; save(t: Template): Promise<void>; remove(id: string): Promise<void> };
+  measurements: {
+    listByCustomer(customerId: string): Promise<CategoryMeasurement[]>;
+    get(customerId: string, categoryId: string): Promise<CategoryMeasurement | null>;
+    /** Upsert: one row per customer + category, edited in place. */
+    save(input: { customerId: string; categoryId: string; data: CategoryMeasurement['data']; unit: Unit; notes?: string }): Promise<CategoryMeasurement>;
+    remove(customerId: string, categoryId: string): Promise<void>;
+  };
   projects: {
-    list(filter: 'active' | 'completed' | 'delivered' | 'archived' | 'all'): Promise<Project[]>;
+    list(filter: 'active' | 'pending' | 'in_progress' | 'overdue' | 'completed' | 'delivered' | 'archived' | 'all'): Promise<Project[]>;
     byCustomer(customerId: string): Promise<Project[]>;
     get(id: string): Promise<Project>;
     create(input: NewProject): Promise<Project>;
@@ -755,6 +799,33 @@ The client approved **every** deferral in `DIOKS_Tailors_MVP_Scope_Deferrals_and
 ### 7.0b Build log — what is actually done (newest first)
 
 One entry per working session. Facts only: what shipped, what was verified, what the next session should pick up. **Updated in the same commit that changes a gate.**
+
+#### 2026-12-05 (session 20) · R2.2a — category data layer (14 standard garments)
+
+**Why:** the client's feedback (§7.0c) replaces "one versioned measurement per customer" with "one editable measurement per **garment**". That decision belongs in the data layer first, and it has to exist before P10 writes the measurement schema.
+
+**Shipped** (commit `de96c9c` — additive; no screen touched)
+
+- **Types** (`src/data/types.ts`): `CategoryGender`; `CategoryField` (extends `TemplateField` with `bodyAnchor` + `archivedAt`); `Category` (`businessId: string | null`, `null` = the admin's standard catalogue); `CategoryMeasurement` (one row per customer + category, no versions — becomes `Measurement` in R2.2c).
+- **Catalogue** (`src/data/categories.ts`): one `FIELD_LIBRARY` of 26 shared definitions feeding **14 garments** — 7 men · 6 women · 1 unisex *Custom / Other*. Approved additions: `ankle`, `danshiki_length`, `shorts_length`, `kaftan_length`, `crotch_rise`. Helpers: `categoriesForGender()` (own gender + unisex; unknown or `other` sees all), `orderedCategories()` (archived last), `createStandardCategories()` (mutable copies).
+- **Repository**: `categories.list/save/archive` + a new `read_only` error code — a platform row is refused the same way the P10 RLS policy will refuse it.
+- **Seed + hooks**: the catalogue seeds idempotently (no `MOCK_VERSION` bump — a bump re-seeds the database and would wipe a tester's customers), plus `useCategories` / `useLiveCategories` / `useSaveCategory` / `useArchiveCategory`.
+
+**Verified:** `npm run typecheck` clean · `npm test` **280/280** (was 262) — 18 new tests: 14 categories, unique field ids per garment, every legacy id keeps its label and group (no saved number orphaned), exactly the five approved new ids, rise measured wherever `trouser_length` is, gender routing 8 / 7 / 14, copies never mutate the constants, archived sorting.
+
+**Next session — start here:** **R2.2b**, the visible half — customer profile shows a category list, the chooser, entry by garment with upsert.
+
+#### 2026-12-05 (session 19) · R2.1 — the five quick wins from the client's test round
+
+The client tested the P9 demo and returned 13 items (§7.0c). The five that needed no decision shipped first, one commit each so each could be shown on the demo link:
+
+- `174c361` customer-profile project rows are **tappable** → project detail → Edit (they were dead: a `Card` with no `onPress` at all).
+- `a026a9f` project filters: **Pending · In progress · Overdue** beside the existing Active / Completed / Delivered / Archived / All, in a scrollable chip row.
+- `bc1e44f` **"New Job (Project)"** collects *date received* (editable, defaults to today), *proposed start* and *due*.
+- `a88966d` birthday + anniversary are **month + day** (`MM-DD`; a year is never stored, so age is never implied), with a Month/Day picker; 29 February reminds on 28 February.
+- `fc9da39` the app opens on **sign-in**; the landing moved to `/about`, linked from login and kept as the public/referral URL.
+
+**Verified:** `npm run typecheck` clean · `npm test` 262/262 at that point · deployed to `dioks.lit-grp.com`.
 
 #### 2026-11-29 (session 18) · Home preview — forest-dusk backdrop from the client's paywall reference
 
@@ -910,7 +981,7 @@ Typed routes cannot express a path assembled at runtime, so the fallback is cast
 
 | Screen | Fallback |
 |---|---|
-| measurement entry / compare / customer edit / new job | `/customers/{id}` |
+| Measurement entry / customer edit / new job | `/customers/{id}` |
 | customer profile | `/customers` |
 | project detail / attachments / project edit | `/projects` · `/projects/{id}` |
 | templates editor / list | `/templates` · `/settings` |
@@ -1115,6 +1186,72 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 
 **Next session — start here.** See the newest §7.0b entry (session 14): **P8 · Due engine, WhatsApp send + local notifications**. Remember the typed-routes gotcha: run `npm start` once after adding a route file, or `npm run typecheck` flags valid new paths as errors.
 
+### 7.0c R2 — client-feedback round (opened 5 December 2026)
+
+The client tested the deployed P9 demo against real tailoring work and returned **13 items**. This section is now the authority for the front end: the P9 design freeze holds everywhere the feedback did not touch, and every change below is recorded *here* rather than in a side note, because these items change the data model P10 is about to build.
+
+**Source documents:** `CLIENT_FEEDBACK_R2_PLAN.md` (feasibility, effort, what is deliberately deferred) and `R2_2_MEASUREMENTS_SPEC.md` (the measurement re-architecture, with the approved catalogue).
+
+#### What the client asked for, and what was agreed
+
+| # | Request | Verdict | Where |
+|---|---|---|---|
+| 1 | Birthday = day + month, optional | Build | R2.1 ✅ |
+| 2 | "New Job (Project)" with received / proposed start / due dates | Build | R2.1 ✅ |
+| 3 | All project filters, including overdue | Build | R2.1 ✅ |
+| 4 | Customer → project → view details → edit | Build (a real dead end) | R2.1 ✅ |
+| 5 | **Measurements per category, no versioning** | Build — **first** | R2.2a ✅ → b–f |
+| 6 | Login as the first screen | Build | R2.1 ✅ |
+| 7 | Compact home header + bell + support (chat = WhatsApp first) | Build | R2.3 |
+| 8 | Bottom bar → "More" hub (settings, income, community, logout) | Build (income/community = placeholders) | R2.3 |
+| 9 | Labeled body-diagram modal in measurement entry | Build with #5 | R2.2f |
+| 10 | Share a customer's measurements to another tailor on WhatsApp | Build in R2.2 | R2.2d |
+| 11 | Bulk entry for a 100-piece order | **V2** — placeholder + design now | R2.3 |
+| 12 | Catalog of work photos under More | **V2** — placeholder now | R2.3 |
+| 13 | Plans Basic / Standard / Premium, menus defined by the admin | **Model + gate now**, admin UI in P14 | R2.3 |
+
+Items 11–13 ship as inert rows with an "available on…" badge, so the intent is visible in the demo without pretending the feature exists. Why they are not MVP is argued item by item in `CLIENT_FEEDBACK_R2_PLAN.md` §4.
+
+#### Decisions taken (these now supersede the earlier rows in this document)
+
+| Decision | In force from now | Supersedes |
+|---|---|---|
+| **Measurement model** | **One editable row per (customer, category)** — saving again edits it, it never adds a version; the compare screen and the version history are deleted | P6's versioned model, §6.2, §9.4 |
+| **Field definitions** | `Category` + `CategoryField` are **data**: seeded now, maintained by the admin in P14, read through the repository from day one. Values stay one `jsonb` object keyed by the immutable field id | Templates chosen at onboarding, §9.5 |
+| **Gender routing** | `Category.gender` = `male` / `female` / `unisex`; the picker offers the customer's own gender plus unisex. No gender on file, or `other`, sees everything | — (new) |
+| **Catalogue** | **14 garments approved**: 7 men, 6 women, *Custom / Other*. Adds `ankle`, `danshiki_length`, `shorts_length`, `kaftan_length`, `crotch_rise`. Children's garments deferred to P14 | PRD §7.1 "standard template" |
+| **Celebrations** | Birthday and anniversary are `MM-DD`: no year is stored, both parts are required, 29 February reminds on 28 February | A full ISO date (§6.2) |
+| **Job dates** | Date received is editable (defaults to today) and must be ≤ proposed start ≤ due; all three appear on the job and its rows | `orderReceivedAt` auto-set (§6.2) |
+| **Entry point** | Login is the first screen; the landing lives at `/about` and stays the public/referral URL | landing-first navigation |
+| **Existing demo data** | A `MOCK_VERSION` 4 migration files the old single measurement under **Custom / Other**, so the demo never looks empty | — (new) |
+| **Diagram** | Front + back **vector SVG we draw** (no commissioned asset); hotspots are driven by `CategoryField.bodyAnchor` | — (new) |
+| **Sharing** | "Share measurements" reuses the P8 WhatsApp sheet and can send to **any number** — a colleague is not a customer record | — (new) |
+| **Support** | WhatsApp-first `/support` now; real in-app chat is **V3** | — (new) |
+
+#### What this changes in the rest of this document
+
+- **§5.2** — screens 11, 16, 19, 22, 23, 24, 25, 31 and 32 change; the compare screen is deleted; new screens are listed in §5.2a.
+- **§6.2 / §6.3** — the domain types and the repository contract below now show the R2 shape.
+- **§9.4 / §9.5** — the P10 schema is rewritten **before it is built**: one row per customer + category, and `categories` / `category_fields` replace `measurement_templates`.
+- **§7.1** — **P6 is superseded**; P4's measurement half is re-opened; P9's signature is void for the changed screens and is re-taken after R2.2 + R2.3.
+- **V1.1 register** — add *Community*, *Income tracker*, *In-app chat (V3)*, *Catalog (V2)*, *Bulk entry (V2)* and *plan entitlements + admin mapping (P14)*, each with the reason it is not MVP.
+
+#### Build order and status
+
+| Step | Scope | Status |
+|---|---|---|
+| **R2.1** | Project rows link to detail · all filters · job dates · birthday month+day · login-first | ✅ shipped (262 tests) |
+| **R2.2a** | Data layer: types, 14-garment catalogue, `categories` repository, seed, hooks | ✅ **shipped 5 Dec 2026** (`de96c9c`, 280 tests) |
+| **R2.2b** | Customer profile category list · chooser sheet · entry by garment (upsert) · job measurement card | ⬜ **next** |
+| **R2.2c** | Delete versioning: compare screen + engine + tests, history block, old measurement API, onboarding to units-only, landing copy, activate the `MOCK_VERSION` 4 migration | ⬜ |
+| **R2.2d** | Share measurements on WhatsApp: `measurement_share` template, "send to another number" | ⬜ |
+| **R2.2e** | Settings → Categories manager (standard read-only, the tailor's own editable) | ⬜ |
+| **R2.2f** | Body-diagram modal, hotspots from `bodyAnchor`, front and back | ⬜ |
+| **R2.3** | Compact home + bell + support · "More" hub · `useFeature` plan gate + V2 placeholders | ⬜ |
+| **P10** | Supabase — unchanged scope, **new measurement schema** (§9.4–9.5); the category model makes it simpler than the versioned one | ⬜ |
+
+Estimate: **13–19 build days** of mock-data work for the whole round (quick wins ≈ 3, measurements ≈ 7–10, navigation + the plan gate ≈ 4–5½). The sequencing rule that matters: **R2.2 finishes before P10 starts**, or the measurement schema gets written twice.
+
 ### 7.1 Overview
 
 | Phase | Name | Days | Gate (exit criteria) | Status |
@@ -1123,12 +1260,12 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P1 | Design system & shell | 3 | `theme.ts`, 24 shared components, `AppFrame`, component gallery route; 430px contract verified on 5 viewports | ◐ tokens · `AppFrame` · gallery ✅ · **11 of 24 components** · 430px verified at 360 / 430 / 1440 |
 | P2 | Landing + auth (mock) | 4 | Landing, pricing, login, register, forgot/reset, verify — all navigable, no dead ends | ◐ landing + 4 auth screens ✅ · **no pricing block** · **no verify screen** (P11) |
 | P3 | Onboarding + dashboard | 4 | New user reaches a populated demo dashboard in <60s; skeleton/empty/populated states | ◐ onboarding + dashboard ✅ · empty/populated ✅ · **no skeleton loading states** |
-| P4 | Customers + measurements | 6 | Create/read/update/soft-delete customer; 18-field measurement entry; version history with persistence | ✅ **gate met 17 Nov 2026** — create · read · update · soft-delete + restore · 18-field entry · versioned history all verified in-browser. Open (not gate): 500-row perf unmeasured, standalone `[id]/measurements` route deferred to P6 |
+| P4 | Customers + measurements | 6 | Create/read/update/soft-delete customer; measurement entry per garment with persistence | ◐ **re-opened by R2.2 (§7.0c)** — the customer half is ✅ (create · read · update · soft-delete + restore · 18-field entry all verified in-browser, 17 Nov 2026); the measurement half is being rebuilt per **category**: the entry screen becomes category-driven (R2.2b) and the version history is deleted (R2.2c). Open (not gate): 500-row perf unmeasured |
 | P5 | Projects + status flow | 5 | Full status machine with confirmations; attachments; archive; overdue derivation | ✅ **gate met 17 Nov 2026** — 6-move machine (12 tests + enforced in the mock), filtered list, detail with confirmations, new/edit job, attachments grid (add/caption/remove), archive by year + reopen, overdue derivation used across home/list/detail. Open (not gate): attachments store local URIs in the mock (P12 swaps to signed URLs), 12-photo cap, project soft-delete deliberately not built (§7.0b session 9) |
-| P6 | Templates + compare | 4 | Editor with reorder/rename/add/delete + validation; compare with deltas and revert | ✅ **gate met 17 Nov 2026** — compare (9 tests) + copy-forward revert with provenance, templates list + editor (rename keeps the id, custom fields get `custom_<slug>`, reorder, delete, zod validation). Open (not gate): reorder is ↑/↓ not drag, delete warning is copy-based (no bulk measurement read yet), live preview is the field list itself |
+| P6 | Templates + compare | 4 | Editor with reorder/rename/add/delete + validation; compare with deltas and revert | ⛔ **superseded by R2.2 (§7.0c)** — shipped and proven 17 Nov 2026 (compare 9 tests, editor, `custom_<slug>` ids, rename keeps the id), then deleted by client feedback: no versioning, no compare, and the template editor becomes the **categories manager** (R2.2e). The rename-keeps-the-id rule survives into `CategoryField` |
 | P7 | Settings, paywall, referral UI | 4 | Subscription/expiry/referral/export/trash/danger screens with mock states | ✅ **gate met 26 Nov 2026** — 9 settings/route screens + paywall; read-only enforced in the UI on every write screen and in the repository; 44 new pure tests (subscription phase, 30-day trash, WhatsApp tokens, business profile). Verified in-browser incl. expired-account block and renewal. Open (not gate): export simulated until P15, notifications preference only until P8, credits stated as ₦0.00 (P13B descoped) |
 | P8 | Due engine + WhatsApp + notifications | 3 | Due list correct across time-travel; WhatsApp preview + deep link; local notification scheduled | ✅ **gate met 26 Nov 2026** — engine over projects + customers (deliveries, pickups/follow-ups, birthdays, anniversaries) with studio-timezone boundaries and a +30-day clock test; Due tab + Home "Today" card; WhatsApp preview sheet driven by the six saved templates (kind → template, tokens filled, `wa.me` digits only); `expo-notifications` permission flow + nearest-20 scheduling at the saved time, with an explicit browser fallback. Open (not gate): native builds not booted here, so a scheduled notification firing on a device is still to be observed; `follow_up` currently means "completed, awaiting collection" |
-| P9 | **Polish + DEMO + client sign-off** | 3 | All 44 screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ◐ **engineering complete 26 Nov 2026 — awaiting device review + signature.** Journey test 14/14 (`npm run e2e:web`), a11y audit clean, 38 screens captured, seed locked by a dataset test, dev surfaces gated out of production builds, sign-off form + demo script + review pack written (`docs/P9_*.md`). Remaining: the client's device pass and the signature |
+| P9 | **Polish + DEMO + client sign-off** | 3 | All screens reviewed on iPhone + Android; **written sign-off** recorded; design freeze | ◐ **client device pass done 5 Dec 2026 — it returned 13 items, so the signature is void for the changed screens and the round continues as R2 (§7.0c).** Engineering was complete 26 Nov 2026: journey test 14/14, a11y audit clean, 38 screens captured, seed locked by a dataset test, dev surfaces gated, `docs/P9_*.md` written. **Re-signature due after R2.2 + R2.3** |
 | P10 | Supabase foundation & hardened schema | 5 | Migrations applied; RLS negative tests pass; buckets + policies; seed data; ERD matches §9 | ⬜ not started |
 | P11 | Auth + real data wiring | 5 | Real signup/login/reset on web + native; onboarding writes business_profile; CRUD on all entities | ⬜ not started |
 | P12 | Storage, images, offline outbox | 4 | Photos ≤120 KB, private access via signed URLs; offline create/sync with no duplicates | ⬜ not started |
@@ -1138,13 +1275,13 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 | P15 | Export, retention, analytics, QA | 5 | Export + purge + events; full QA matrix; a11y & perf budgets met | ⬜ not started |
 | P16 | PWA release + store packaging + pilot | 5 | Live PWA on domain; EAS builds; store submissions; 3 pilot tailors onboarded | ⬜ not started |
 
-**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⬜ not started. **P4–P8 are at `✅`**; **P9 is `◐`** — its engineering half is done and proven in a browser, and only the client's device pass and the written signature remain. P0–P3 remain `◐` with the gaps listed above. Update this table and §7.0b in the same commit that closes a gap.
+**Legend:** ✅ gate met and proven · ◐ built, gate has the listed gap · ⛔ superseded by R2 · ⬜ not started. **P5, P7 and P8 are `✅`. P4 is `◐`** (re-opened by R2.2 for its measurement half), **P6 is `⛔`** (superseded by R2.2), **P9 is `◐`** (the signature is re-taken after R2.2 + R2.3). P0–P3 remain `◐` with the gaps listed above. **The active work is the R2 round — its steps, decisions and statuses live in §7.0c.**
 
-**Total:** ≈ **70 working days** to pilot (~14 weeks at 5 days/week, plus review buffer), **73** if the optional referral-credit phase (P13B) is funded. Of that, **P0–P9 = 38 working days (~7.5 weeks)** is the mock front end you want to see and approve first; backend, payments, QA and release are the remaining 32.
+**Total:** ≈ **70 working days** to pilot (~14 weeks at 5 days/week, plus review buffer), **73** if the optional referral-credit phase (P13B) is funded. The R2 feedback round adds **13–19 days** of mock-data work (it consumes front-end days, not backend ones). Of the original estimate, **P0–P9 = 38 working days (~7.5 weeks)** is the mock front end; backend, payments, QA and release are the remaining 32.
 
 ### 7.2 Detailed phases — build and test per phase
 
-#### FRONT END (mock data) — ends with client sign-off
+#### FRONT END (mock data) — ends with client sign-off (re-taken after R2.2 + R2.3)
 
 **P0 · Foundation & repo — 2 days**
 - *Build:* `create-expo-app` (TypeScript, expo-router), folders (`src/app`, `src/components`, `src/features`, `src/data`, `src/lib`, `src/theme`), strict tsconfig, ESLint/Prettier, jest + RNTL + Vitest configs, `.env.example` (`EXPO_PUBLIC_DATA_SOURCE=mock`), Vercel project + SPA rewrite, `public/index.html` + `manifest.webmanifest` + icons, git repo with conventional commits.
@@ -1167,19 +1304,19 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 - *Exit:* new user → populated dashboard in <60s; empty state is presentable.
 
 **P4 · Customers + measurements — 6 days**
-- *Build:* customers list (sections, search, 500-row perf), new/edit customer, E.164 normaliser, duplicate warning, profile with segmented tabs, measurements history, measurement entry (§4.6) with fraction chips, ghost values, progress, drafts, save-as-version; soft delete + restore.
-- *Test:* Vitest for phone normaliser, unit conversion (in↔cm, fractions), draft merge; RNTL for the measurement form; perf: 500-customer scroll on FlashList; Playwright: create customer → save measurements → reload persists.
-- *Exit:* measurement entry works one-handed on a real phone; versions persist across reloads; delete/restore works.
+- *Build:* customers list (sections, search, 500-row perf), new/edit customer, E.164 normaliser, duplicate warning, profile with segmented tabs, **measurements by category** (R2.2b), measurement entry (§4.6) with fraction chips, ghost values, progress, drafts, **upsert save**; soft delete + restore.
+- *Test:* Vitest for phone normaliser, unit conversion (in↔cm, fractions), draft merge; RNTL for the measurement form; perf: 500-customer scroll on FlashList; Playwright: create customer → save a garment's measurements → reload persists.
+- *Exit:* measurement entry works one-handed on a real phone; one row per garment persists across reloads; delete/restore works.
 
 **P5 · Projects + status flow — 5 days**
 - *Build:* projects tab with filters, new project (measurement linking, date pickers), project detail, edit, status transition sheet with the full state machine, Delivered confirmation + archive reminder, archive screen, attachments grid (camera/library), overdue derivation.
 - *Test:* Vitest for the status machine (all legal/illegal transitions), overdue/soon classifiers, date formatting; RNTL for confirmation dialogs; Playwright: create → complete → deliver → archive including the reminder toast.
 - *Exit:* nothing can reach `archived` without passing `delivered` + confirmation; illegal transitions impossible in the UI.
 
-**P6 · Templates + version comparison — 4 days**
-- *Build:* templates list, editor (add / rename / reorder by drag / delete), field validation, delete warning when measurements exist, live preview, compare screen with deltas and "revert as new version".
-- *Test:* zod schema unit tests (`TemplateV1`); renaming a field must not orphan history (stable field keys); RNTL for editor validation; compare maths including `null` values and unit switches.
-- *Exit:* renaming a field never loses historical values; compare stays readable at 18 fields.
+**P6 · Templates + version comparison — 4 days · ⛔ superseded by R2.2**
+- *Original build:* templates list, editor (add / rename / reorder / delete), field validation, compare screen with deltas and "revert as new version".
+- *What survives into R2.2:* the **field editor** becomes the **categories manager** (R2.2e) — add / rename / reorder / archive, with the same rule that a field's key never moves. The compare engine, its screen and its 13 tests are deleted with versioning (R2.2c).
+- *Exit (historical):* renaming a field never loses values; compare stayed readable at 18 fields.
 
 **P7 · Settings, paywall, referral, export UI — 4 days**
 - *Build:* settings hub, business profile, preferences (units/notifications), WhatsApp templates editor with token preview, subscription screen, paywall, referral card, export screen, trash, danger zone.
@@ -1204,7 +1341,7 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 - *Exit:* the negative-test SQL suite passes; no table is readable by the anon key without a policy.
 
 **P11 · Auth + real data wiring — 5 days**
-- *Build:* `supabaseRepo` implementing the same interface; signup/login/logout/reset (web + native deep link + universal links), email verification, onboarding writes, CRUD for customers/measurements/projects/templates, status events, soft delete/restore.
+- *Build:* `supabaseRepo` implementing the same interface; signup/login/logout/reset (web + native deep link + universal links), email verification, onboarding writes, CRUD for customers/measurements/projects/**categories**, status events, soft delete/restore. The repository contract now includes the category catalogue and the measurement **upsert** (R2.2), so parity is proven on both.
 - *Test:* parity suite — the same repository contract tests run against mock **and** Supabase; real-device password reset via email; two-account isolation re-run through the UI; session refresh across app backgrounding.
 - *Exit:* `EXPO_PUBLIC_DATA_SOURCE=supabase` and the app behaves identically; no screen required a change.
 
@@ -1260,8 +1397,9 @@ Direction from the client: **keep the palette**, tighten the UI/UX against the s
 1. Tailor B cannot read, write, delete or guess-URL any of Tailor A's customers, measurements, projects, photos.
 2. A user cannot change their own `role` or `referral_credit_balance`.
 3. Expired subscription: create/update rejected by **Postgres**, not just the UI; reads and export still work; renewal restores everything.
-4. Two `is_current` measurements can never coexist for one customer.
-5. Saving measurements always creates a new version; editing history is impossible; revert creates a new version.
+4. One measurement per customer + garment: a second save **updates** the row (no duplicate), and the unique key is business-scoped so two businesses cannot collide.
+5. A measurement `data` object with a key that is not a `category_fields.key` of that category is rejected by the trigger; an archived field keeps its value in `data` but never appears in the form.
+5a. Category isolation: a tailor cannot edit a `business_id is null` standard category (the mock raises `read_only`; P10 must reject it), and cannot see another tailor's own category or field.
 6. `archived` is unreachable without `delivered` + a confirmation; archived items remain visible to their owner.
 7. Offline create/update → reconnect → exactly one record (idempotency), with no lost edits.
 8. Photo upload: ≤120 KB, private, wrong-business path rejected, deleted-with-parent.
@@ -1378,8 +1516,8 @@ end $$;
 Every writable table gets **split policies** instead of the single `for all` policy:
 
 ```sql
--- repeat the pattern for customers, customer_measurements, customer_projects,
--- measurement_templates, project_attachments
+-- repeat the pattern for customers, measurements, customer_projects,
+-- categories, category_fields, project_attachments
 drop policy if exists "Users can CRUD own customers" on public.customers;
 
 create policy customers_read on public.customers
@@ -1432,73 +1570,104 @@ create policy media_delete on storage.objects for delete to authenticated
 
 Serve photos as **signed URLs (1 hour)** and store only the path in the database. Never construct public URLs. The `{business_id}` first folder is what makes the policy a one-liner.
 
-### 9.4 One current measurement, versioned atomically
+### 9.4 One measurement per customer + category (rewritten by R2 — no versions)
+
+The versioned model of 14 Nov 2026 was **deleted by client feedback** (§7.0c). The rule is now the one a tailor states: *a customer has one current measurement per garment*, and saving again corrects it.
 
 ```sql
-create unique index if not exists one_current_measurement_per_customer
-  on public.customer_measurements (customer_id) where is_current;
+create table public.measurements (
+  id          uuid primary key default gen_random_uuid(),
+  business_id uuid not null references public.businesses(id),
+  customer_id uuid not null references public.customers(id) on delete cascade,
+  category_id uuid not null references public.categories(id),
+  data        jsonb not null default '{}'::jsonb,     -- { "chest": 40, "waist": 34.5 }
+  unit        text  not null default 'inches' check (unit in ('inches','cm')),
+  notes       text,
+  updated_at  timestamptz not null default now(),
+  unique (business_id, customer_id, category_id),     -- the "one editable measurement" rule
+  check (jsonb_typeof(data) = 'object')
+);
 
-create or replace function public.save_measurement_version(
-  p_customer_id uuid, p_data jsonb, p_unit text, p_notes text default null
-) returns public.customer_measurements
-language plpgsql security definer set search_path = public as $$
-declare v_business uuid; v_version int; v_row public.customer_measurements;
-begin
-  select business_id into v_business from public.customers where id = p_customer_id;
-  if v_business is null or v_business <> public.current_business_id() then
-    raise exception 'not_authorized';
-  end if;
-  perform public.assert_subscription_active(v_business);
-
-  update public.customer_measurements set is_current = false
-   where customer_id = p_customer_id and is_current;
-
-  select coalesce(max(version_number), 0) + 1 into v_version
-    from public.customer_measurements where customer_id = p_customer_id;
-
-  insert into public.customer_measurements
-    (customer_id, business_id, measurements_data, version_number, unit, is_current, notes)
-  values (p_customer_id, v_business, p_data, v_version, p_unit, true, p_notes)
-  returning * into v_row;
-
-  return v_row;
-end $$;
+create index measurements_data_gin on public.measurements using gin (data);  -- only if value search is added
 ```
 
-Direct `insert`/`update` on `customer_measurements` is revoked from `authenticated`; measurement writes go through this function only, which guarantees a single `is_current` row per customer.
+The unique key **is** the design: an upsert (`on conflict (business_id, customer_id, category_id) do update`) cannot produce two "current" rows, so there is no `is_current` flag to keep in sync and no partial index to defend. A `before insert or update` trigger rejects any `data` key that is not a `category_fields.key` of that category, so a buggy client cannot write `{"chest ": 40}` and quietly split the data.
 
-### 9.5 Measurement template schema + seeded standard templates
+Nothing historical is lost by dropping versions: a field that is archived leaves the form but its value stays in `data`, and the old single demo measurement is migrated into *Custom / Other* (§7.0c).
 
-The JSONB needs a **contract** so the editor, the form and the database agree. Version it from day one:
+**Impact on P10:** the phase now creates one table instead of two, and its RLS negative tests assert that two nearly identical writes from different businesses do not collide (the unique key is business-scoped).
 
-```json
-{
-  "v": 1,
-  "fields": [
-    { "id": "waist", "label": "Waist", "group": "upper", "type": "number", "unit": "inches", "required": true, "order": 5 },
-    { "id": "hip",   "label": "Hip",   "group": "upper", "type": "number", "unit": "inches", "required": true, "order": 6 }
-  ]
-}
-```
+### 9.5 Categories and fields: relational definitions, JSONB values
+
+The versioned template JSONB of 14 Nov 2026 is **not built**: definitions became rows, so the admin can add, rename, reorder and archive a field without a migration or a deploy. The mock has shipped this shape since R2.2a (`src/data/categories.ts` maps 1:1 onto these two tables).
 
 ```sql
-alter table public.measurement_templates
-  add constraint fields_definition_is_v1
-  check (fields_definition ? 'fields' and jsonb_typeof(fields_definition -> 'fields') = 'array');
+create table public.categories (
+  id          uuid primary key default gen_random_uuid(),
+  business_id uuid references public.businesses(id),   -- NULL → platform standard, admin-owned
+  name        text not null,
+  gender      text not null default 'unisex' check (gender in ('male','female','unisex')),
+  sort_order  int  not null default 0,
+  archived_at timestamptz,
+  created_at  timestamptz not null default now()
+);
+
+create table public.category_fields (
+  id          uuid primary key default gen_random_uuid(),
+  category_id uuid not null references public.categories(id) on delete cascade,
+  business_id uuid references public.businesses(id),  -- NULL → standard field
+  key         text not null,                          -- IMMUTABLE: 'chest', 'custom_collar_stand'
+  label       text not null,                           -- editable: 'Chest'
+  field_group text not null default 'upper',
+  value_type  text not null default 'number' check (value_type in ('number','text')),
+  unit        text check (unit in ('inches','cm')),
+  required    boolean not null default false,
+  body_anchor text,                                   -- drives the R2.2f body diagram
+  sort_order  int not null default 0,
+  archived_at timestamptz,
+  unique (category_id, key)
+);
 ```
 
-**Golden rule:** `id` is the permanent key stored inside every `measurements_data` object; `label` is only what the tailor sees. Renaming "Bust" to "Chest" must therefore **not** change `id` — that is what makes measurement history survive template edits.
+**Golden rule (unchanged in spirit):** `key` is the permanent key stored inside every measurement's `data`; `label` is only what the tailor reads. Renaming "Bust" to "Chest" must **not** change `key` — that is exactly what keeps saved numbers attached after a category edit. A field that holds values is never hard-deleted: `archived_at` hides it from the form and keeps the number.
 
-Seeded standards (PRD §7.1) — `id`s are stable, labels editable:
+**Isolation without extra work** — every row carries `business_id`, and `null` means "platform standard":
 
-| Template | Fields |
-|---|---|
-| **Women — Standard (18)** | neck, shoulder, bust, under_bust, waist, hip, sleeve_length, bicep, armhole, wrist, back_length, front_length, gown_length, skirt_length, thigh, knee, trouser_length, inseam |
-| **Men — Standard (14)** | neck, shoulder, chest, waist, hip, sleeve_length, bicep, wrist, shirt_length, jacket_length, trouser_length, thigh, knee, inseam |
-| **Children — Standard (10)** | height, chest, waist, hip, shoulder, sleeve_length, top_length, trouser_length, neck, head |
-| **Blank** | 0 fields (build your own) |
+```sql
+alter table public.categories      enable row level security;
+alter table public.category_fields enable row level security;
 
-Groups: `upper`, `lower`, `length`, `custom`. Default unit follows `business_profiles.preferred_unit`; the measurement row still stores the unit it was entered in, so historical values never silently change meaning.
+create policy categories_read on public.categories for select
+  using (business_id is null or business_id = public.current_business_id());
+
+create policy categories_write on public.categories for all
+  using (business_id = public.current_business_id())
+  with check (business_id = public.current_business_id());
+-- the same pair on category_fields; measurements stays business_id-only both ways
+```
+
+A tailor therefore reads the standard catalogue **and** their own garments, writes only their own, and cannot see another tailor's fields even by calling the API directly. The admin writes the `business_id is null` rows with the service role in P14 — never through a client policy — which is the same rule the mock already enforces with its `read_only` error.
+
+**Seeded standard catalogue — approved 5 December 2026** (`business_id null`, `sort_order` 1..14, first six fields of each `required`):
+
+| Garment | Gender | Fields |
+|---|---|---|
+| Long-sleeve tee | male | neck, shoulder, chest, sleeve_length, bicep, wrist, shirt_length |
+| Short-sleeve tee | male | neck, shoulder, chest, sleeve_length, shirt_length |
+| Polo | male | neck, shoulder, chest, waist, sleeve_length, shirt_length |
+| Trouser | male | waist, hip, crotch_rise, thigh, knee, trouser_length, inseam, ankle |
+| Danshiki | male | neck, shoulder, chest, sleeve_length, waist, hip, danshiki_length |
+| Suit (two-piece) | male | neck, shoulder, chest, waist, hip, sleeve_length, bicep, wrist, jacket_length, thigh, knee, trouser_length, inseam, crotch_rise |
+| Shorts | male | waist, hip, thigh, inseam, shorts_length |
+| Gown / dress | female | bust, under_bust, waist, hip, shoulder, sleeve_length, back_length, front_length, gown_length |
+| Blouse / top | female | bust, waist, shoulder, sleeve_length, neck, top_length |
+| Skirt | female | waist, hip, skirt_length |
+| Trouser | female | waist, hip, crotch_rise, thigh, knee, trouser_length, inseam, ankle |
+| Kaftan / abaya | female | bust, waist, hip, shoulder, sleeve_length, kaftan_length |
+| Two-piece suit | female | bust, waist, hip, shoulder, sleeve_length, jacket_length, skirt_length, trouser_length, crotch_rise |
+| Custom / Other | unisex | *(empty — the tailor adds fields; home of migrated data and of school uniforms until P14)* |
+
+Five field keys are **new** in this round — `ankle`, `danshiki_length`, `shorts_length`, `kaftan_length`, `crotch_rise`. Every other key already existed in the P6 templates, so no saved number changes meaning. Groups stay `upper` / `lower` / `length` / `custom`; the default unit follows `business_profiles.preferred_unit`, and each measurement row stores the unit it was entered in, so historical values never silently change meaning.
 
 ### 9.6 Atomic, fraud-resistant onboarding with a referral code
 
@@ -1643,7 +1812,8 @@ No policy grants admins `select` on customers, measurements, projects, attachmen
 create index if not exists idx_customers_business    on public.customers (business_id, created_at desc);
 create index if not exists idx_customers_phone       on public.customers (business_id, phone_e164);
 create index if not exists idx_customers_deleted     on public.customers (business_id, deleted_at);
-create index if not exists idx_measurements_customer on public.customer_measurements (customer_id, version_number desc);
+create index if not exists idx_measurements_customer on public.measurements (business_id, customer_id);
+create index if not exists idx_categories_business    on public.categories (business_id, sort_order);
 create index if not exists idx_projects_business     on public.customer_projects (business_id, status, expected_delivery_date);
 create index if not exists idx_projects_due          on public.customer_projects (business_id, expected_delivery_date)
   where status in ('pending','in_progress','completed');
@@ -1651,8 +1821,8 @@ create index if not exists idx_attachments_project   on public.project_attachmen
 
 create or replace function public.set_updated_at() returns trigger
 language plpgsql as $$ begin new.updated_at = now(); return new; end $$;
--- attach to business_profiles, customers, customer_projects, measurement_templates,
--- project_attachments, subscriptions
+-- attach to business_profiles, customers, categories, category_fields,
+-- customer_projects, project_attachments, subscriptions
 ```
 
 Also: `set search_path = public` on every function (done above), `pg_cron` for the purge, and column-level grants wherever a column must never be client-writable.
@@ -1729,8 +1899,8 @@ Enable RLS on all three and reuse the split-policy pattern from §9.2 (`business
 | `business_profiles` | drop `role` and `referral_credit_balance`; add `timezone`, `reminder_prefs`; column-level update grants |
 | `platform_admins` | **new** — admin identity, service-role only |
 | `customers` | add `phone_e164` (indexed); keep `phone_number` for display; `deleted_at` + filtered views |
-| `customer_measurements` | partial unique index on `is_current`; writes only via `save_measurement_version()` |
-| `measurement_templates` | JSONB check constraint; `is_default`; seeded standard templates |
+| `measurements` | **rewritten by R2** — one row per `(business_id, customer_id, category_id)` with `data jsonb`; no versions, no `is_current`. The old `customer_measurements` table is never created |
+| `categories`, `category_fields` | **rewritten by R2** — replace `measurement_templates`; `business_id null` = platform standard; the 14-garment catalogue is seeded |
 | `customer_projects` | add `follow_up_at`, `archived_at`; replace `design_photos` with attachments |
 | `project_attachments` | **new** — kind, caption, sort, width/height, storage_path, soft delete |
 | `project_status_events` | **new** — append-only transitions |
@@ -1738,7 +1908,7 @@ Enable RLS on all three and reuse the split-policy pattern from §9.2 (`business
 | `app_events` | **new** — 12 funnel events |
 | `credit_ledger` | **new** — only if P13B is funded |
 | Storage | 2 private buckets + 4 path-scoped policies |
-| Functions | `current_business_id`, `subscription_is_active`, `assert_subscription_active`, `save_measurement_version`, `create_business_profile`, `is_platform_admin`, `admin_metrics`, `purge_deleted_records` |
+| Functions | `current_business_id`, `subscription_is_active`, `assert_subscription_active`, `validate_measurement_keys` (trigger), `create_business_profile`, `is_platform_admin`, `admin_metrics`, `purge_deleted_records` |
 | Views | `v_customers`, `v_projects` (deleted filtered), `v_due_projects` |
 
 ---
@@ -1762,6 +1932,12 @@ Enable RLS on all three and reuse the split-policy pattern from §9.2 (`business
 | D-13 | WhatsApp message copy | 6 templates drafted in P8 for your approval | P8 |
 | D-14 | Accounts ownership | DIOKS TAILORS owns Vercel, Supabase, Paystack, Apple, Google accounts | P16 |
 | D-15 | Privacy/terms + DPA | NDPR-aligned drafts reviewed by you before P16 | P9/P16 |
+| D-23 | **Measurement model** (client feedback, 5 Dec 2026) | **One editable measurement per customer + garment**; no versions, no compare screen; the category list is data, not a hard-coded screen | P10 | **decided — R2.2a built** |
+| D-24 | **Standard catalogue** | 14 garments (7 men · 6 women · *Custom / Other*); adds `ankle`, `danshiki_length`, `shorts_length`, `kaftan_length`, `crotch_rise`; children's garments in P14 | R2.2 / P14 | **decided — R2.2a built** |
+| D-25 | **Celebrations** | Birthday + anniversary are `MM-DD`: no year stored, both parts required, 29 Feb reminds on 28 Feb | P8 / P11 | **decided — R2.1 shipped** |
+| D-26 | **Job dates** | Date received editable (defaults today) and ≤ proposed start ≤ due | P5 / P11 | **decided — R2.1 shipped** |
+| D-27 | **First screen** | Login; the landing becomes `/about` and stays the public/referral URL | P2 / P11 | **decided — R2.1 shipped** |
+| D-28 | **Support, chat, bulk entry, catalog** | WhatsApp-first `/support` now; real chat in **V3**; Bulk entry and Catalog shipped as **placeholders** on the More hub | R2.3 | pending R2.3 |
 
 > **SMS / WhatsApp wishes** (your new question — monthly SMS vs 1-tap WhatsApp) is analysed separately in `DIOKS_Tailors_MVP_Scope_Deferrals_and_V1.1.md` §3, with decisions **D-16 … D-21**. Short answer: WhatsApp 1-tap in the MVP (free, personal, replies come back to the tailor), SMS as a **paid V1.1 add-on**, occasion-based instead of monthly, and no fully-automated sending before V2.
 >
@@ -1795,8 +1971,9 @@ Enable RLS on all three and reuse the split-policy pattern from §9.2 (`business
 | §5.1 Register/login/recover | 4–8 | P2, P11 | Password reset on a real device; locked-out state |
 | §5.2 Business profile | 10, 33 | P3, P11 | Profile saved; logo ≤120 KB |
 | §6.1–6.2 Customers | 15, 19–21 | P4, P11 | Create/search/open/delete/restore |
-| §7.1–7.2 Templates | 11, 31, 32 | P6, P11 | Rename does not orphan history |
-| §7.3–7.4 History & retrieval | 22–24 | P4/P6, P11 | Test #4 and #5 |
+| §7.1–7.2 Categories & fields | 31, 32 (+ category chooser) | R2.2a–e, P11/P14 | Renaming a field never moves a saved number; standard rows are read-only to tailors |
+| §7.3–7.4 Measurements by garment & retrieval | 22, 23 | R2.2b, P11 | Test #4 and #5 (upsert + key validation) |
+| §6.3 Celebrations (month + day) | 19, 17 | R2.1, P8 | 29 Feb resolves to 28 Feb; no year stored |
 | §8.1–8.3 Projects & statuses | 16, 25–28 | P5, P11 | Test #6 |
 | §8.4 Delivery + archive reminder | 17, 28 | P5, P8 | Deliver → toast → archive manually |
 | §9 WhatsApp access/sharing | 17, 20, 26 | P8 | Test #9 on both platforms |
@@ -1831,6 +2008,8 @@ Enable RLS on all three and reuse the split-policy pattern from §9.2 (`business
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 14 Nov 2026 | Initial audit, design system, 44-screen IA, mock-data architecture, 17-phase plan, hardened backend delta spec |
+| 1.1 | 26 Nov 2026 | P9 engineering complete: journey test, a11y audit, 38 captured screens, seed frozen by a dataset test, sign-off documents |
+| 1.2 | 5 Dec 2026 | **R2 client-feedback round absorbed (§7.0c).** Measurement model replaces versioning with one row per customer + garment; templates become admin-maintained **categories** with a 14-garment catalogue; birthday/anniversary become `MM-DD`; job dates, project filters and login-first shipped (R2.1); §5.2 screens amended + §5.2a; §6.2/§6.3 rewritten; §9.4/§9.5 backend delta rewritten before P10; decisions D-23…D-28; P6 superseded, P4 re-opened, P9 signature to be re-taken |
 
 
 

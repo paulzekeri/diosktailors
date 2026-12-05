@@ -25,9 +25,9 @@ On a real phone: `npm start`, then scan the QR code (same Wi-Fi).
 
 > **Typed routes gotcha:** after adding or renaming a route file, run `npm start` once — Expo regenerates `.expo/types/router.d.ts`. Until then `npm run typecheck` reports valid new paths as type errors.
 
-## What exists today (P0–P7, mock data)
+## What exists today (P0–P8 + R2, mock data)
 
-Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.1 + §7.0b). Summary: **P9 engineering complete (26 Nov 2026)** — the demo build, journey test (14/14), accessibility audit, screen review pack and sign-off form are ready; **the phase closes on your device pass and signature** (`docs/P9_SIGNOFF.md`, `docs/P9_DEMO_SCRIPT.md`, `docs/P9_REVIEW_PACK.md`). Next after sign-off: **P10 · Supabase foundation**.
+Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` (§7.0c for the client-feedback round, §7.1 + §7.0b for phases and sessions). Summary: **the client tested the P9 demo and returned 13 items → R2 round (5 Dec 2026).** **R2.1 shipped** (project rows link to detail, all filters incl. overdue, job dates, birthday month+day, login-first) and **R2.2a shipped** (the category data layer: 14 standard garments). **Next: R2.2b** — customer profile category list, chooser, entry by garment with upsert. P10 Supabase starts only after R2.2 finishes, because R2.2 rewrites the measurement table.
 
 | Area | State |
 |---|---|
@@ -52,8 +52,9 @@ Phase status, gate caveats and the next task live in `docs/DIOKS_FashionSuite_De
 | Home "Today" card | done (P8): overdue / due today / next 7 days, opens Due; celebrations send through the same preview sheet |
 | Customers tab | done (P4): CRUD, soft delete + restore, E.164, duplicate warning |
 | Projects tab + detail | done (P5): five filters, status machine enforced in the data layer, new/edit job, reopen, archive by year, attachments |
-| Measurement compare | done (P6): changed-only diffs with unit-aware deltas, revert saves a new version with provenance |
-| Templates | done (P6): list + editor — rename keeps the field id, custom fields (`custom_<slug>`), reorder, delete |
+| Measurements (R2.2a) | done: `Category` / `CategoryField` / `CategoryMeasurement` types, 14-garment catalogue (`src/data/categories.ts`), `categories.list/save/archive` with `read_only` for platform rows, idempotent seed, hooks |
+| Measurement compare | **deleted by client feedback** (R2.2c) — one editable measurement per customer + garment, no versions |
+| Templates | **replaced by categories** (R2.2e) — the field editor becomes the Categories manager; the platform catalogue is read-only to tailors |
 | Settings hub | done (P7): studio / plan / data sections, derived subscription state, read-only banner when expired |
 | Business profile (settings) | done (P7): same form as onboarding plus logo replace, saves through `repo.business.save` |
 | Preferences | done (P7): unit, default template, reminders on/off + time, theme disabled with copy |
@@ -84,11 +85,12 @@ After onboarding, the dashboard shows the seeded studio data; a brand-new signup
 
 Reset the demo data at any time from a dev build with `resetMockDatabase()` (`src/data/mock/mockRepository.ts`), or from **Design system → Reset demo data**.
 
-## P9 demo & sign-off
+## P9 demo, R2 feedback & sign-off
 
-- **Sign-off form:** `docs/P9_SIGNOFF.md` — the design-freeze gate; P10 starts after it is signed
-- **Walkthrough:** `docs/P9_DEMO_SCRIPT.md` — two minutes, click by click, with the words to say
-- **Screen evidence:** `docs/P9_REVIEW_PACK.md` — all 38 built screens mapped to §5.2, with what is deliberately absent
+- **R2 round (5 Dec 2026):** the client's 13 requests after testing the demo — scope, decisions and per-step status are in `docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` **§7.0c**; the measurement re-architecture has its own spec, `docs/R2_2_MEASUREMENTS_SPEC.md`
+- **Sign-off form:** `docs/P9_SIGNOFF.md` — the design-freeze gate. **The signature is void for every screen R2 changed** and is re-taken after R2.2 + R2.3
+- **Walkthrough:** `docs/P9_DEMO_SCRIPT.md` — two minutes, click by click (re-scripted for the category flow when R2.2b lands)
+- **Screen evidence:** `docs/P9_REVIEW_PACK.md` — the 38 built screens mapped to §5.2 (regenerate with `-- --screens` after R2)
 - **Demo build:** `EXPO_PUBLIC_SHOW_DEV=1 npm run build:web` (keeps the design-system CTA and `/dev/gallery`); a plain `npm run build:web` hides both and redirects `/dev/gallery` to the landing
 - **Journey test:** `npm run e2e:web` (15 steps, real login, fails loudly) · `-- --a11y` adds the audit · `-- --screens` writes the review screenshots to `.tmp-shots/e2e/screens`
 - **Home backdrop preview:** Home carries the “forest dusk” sky from the client's paywall reference; `EXPO_PUBLIC_BACKDROP=night` switches to the reference's indigo. The other screens stay light until the client decides whether to roll it out (`docs/DIOKS_FashionSuite_Design_and_Dev_Plan.md` §7.0b session 18).
