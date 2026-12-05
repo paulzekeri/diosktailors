@@ -33,6 +33,7 @@ import {
 import { useLiveCategories } from '@/features/categories/queries';
 import { useCustomer } from '@/features/customers/queries';
 import { CategoryChooser } from '@/features/measurements/CategoryChooser';
+import { BodyDiagram } from '@/features/measurements/BodyDiagram';
 import { clearDraft, loadDraft, saveDraft } from '@/features/measurements/draftStore';
 import {
   useCategoryMeasurement,
@@ -87,6 +88,7 @@ export default function NewMeasurementScreen() {
   const readOnly = useReadOnly();
 
   const [chooserOpen, setChooserOpen] = useState(!categoryParam);
+  const [diagramOpen, setDiagramOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [unit, setUnit] = useState<Unit>('inches');
   const [draft, setDraft] = useState<MeasurementDraft>({});
@@ -337,6 +339,18 @@ export default function NewMeasurementScreen() {
             </Pressable>
           </View>
 
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Where to measure — open the body diagram"
+            onPress={() => setDiagramOpen(true)}
+            hitSlop={8}
+            style={styles.diagramLink}
+          >
+            <AppText variant="caption" weight="semiBold" color={colors.primary}>
+              Where to measure →
+            </AppText>
+          </Pressable>
+
           <View style={styles.identity}>
             <Avatar name={customer.data?.fullName ?? 'Customer'} uri={customer.data?.photoUrl} size="md" />
             <View style={styles.identityCopy}>
@@ -449,6 +463,21 @@ export default function NewMeasurementScreen() {
 
       {chooser}
 
+      {category ? (
+        <BodyDiagram
+          visible={diagramOpen}
+          onClose={() => setDiagramOpen(false)}
+          category={category}
+          onSelect={(fieldId) => {
+            const field = fields.find((entry) => entry.id === fieldId);
+            const y = field ? sectionOffsets.current[field.group] : undefined;
+            if (typeof y === 'number') {
+              scrollRef.current?.scrollTo({ y: Math.max(0, y - spacing.lg), animated: true });
+            }
+          }}
+        />
+      ) : null}
+
       <ConfirmDialog
         visible={confirmClear}
         title="Clear these measurements?"
@@ -469,6 +498,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: layout.gutter, paddingBottom: spacing.xxl, gap: spacing.lg },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   back: { minHeight: layout.touchTarget, justifyContent: 'center' },
+  diagramLink: { minHeight: layout.touchTarget, justifyContent: 'center', alignSelf: 'flex-start' },
   identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   identityCopy: { flex: 1, gap: spacing.xxs },
   progress: { gap: spacing.xs },
