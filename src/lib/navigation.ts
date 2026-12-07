@@ -1,30 +1,40 @@
-/**
- * A back action that always goes somewhere.
- *
- * Deep-linking (or refreshing the browser) produces **no history entry**, and
- * `router.back()` silently does nothing in that case — which looks like a broken
- * button. Every "back"/"close" affordance should use this with the screen's
- * logical parent as the fallback.
- */
-/**
- * Structural shape of the pieces of expo-router's `Router` this helper needs.
- * (The exported `Router` type is generic, and only these three methods matter.)
- */
-type BackCapable = {
-  canGoBack: () => boolean;
-  back: () => void;
-  replace: (href: never) => void;
-};
+import type { NavigateFunction } from 'react-router-dom';
 
-export function goBack(router: BackCapable, fallback: string): void {
-  if (router.canGoBack()) {
-    router.back();
+/**
+ * A back action that always leaves the current page.
+ * In iframes, refreshed tabs, or deep links, `window.history.length` can be > 1
+ * even when React Router's own history index (`history.state.idx`) is 0.
+ */
+export function goBack(navigate: NavigateFunction, fallback: string): void {
+  if (typeof window === 'undefined') {
+    navigate(fallback, { replace: true });
     return;
   }
-  /**
-   * Typed routes cannot express a path assembled at runtime (`/customers/${id}`).
-   * The fallback is always a real route; this is the only cast in the app's
-   * navigation helpers, kept here so no screen needs `as never` for back.
-   */
-  router.replace(fallback as never);
+
+  const state = window.history.state as { idx?: unknown } | null;
+  const routerIndex = typeof state?.idx === 'number' ? state.idx : 0;
+
+  if (routerIndex <= 0) {
+    navigate(fallback, { replace: true });
+    return;
+  }
+
+  const before = `${window.location.pathname}${window.location.search}`;
+  navigate(-1);
+
+  window.setTimeout(() => {
+    const after = `${window.location.pathname}${window.location.search}`;
+    if (after === before) {
+      navigate(fallback, { replace: true });
+    }
+  }, 100);
+}
+
+export function openExternalUrl(url: string): void {
+  if (typeof window === 'undefined') return;
+  const link = document.createElement('a');
+  link.href = url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.click();
 }

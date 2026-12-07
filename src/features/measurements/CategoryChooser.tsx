@@ -1,5 +1,3 @@
-import { ScrollView, StyleSheet, Pressable, View } from 'react-native';
-
 import { AppText } from '@/components/ui/AppText';
 import { Sheet } from '@/components/ui/Sheet';
 import { categoriesForGender, type Category, type Gender } from '@/data';
@@ -17,9 +15,7 @@ type Props = {
 };
 
 /**
- * Screen 45 (§5.2a) — "Which garment?" The chooser behind **Measure**. Garments are
- * data, so this list is whatever the catalogue holds: standard rows plus the
- * tailor's own, filtered by the customer's gender (R2.2 spec §1).
+ * "Which garment?" — The chooser behind Measure.
  */
 export function CategoryChooser({ visible, onClose, categories, gender, takenCategoryIds = [], onSelect }: Props) {
   const offered = categoriesForGender(categories, gender);
@@ -32,53 +28,65 @@ export function CategoryChooser({ visible, onClose, categories, gender, takenCat
       title="Which garment?"
       subtitle="Fields follow the garment, so you only fill what you sew."
     >
-      <ScrollView style={styles.list} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-        {offered.map((category) => (
-          <Pressable
-            key={category.id}
-            accessibilityRole="button"
-            accessibilityLabel={`${category.name}, ${taken.has(category.id) ? 'already taken' : `${category.fields.length} fields`}. Measure`}
-            onPress={() => onSelect(category)}
-            style={styles.row}
-          >
-            <View style={styles.rowCopy}>
-              <AppText variant="label" weight="semiBold">
-                {category.name}
+      <div
+        className="no-scrollbar"
+        style={{
+          maxHeight: 420,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: spacing.xs,
+        }}
+      >
+        {offered.map((category) => {
+          const isTaken = taken.has(category.id);
+          return (
+            <button
+              key={category.id}
+              type="button"
+              aria-label={`${category.name}, ${isTaken ? 'already taken, edit' : `${category.fields.length} fields, measure`}`}
+              onClick={() => onSelect(category)}
+              style={{
+                minHeight: layout.touchTarget + 8,
+                display: 'flex',
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.md,
+                paddingLeft: spacing.md,
+                paddingRight: spacing.md,
+                paddingTop: spacing.sm,
+                paddingBottom: spacing.sm,
+                borderRadius: radius.md,
+                backgroundColor: colors.surfaceWell,
+                border: 'none',
+                cursor: 'pointer',
+                textAlign: 'left',
+                flexShrink: 0,
+              }}
+            >
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <AppText variant="label" weight="semiBold">
+                  {category.name}
+                </AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  {category.fields.length === 0
+                    ? 'No fields yet — add your own'
+                    : `${category.fields.length} fields`}
+                  {category.gender === 'unisex' ? ' · every customer' : ''}
+                </AppText>
+              </div>
+              {isTaken ? (
+                <AppText variant="caption" weight="semiBold" color={colors.success}>
+                  Taken
+                </AppText>
+              ) : null}
+              <AppText variant="label" weight="semiBold" color={colors.primary}>
+                {isTaken ? 'Edit' : 'Measure'}
               </AppText>
-              <AppText variant="caption" color={colors.inkMuted}>
-                {category.fields.length === 0
-                  ? 'No fields yet — add your own'
-                  : `${category.fields.length} fields`}
-                {category.gender === 'unisex' ? ' · every customer' : ''}
-              </AppText>
-            </View>
-            {taken.has(category.id) ? (
-              <AppText variant="caption" weight="semiBold" color={colors.success}>
-                Taken
-              </AppText>
-            ) : null}
-            <AppText variant="label" weight="semiBold" color={colors.primary}>
-              Measure
-            </AppText>
-          </Pressable>
-        ))}
-      </ScrollView>
+            </button>
+          );
+        })}
+      </div>
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  list: { maxHeight: 420 },
-  listContent: { gap: spacing.xs },
-  row: {
-    minHeight: layout.touchTarget + 8,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceWell,
-  },
-  rowCopy: { flex: 1, gap: 2 },
-});

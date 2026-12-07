@@ -138,6 +138,35 @@ describe('buildDueItems — projects', () => {
     });
     expect(items).toEqual([]);
   });
+
+  it('emits a start reminder for pending jobs with proposedStartAt inside window and stops once started', () => {
+    const scheduledPending = project({
+      id: 'p_sched',
+      customerId: ana.id,
+      name: 'Scheduled Aso-ebi',
+      status: 'pending',
+      proposedStartAt: '2026-11-29',
+      expectedDeliveryAt: '2026-12-20',
+    });
+
+    const beforeStart = buildDueItems({
+      projects: [scheduledPending],
+      customers: [ana],
+      today: TODAY,
+      windowDays: 7,
+    });
+    expect(beforeStart.map((item) => [item.kind, item.dueOn, item.daysUntil])).toEqual([
+      ['start', '2026-11-29', 3],
+    ]);
+
+    const afterStart = buildDueItems({
+      projects: [{ ...scheduledPending, status: 'in_progress' }],
+      customers: [ana],
+      today: TODAY,
+      windowDays: 7,
+    });
+    expect(afterStart).toEqual([]);
+  });
 });
 
 describe('buildDueItems — celebrations', () => {

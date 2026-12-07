@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -19,8 +18,34 @@ type Props = {
 /** Empty, no-results and error states share this shape (design contract §4.6). */
 export function EmptyState({ title, description, icon, actionLabel, onAction, tone = 'default' }: Props) {
   return (
-    <View style={styles.wrap}>
-      {icon ? <View style={[styles.badge, tone === 'error' && styles.badgeError]}>{icon}</View> : null}
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: spacing.md,
+        paddingTop: spacing.xxxl,
+        paddingBottom: spacing.xxxl,
+        paddingLeft: spacing.lg,
+        paddingRight: spacing.lg,
+      }}
+    >
+      {icon ? (
+        <div
+          style={{
+            width: 60,
+            height: 60,
+            borderRadius: radius.full,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: tone === 'error' ? colors.dangerSoft : colors.primaryTint,
+            border: `1px solid ${tone === 'error' ? colors.dangerSoft : colors.primarySoft}`,
+          }}
+        >
+          {icon}
+        </div>
+      ) : null}
       <AppText variant="h3" center>
         {title}
       </AppText>
@@ -32,26 +57,6 @@ export function EmptyState({ title, description, icon, actionLabel, onAction, to
       {actionLabel && onAction ? (
         <Button label={actionLabel} onPress={onAction} variant="secondary" fullWidth={false} />
       ) : null}
-    </View>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.xxxl,
-    paddingHorizontal: spacing.lg,
-  },
-  badge: {
-    width: 60,
-    height: 60,
-    borderRadius: radius.full,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.primaryTint,
-    borderWidth: 1,
-    borderColor: colors.primarySoft,
-  },
-  badgeError: { backgroundColor: colors.dangerSoft, borderColor: colors.dangerSoft },
-});

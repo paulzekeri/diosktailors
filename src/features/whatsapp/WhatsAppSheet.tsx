@@ -1,5 +1,4 @@
-import { useRouter } from 'expo-router';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { useNavigate } from 'react-router-dom';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -8,12 +7,14 @@ import { Sheet } from '@/components/ui/Sheet';
 import { useToast } from '@/components/ui/Toast';
 import type { DueItem } from '@/features/due/engine';
 import { useBusiness } from '@/features/settings/queries';
+import { openExternalUrl } from '@/lib/navigation';
 import { colors, layout, spacing } from '@/theme';
 
 import { useWhatsAppTemplates } from './queries';
 import { composeWhatsAppMessage, templateKeyForKind, whatsappLinkFor } from './send';
 
 const KIND_LABEL: Record<DueItem['kind'], string> = {
+  start: 'Scheduled start',
   delivery: 'Delivery',
   follow_up: 'Ready for pickup',
   birthday: 'Birthday',
@@ -28,13 +29,9 @@ type Props = {
 
 /**
  * Sending a WhatsApp message, previewed first.
- *
- * The text comes from the business's saved template for this kind, with the
- * customer's first name, the job and the date filled in. "Send" opens `wa.me`,
- * so the message leaves from the tailor's own number and replies land there.
  */
 export function WhatsAppSheet({ item, onClose }: Props) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const toast = useToast();
   const business = useBusiness();
   const templates = useWhatsAppTemplates();
@@ -52,7 +49,7 @@ export function WhatsAppSheet({ item, onClose }: Props) {
       return;
     }
 
-    void Linking.openURL(link);
+    openExternalUrl(link);
     onClose();
   }
 
@@ -65,31 +62,41 @@ export function WhatsAppSheet({ item, onClose }: Props) {
       title={template?.label ?? 'WhatsApp message'}
       subtitle={subtitle}
       footer={
-        <View style={styles.footer}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
           <Button
             label="Send on WhatsApp"
             variant="whatsapp"
             onPress={send}
             disabled={!template || !message}
           />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Edit this message template"
-            onPress={() => {
+          <button
+            type="button"
+            aria-label="Edit this message template"
+            onClick={() => {
               onClose();
-              router.push('/settings/whatsapp-templates');
+              navigate('/settings/whatsapp-templates');
             }}
-            style={styles.edit}
+            style={{
+              minHeight: layout.touchTarget,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+            }}
           >
             <AppText variant="label" color={colors.inkMuted} center>
               Edit this message
             </AppText>
-          </Pressable>
-        </View>
+          </button>
+        </div>
       }
     >
-      <Card tone="muted" style={styles.preview}>
-        <AppText variant="body">{message || 'Loading your message…'}</AppText>
+      <Card tone="muted" style={{ gap: spacing.xs }}>
+        <AppText variant="body" style={{ whiteSpace: 'pre-wrap' }}>
+          {message || 'Loading your message…'}
+        </AppText>
       </Card>
       <AppText variant="caption" color={colors.inkSubtle}>
         Opens WhatsApp with this text already written. It comes from your own number, so the customer replies to you.
@@ -97,9 +104,3 @@ export function WhatsAppSheet({ item, onClose }: Props) {
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  footer: { gap: spacing.sm },
-  edit: { minHeight: layout.touchTarget, alignItems: 'center', justifyContent: 'center' },
-  preview: { gap: spacing.xs },
-});

@@ -1,10 +1,9 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { useState, type RefObject } from 'react';
 
 import { AppText } from './AppText';
 import type { Unit } from '@/data/types';
 import { FRACTION_CHIPS, addFraction, formatMeasurement } from '@/lib/units';
-import { colors, fontFamily, layout, radius, spacing } from '@/theme';
+import { colors, fontFamily, fontWeights, layout, radius, spacing } from '@/theme';
 
 type Props = {
   label: string;
@@ -17,6 +16,7 @@ type Props = {
   onUseGhost?: () => void;
   error?: string;
   onFocusChange?: (focused: boolean) => void;
+  inputRef?: RefObject<HTMLInputElement | null>;
 };
 
 /**
@@ -33,35 +33,64 @@ export function MeasurementInput({
   onUseGhost,
   error,
   onFocusChange,
+  inputRef,
 }: Props) {
   const [focused, setFocused] = useState(false);
   const showGhost = typeof ghost === 'number' && onUseGhost !== undefined;
 
   return (
-    <View style={styles.row}>
-      <View style={styles.labelRow}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.sm,
+        }}
+      >
         <AppText variant="label" color={colors.inkMuted}>
           {label}
         </AppText>
         {showGhost ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Use last ${label}, ${formatMeasurement(ghost, unit)}`}
-            onPress={onUseGhost}
-            hitSlop={8}
-            style={styles.ghost}
+          <button
+            type="button"
+            aria-label={`Use last ${label}, ${formatMeasurement(ghost, unit)}`}
+            onClick={onUseGhost}
+            style={{
+              background: 'none',
+              border: 'none',
+              padding: '2px 0',
+              cursor: 'pointer',
+            }}
           >
             <AppText variant="caption" color={colors.inkSubtle}>
               last {formatMeasurement(ghost, unit)}
             </AppText>
-          </Pressable>
+          </button>
         ) : null}
-      </View>
+      </div>
 
-      <View style={[styles.shell, focused && styles.focused, Boolean(error) && styles.invalid]}>
-        <TextInput
+      <div
+        style={{
+          minHeight: layout.touchTarget + 4,
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: spacing.sm,
+          paddingLeft: spacing.md,
+          paddingRight: spacing.md,
+          border: `1px solid ${error ? colors.danger : focused ? colors.primary : colors.borderStrong}`,
+          borderRadius: radius.sm,
+          backgroundColor: error || focused ? colors.surface : colors.surfaceWell,
+        }}
+      >
+        <input
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
           value={value}
-          onChangeText={onChangeText}
+          onChange={(e) => onChangeText(e.target.value)}
           onFocus={() => {
             setFocused(true);
             onFocusChange?.(true);
@@ -71,83 +100,77 @@ export function MeasurementInput({
             onFocusChange?.(false);
           }}
           placeholder="—"
-          placeholderTextColor={colors.inkSubtle}
-          keyboardType="decimal-pad"
-          inputMode="decimal"
-          accessibilityLabel={label}
-          style={styles.input}
+          aria-label={label}
+          style={{
+            flex: 1,
+            width: '100%',
+            minHeight: layout.touchTarget,
+            color: colors.ink,
+            fontFamily: fontFamily.semiBold,
+            fontWeight: fontWeights.semiBold,
+            fontSize: 17,
+            paddingTop: spacing.sm,
+            paddingBottom: spacing.sm,
+            border: 'none',
+            outline: 'none',
+            backgroundColor: 'transparent',
+          }}
         />
         <AppText variant="label" color={colors.inkSubtle}>
           {unit === 'inches' ? 'in' : 'cm'}
         </AppText>
-      </View>
+      </div>
 
       {focused && unit === 'inches' ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="always"
-          contentContainerStyle={styles.chips}
+        <div
+          className="no-scrollbar"
+          style={{
+            display: 'flex',
+            flexDirection: 'row',
+            gap: spacing.xs,
+            paddingTop: 2,
+            paddingBottom: 2,
+            overflowX: 'auto',
+          }}
         >
           {FRACTION_CHIPS.map((chip) => (
-            <Pressable
+            <button
               key={chip.label}
-              accessibilityRole="button"
-              accessibilityLabel={`${chip.numerator} over ${chip.denominator}`}
-              onPress={() => onChangeText(addFraction(value, chip.numerator, chip.denominator))}
-              hitSlop={4}
-              style={styles.chip}
+              type="button"
+              aria-label={`${chip.numerator} over ${chip.denominator}`}
+              onMouseDown={(e) => {
+                // Keep focus on the input when clicking a fraction chip.
+                e.preventDefault();
+                onChangeText(addFraction(value, chip.numerator, chip.denominator));
+              }}
+              style={{
+                minWidth: layout.touchTarget,
+                height: 32,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingLeft: spacing.sm,
+                paddingRight: spacing.sm,
+                borderRadius: radius.full,
+                backgroundColor: colors.primaryTint,
+                border: 'none',
+                cursor: 'pointer',
+                flexShrink: 0,
+              }}
             >
               <AppText variant="label" weight="semiBold" color={colors.primary}>
                 {chip.label}
               </AppText>
-            </Pressable>
+            </button>
           ))}
-        </ScrollView>
+        </div>
       ) : null}
 
       {error ? (
-        <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={colors.danger} aria-live="polite">
           {error}
         </AppText>
       ) : null}
-    </View>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { gap: spacing.xs },
-  labelRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  ghost: { paddingVertical: 2 },
-  shell: {
-    minHeight: layout.touchTarget + 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surfaceWell,
-  },
-  focused: { borderColor: colors.primary, backgroundColor: colors.surface },
-  invalid: { borderColor: colors.danger, backgroundColor: colors.surface },
-  input: {
-    flex: 1,
-    minHeight: layout.touchTarget,
-    color: colors.ink,
-    fontFamily: fontFamily.semiBold,
-    fontSize: 17,
-    paddingVertical: spacing.sm,
-  },
-  chips: { gap: spacing.xs, paddingVertical: 2 },
-  chip: {
-    minWidth: layout.touchTarget,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.full,
-    backgroundColor: colors.primaryTint,
-  },
-});

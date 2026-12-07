@@ -8,8 +8,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from './AppText';
 import { colors, layout, radius, shadows, spacing } from '@/theme';
@@ -39,133 +37,132 @@ export function useToast(): ToastApi {
   return api;
 }
 
-const TONES: Record<ToastTone, { backgroundColor: string }> = {
-  default: { backgroundColor: colors.ink },
-  success: { backgroundColor: colors.success },
-  danger: { backgroundColor: colors.danger },
+const TONES: Record<ToastTone, string> = {
+  default: colors.ink,
+  success: colors.success,
+  danger: colors.danger,
 };
 
 const FADE_MS = 180;
 
 /**
  * Single-slot toast host. Mount once inside `AppFrame` so it is clipped to the
- * phone shell and clears the tab bar. Messages never replace the platform's
- * own accessibility announcement — the toast is a live region.
+ * phone shell and clears the tab bar.
  */
 export function ToastProvider({ children, bottomOffset }: { children: ReactNode; bottomOffset?: number }) {
-  const insets = useSafeAreaInsets();
   const [toast, setToast] = useState<ToastOptions | null>(null);
-  const progress = useRef(new Animated.Value(0)).current;
+  const [visible, setVisible] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fadeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const clearTimer = useCallback(() => {
+  const clearTimers = useCallback(() => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
     }
+    if (fadeTimer.current) {
+      clearTimeout(fadeTimer.current);
+      fadeTimer.current = null;
+    }
   }, []);
 
-  const animate = useCallback(
-    (toValue: number) =>
-      Animated.timing(progress, {
-        toValue,
-        duration: FADE_MS,
-        useNativeDriver: Platform.OS !== 'web',
-      }),
-    [progress],
-  );
-
   const hide = useCallback(() => {
-    clearTimer();
-    animate(0).start(({ finished }) => {
-      if (finished) setToast(null);
-    });
-  }, [animate, clearTimer]);
+    clearTimers();
+    setVisible(false);
+    fadeTimer.current = setTimeout(() => {
+      setToast(null);
+    }, FADE_MS);
+  }, [clearTimers]);
 
   const show = useCallback(
     (next: ToastOptions) => {
-      clearTimer();
+      clearTimers();
       setToast(next);
-      progress.setValue(0);
-      animate(1).start();
+      requestAnimationFrame(() => setVisible(true));
       if (next.duration !== 0) {
         timer.current = setTimeout(hide, next.duration ?? 4200);
       }
     },
-    [animate, clearTimer, hide, progress],
+    [clearTimers, hide],
   );
 
-  useEffect(() => clearTimer, [clearTimer]);
+  useEffect(() => clearTimers, [clearTimers]);
 
   const api = useMemo(() => ({ show, hide }), [show, hide]);
-  /** Clears the 64px tab bar and a ~110px sticky form footer, so a toast never hides a primary action. */
   const offset = bottomOffset ?? layout.tabBarHeight + spacing.huge;
 
   return (
     <ToastContext.Provider value={api}>
       {children}
       {toast ? (
-        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-          <Animated.View
-            accessibilityRole="alert"
-            accessibilityLiveRegion="polite"
-            style={[
-              styles.toast,
-              TONES[toast.tone ?? 'default'],
-              { bottom: insets.bottom + offset },
-              {
-                opacity: progress,
-                transform: [
-                  { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
-                ],
-              },
-            ]}
-          >
-            <AppText variant="body" color={colors.white} style={styles.message}>
-              {toast.message}
-            </AppText>
-            {toast.actionLabel ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={toast.actionLabel}
-                hitSlop={10}
-                onPress={() => {
-                  hide();
-                  toast.onAction?.();
-                }}
-                style={styles.action}
-              >
-                <AppText variant="label" weight="semiBold" color={colors.gold}>
-                  {toast.actionLabel}
-                </AppText>
-              </Pressable>
-            ) : (
-              <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" hitSlop={10} onPress={hide}>
-                <AppText variant="label" color={colors.white}>
-                  Close
-                </AppText>
-              </Pressable>
-            )}
-          </Animated.View>
-        </View>
+        <div
+          role="alert"
+          aria-live="polite"
+          style={{
+            position: 'absolute',
+            left: spacing.md,
+            right: spacing.md,
+            bottom: `calc(${offset}px + env(safe-area-inset-bottom, 0px))`,
+            zIndex: 60,
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            paddingTop: spacing.md,
+            paddingBottom: spacing.md,
+            paddingLeft: spacing.lg,
+            paddingRight: spacing.lg,
+            borderRadius: radius.md,
+            backgroundColor: TONES[toast.tone ?? 'default'],
+            opacity: visible ? 1 : 0,
+            transform: visible ? 'translateY(0)' : 'translateY(12px)',
+            transition: `opacity ${FADE_MS}ms ease, transform ${FADE_MS}ms ease`,
+            pointerEvents: 'auto',
+            ...shadows.e3,
+          }}
+        >
+          <AppText variant="body" color={colors.white} style={{ flex: 1 }}>
+            {toast.message}
+          </AppText>
+          {toast.actionLabel ? (
+            <button
+              type="button"
+              aria-label={toast.actionLabel}
+              onClick={() => {
+                hide();
+                toast.onAction?.();
+              }}
+              style={{
+                paddingTop: spacing.xs,
+                paddingBottom: spacing.xs,
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
+              <AppText variant="label" weight="semiBold" color={colors.gold}>
+                {toast.actionLabel}
+              </AppText>
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={hide}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                padding: 0,
+              }}
+            >
+              <AppText variant="label" color={colors.white}>
+                Close
+              </AppText>
+            </button>
+          )}
+        </div>
       ) : null}
     </ToastContext.Provider>
   );
 }
-
-const styles = StyleSheet.create({
-  toast: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.md,
-    ...shadows.e3,
-  },
-  message: { flex: 1 },
-  action: { paddingVertical: spacing.xs },
-});

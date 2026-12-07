@@ -16,6 +16,7 @@ export interface OnboardingDraft {
   registrationInfo: string;
   unit: Unit;
   referrerCode: string;
+  discoverableInDirectory: boolean;
 }
 
 const EMPTY: OnboardingDraft = {
@@ -31,6 +32,7 @@ const EMPTY: OnboardingDraft = {
   registrationInfo: '',
   unit: 'inches',
   referrerCode: '',
+  discoverableInDirectory: false,
 };
 
 interface OnboardingContextValue {

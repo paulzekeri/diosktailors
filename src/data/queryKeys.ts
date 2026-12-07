@@ -61,3 +61,16 @@ export const subscriptionKeys = {
   all: ['subscription'] as const,
 };
 
+export const financeKeys = {
+  all: ['finance'] as const,
+  list: () => [...financeKeys.all, 'list'] as const,
+};
+
+export const communityKeys = {
+  all: ['community'] as const,
+  list: () => [...communityKeys.all, 'list'] as const,
+  detail: (id: string) => [...communityKeys.all, 'detail', id] as const,
+  messages: (id: string) => [...communityKeys.all, 'messages', id] as const,
+  directory: (query = '') => [...communityKeys.all, 'directory', query] as const,
+  invites: () => [...communityKeys.all, 'invites'] as const,
+};

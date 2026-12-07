@@ -1,5 +1,4 @@
-import { Linking, StyleSheet, View } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -11,6 +10,7 @@ import { buildMeasurementShareMessage } from '@/features/measurements/share';
 import { useBusiness } from '@/features/settings/queries';
 import { useWhatsAppTemplates } from '@/features/whatsapp/queries';
 import { formatShortDate } from '@/lib/date';
+import { openExternalUrl } from '@/lib/navigation';
 import { toE164, whatsappUrl } from '@/lib/phone';
 import { colors, spacing } from '@/theme';
 
@@ -24,11 +24,6 @@ type Props = {
   defaultPhone?: string;
 };
 
-/**
- * Sharing one garment's numbers (R2.2d). Reuses the P8 preview pattern: the tailor
- * sees the exact text before WhatsApp opens, and can send it to **any number** —
- * a colleague helping with 100 uniforms is not a customer record.
- */
 export function ShareMeasurementsSheet({
   visible,
   onClose,
@@ -41,6 +36,13 @@ export function ShareMeasurementsSheet({
   const templates = useWhatsAppTemplates();
   const [phone, setPhone] = useState(defaultPhone);
   const [error, setError] = useState<string | undefined>();
+
+  useEffect(() => {
+    if (visible) {
+      setPhone(defaultPhone);
+      setError(undefined);
+    }
+  }, [visible, defaultPhone]);
 
   const template = templates.data?.find((entry) => entry.key === 'measurement_share');
   const message =
@@ -56,7 +58,6 @@ export function ShareMeasurementsSheet({
       : '';
 
   function send() {
-    // A colleague's number is often typed fresh, so accept any Nigerian format.
     const normalized = toE164(phone);
     if (!normalized) {
       setError('Enter a phone number, e.g. 0803 123 4567');
@@ -70,7 +71,7 @@ export function ShareMeasurementsSheet({
     }
 
     setError(undefined);
-    void Linking.openURL(url);
+    openExternalUrl(url);
     onClose();
   }
 
@@ -83,7 +84,7 @@ export function ShareMeasurementsSheet({
       title="Share measurements"
       subtitle={category ? `${customerName} · ${category.name}` : customerName}
       footer={
-        <View style={styles.footer}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
           <Button
             label="Send on WhatsApp"
             variant="whatsapp"
@@ -91,11 +92,13 @@ export function ShareMeasurementsSheet({
             disabled={!canShare}
           />
           <Button label="Cancel" variant="secondary" onPress={onClose} />
-        </View>
+        </div>
       }
     >
-      <Card tone="muted" style={styles.preview}>
-        <AppText variant="body">{message || 'Nothing to share yet.'}</AppText>
+      <Card tone="muted" style={{ gap: spacing.xs }}>
+        <AppText variant="body" style={{ whiteSpace: 'pre-wrap' }}>
+          {message || 'Nothing to share yet.'}
+        </AppText>
       </Card>
 
       <TextField
@@ -121,8 +124,3 @@ export function ShareMeasurementsSheet({
     </Sheet>
   );
 }
-
-const styles = StyleSheet.create({
-  footer: { gap: spacing.sm },
-  preview: { gap: spacing.xs },
-});

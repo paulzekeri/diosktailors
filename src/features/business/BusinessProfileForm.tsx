@@ -1,9 +1,8 @@
-import { Image } from 'expo-image';
 import { useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { TextField } from '@/components/ui/TextField';
 import { imageErrorCopy, pickImage } from '@/lib/image';
 import { formatPhoneDisplay, toE164 } from '@/lib/phone';
@@ -21,9 +20,7 @@ type Props = {
 };
 
 /**
- * The business profile fields, shared by onboarding (screen 10) and
- * Settings → Business profile (screen 33). The logo picker, the "extra details"
- * drawer and the validation all live here so the two screens cannot drift.
+ * The business profile fields, shared by onboarding and Settings → Business profile.
  */
 export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubmit, footer }: Props) {
   const [businessName, setBusinessName] = useState(initial.businessName);
@@ -38,6 +35,9 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
   const [facebook, setFacebook] = useState(initial.facebook ?? '');
   const [tiktok, setTiktok] = useState(initial.tiktok ?? '');
   const [registrationInfo, setRegistrationInfo] = useState(initial.registrationInfo ?? '');
+  const [discoverableInDirectory, setDiscoverableInDirectory] = useState(
+    initial.discoverableInDirectory ?? false,
+  );
 
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const [imageBusy, setImageBusy] = useState(false);
@@ -74,6 +74,7 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
       facebook,
       tiktok,
       registrationInfo,
+      discoverableInDirectory,
     });
 
     if (!result.success) {
@@ -85,52 +86,92 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
   }
 
   return (
-    <View style={styles.form}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={logoUrl ? 'Change business logo' : 'Add business logo'}
-        onPress={chooseLogo}
-        style={styles.logoRow}
-      >
-        <View style={styles.logoBox}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
+      <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 72 }}>
+        <button
+          type="button"
+          aria-label={logoUrl ? 'Change business logo' : 'Add business logo'}
+          onClick={() => void chooseLogo()}
+          style={{
+            position: 'relative',
+            width: 72,
+            height: 72,
+            borderRadius: radius.md,
+            backgroundColor: colors.surfaceMuted,
+            border: `1px solid ${colors.border}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            cursor: 'pointer',
+            padding: 0,
+            flexShrink: 0,
+          }}
+        >
           {logoUrl ? (
-            <Image source={{ uri: logoUrl }} style={styles.logoImage} contentFit="cover" />
+            <img src={logoUrl} alt="Business logo" style={{ width: 72, height: 72, objectFit: 'cover' }} />
           ) : (
-            <AppText variant="caption" color={colors.inkSubtle} center>
-              Add{'\n'}logo
+            <AppText variant="caption" color={colors.inkSubtle} center style={{ whiteSpace: 'pre-line' }}>
+              {'Add\nlogo'}
             </AppText>
           )}
           {imageBusy ? (
-            <View style={styles.logoOverlay}>
-              <ActivityIndicator color={colors.primary} />
-            </View>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(251,249,246,0.7)',
+              }}
+            >
+              <span
+                className="animate-spin"
+                style={{
+                  width: 18,
+                  height: 18,
+                  borderRadius: '50%',
+                  border: `2px solid ${colors.primarySoft}`,
+                  borderTopColor: colors.primary,
+                }}
+              />
+            </div>
           ) : null}
-        </View>
-        <View style={styles.logoCopy}>
-          <AppText variant="label">{logoUrl ? 'Change logo' : 'Business logo'}</AppText>
+        </button>
+
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: spacing.xxs, alignItems: 'flex-start' }}>
+          <button
+            type="button"
+            onClick={() => void chooseLogo()}
+            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
+          >
+            <AppText variant="label">{logoUrl ? 'Change logo' : 'Business logo'}</AppText>
+          </button>
           <AppText variant="caption" color={colors.inkMuted}>
             Square image, compressed automatically. Optional.
           </AppText>
           {logoUrl ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Remove business logo"
-              onPress={() => setLogoUrl(undefined)}
+            <button
+              type="button"
+              aria-label="Remove business logo"
+              onClick={() => setLogoUrl(undefined)}
+              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
             >
               <AppText variant="caption" color={colors.danger}>
                 Remove
               </AppText>
-            </Pressable>
+            </button>
           ) : null}
-        </View>
-      </Pressable>
+        </div>
+      </div>
 
       {imageError ? (
-        <View style={styles.errorBanner}>
+        <div style={{ backgroundColor: colors.dangerSoft, borderRadius: radius.sm, padding: spacing.md }}>
           <AppText variant="caption" color={colors.danger}>
             {imageError}
           </AppText>
-        </View>
+        </div>
       ) : null}
 
       <TextField
@@ -155,7 +196,6 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
         }}
         placeholder="0803 123 4567"
         keyboardType="phone-pad"
-        textContentType="telephoneNumber"
         error={errors.whatsapp}
         helper={
           whatsappE164
@@ -190,19 +230,20 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
         error={errors.email}
       />
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showMore }}
-        accessibilityLabel={showMore ? 'Hide extra details' : 'Add extra details'}
-        onPress={() => setShowMore((value) => !value)}
+      <button
+        type="button"
+        aria-expanded={showMore}
+        aria-label={showMore ? 'Hide extra details' : 'Add extra details'}
+        onClick={() => setShowMore((value) => !value)}
+        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textAlign: 'left' }}
       >
         <AppText variant="label" color={colors.primary}>
           {showMore ? '− Hide extra details' : '+ Add extra details (optional)'}
         </AppText>
-      </Pressable>
+      </button>
 
       {showMore ? (
-        <View style={styles.moreBlock}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
           <TextField
             label="Business address"
             value={address}
@@ -242,44 +283,37 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
             helper="Registered and unregistered businesses are both welcome."
             error={errors.registrationInfo}
           />
-        </View>
+        </div>
       ) : null}
 
-      <View style={styles.actions}>
+      <div
+        style={{
+          padding: spacing.md,
+          borderRadius: radius.md,
+          backgroundColor: colors.surfaceMuted,
+          border: `1px solid ${colors.hairline}`,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: spacing.xs,
+        }}
+      >
+        <AppText variant="label" weight="semiBold">
+          Tailor community directory
+        </AppText>
+        <Checkbox
+          checked={discoverableInDirectory}
+          onChange={setDiscoverableInDirectory}
+          label="Allow other tailors to find my studio name, area, and WhatsApp in the Tailor Directory for community & cooperative invites."
+        />
+        <AppText variant="caption" color={colors.inkSubtle}>
+          Your customers and measurements always remain private.
+        </AppText>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md, marginTop: spacing.sm }}>
         <Button label={submitLabel} onPress={submit} loading={busy} />
         {footer}
-      </View>
-    </View>
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { gap: spacing.lg },
-  logoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 72 },
-  logoBox: {
-    width: 72,
-    height: 72,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  logoImage: { width: 72, height: 72 },
-  logoOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(251,249,246,0.7)',
-  },
-  logoCopy: { flex: 1, gap: spacing.xxs },
-  errorBanner: { backgroundColor: colors.dangerSoft, borderRadius: radius.sm, padding: spacing.md },
-  moreBlock: { gap: spacing.lg },
-  actions: { gap: spacing.md, marginTop: spacing.sm },
-});

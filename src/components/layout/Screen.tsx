@@ -1,6 +1,4 @@
-import type { ReactNode } from 'react';
-import { ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { CSSProperties, ReactNode } from 'react';
 
 import { Wash } from '@/components/ui/Wash';
 import { layout, spacing } from '@/theme';
@@ -11,7 +9,7 @@ type Props = {
   padded?: boolean;
   /** Extra space below the content (e.g. tab bar height on tab screens). */
   bottomPadding?: number;
-  contentStyle?: ViewStyle;
+  contentStyle?: CSSProperties;
   /** Decorative top wash: `soft` everywhere, `hero` on landing/auth, `none` for dense screens. */
   ambience?: 'soft' | 'hero' | 'none';
 };
@@ -24,41 +22,66 @@ export function Screen({
   contentStyle,
   ambience = 'soft',
 }: Props) {
-  const insets = useSafeAreaInsets();
   const pad = bottomPadding ?? spacing.xxl;
 
+  const innerStyle: CSSProperties = {
+    display: 'flex',
+    flexDirection: 'column',
+    paddingTop: 'env(safe-area-inset-top, 0px)',
+    paddingBottom: `calc(${pad}px + env(safe-area-inset-bottom, 0px))`,
+    paddingLeft: padded ? layout.gutter : 0,
+    paddingRight: padded ? layout.gutter : 0,
+    minHeight: '100%',
+    ...contentStyle,
+  };
+
   const content = scroll ? (
-    <ScrollView
-      style={styles.flex}
-      contentContainerStyle={[
-        { paddingTop: insets.top, paddingBottom: pad + insets.bottom },
-        padded && styles.padded,
-        contentStyle,
-      ]}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
+    <div
+      className="no-scrollbar"
+      style={{
+        position: 'relative',
+        flex: 1,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        WebkitOverflowScrolling: 'touch',
+      }}
+    >
+      <div style={innerStyle}>{children}</div>
+    </div>
+  ) : (
+    <div
+      style={{
+        position: 'relative',
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+        ...innerStyle,
+      }}
     >
       {children}
-    </ScrollView>
-  ) : (
-    <View style={[styles.flex, padded && styles.padded, { paddingTop: insets.top, paddingBottom: pad + insets.bottom }]}>
-      {children}
-    </View>
+    </div>
   );
 
   if (ambience === 'none') return content;
 
   return (
-    <View style={styles.flex}>
+    <div
+      style={{
+        position: 'relative',
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        height: '100%',
+        overflow: 'hidden',
+      }}
+    >
       <Wash variant={ambience === 'hero' ? 'hero' : 'screen'} />
       {content}
-    </View>
+    </div>
   );
 }
 
-export const screenGutter = (width: number) => (width <= layout.smallPhoneWidth ? layout.gutterSmall : layout.gutter);
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  padded: { paddingHorizontal: layout.gutter },
-});
+export const screenGutter = (width: number) =>
+  width <= layout.smallPhoneWidth ? layout.gutterSmall : layout.gutter;

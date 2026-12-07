@@ -1,5 +1,3 @@
-import { StyleSheet, View } from 'react-native';
-
 import { Button } from './Button';
 import { Sheet } from './Sheet';
 import { spacing } from '@/theme';
@@ -20,7 +18,6 @@ type Props = {
 
 /**
  * Confirmation for irreversible-looking steps (mark delivered, archive, delete).
- * The design contract requires a second, explicit confirmation for archiving.
  */
 export function ConfirmDialog({
   visible,
@@ -41,15 +38,16 @@ export function ConfirmDialog({
       subtitle={message}
       dismissable={!loading}
       footer={
-        <View style={styles.actions}>
-          <Button label={confirmLabel} variant={destructive ? 'danger' : 'primary'} loading={loading} onPress={onConfirm} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+          <Button
+            label={confirmLabel}
+            variant={destructive ? 'danger' : 'primary'}
+            loading={loading}
+            onPress={onConfirm}
+          />
           <Button label={cancelLabel} variant="secondary" disabled={loading} onPress={onCancel} />
-        </View>
+        </div>
       }
     />
   );
 }
-
-const styles = StyleSheet.create({
-  actions: { gap: spacing.sm },
-});

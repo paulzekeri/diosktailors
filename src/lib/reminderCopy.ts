@@ -3,7 +3,7 @@
  * notification bridge and its tests share it.
  */
 
-export type ReminderKind = 'delivery' | 'follow_up' | 'birthday' | 'anniversary';
+export type ReminderKind = 'start' | 'delivery' | 'follow_up' | 'birthday' | 'anniversary';
 
 export interface ReminderCopyInput {
   kind: ReminderKind;
@@ -13,6 +13,7 @@ export interface ReminderCopyInput {
 }
 
 const TITLES: Record<ReminderKind, string> = {
+  start: 'Start job',
   delivery: 'Delivery',
   follow_up: 'Ready for pickup',
   birthday: 'Birthday',

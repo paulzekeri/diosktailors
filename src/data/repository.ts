@@ -4,10 +4,18 @@ import type {
   BusinessSettings,
   Category,
   CategoryMeasurement,
+  Community,
+  CommunityInvite,
+  CommunityMessage,
+  CommunityNoticeTag,
   Customer,
+  DiscoverableTailor,
+  FinanceEntry,
   NewBusinessProfile,
   NewCategoryMeasurement,
+  NewCommunityInput,
   NewCustomer,
+  NewFinanceEntry,
   NewProject,
   Project,
   ProjectStatus,
@@ -22,6 +30,7 @@ import type {
 
 export type ProjectFilter =
   | 'active'
+  | 'scheduled'
   | 'pending'
   | 'in_progress'
   | 'overdue'
@@ -124,6 +133,38 @@ export interface Repository {
      */
     renew(): Promise<Subscription>;
     startCheckout(): Promise<{ url: string }>;
+  };
+  finance: {
+    list(): Promise<FinanceEntry[]>;
+    create(input: NewFinanceEntry): Promise<FinanceEntry>;
+    update(id: string, patch: Partial<FinanceEntry>): Promise<FinanceEntry>;
+    remove(id: string): Promise<void>;
+    recordProjectPayment(input: {
+      projectId: string;
+      amount: number;
+      entryDate: string;
+      amountCharged?: number;
+      notes?: string;
+      payments?: Array<{ amount: number; entryDate: string; notes?: string }>;
+      markDelivered?: boolean;
+    }): Promise<{ project: Project; entry?: FinanceEntry }>;
+  };
+  community: {
+    list(): Promise<Community[]>;
+    get(id: string): Promise<Community>;
+    messages(communityId: string): Promise<CommunityMessage[]>;
+    create(input: NewCommunityInput): Promise<Community>;
+    join(communityId: string): Promise<Community>;
+    joinByCode(code: string): Promise<Community>;
+    leave(communityId: string): Promise<void>;
+    sendMessage(communityId: string, body: string): Promise<CommunityMessage>;
+    pinNotice(
+      communityId: string,
+      input: { title: string; body: string; tag?: CommunityNoticeTag },
+    ): Promise<Community>;
+    directory(query?: string): Promise<DiscoverableTailor[]>;
+    invites(): Promise<CommunityInvite[]>;
+    sendInvite(communityId: string, targetBusinessId: string): Promise<CommunityInvite>;
   };
 }
 

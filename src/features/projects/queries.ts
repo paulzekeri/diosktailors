@@ -5,12 +5,14 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
 import { repo, RepositoryError, type NewProject, type Project, type ProjectFilter, type ProjectStatus } from '@/data';
-import { customerKeys, projectKeys } from '@/data/queryKeys';
+import { customerKeys, financeKeys, projectKeys, reminderKeys } from '@/data/queryKeys';
 
 function invalidateProjects(client: QueryClient, customerId?: string) {
   void client.invalidateQueries({ queryKey: projectKeys.all });
+  void client.invalidateQueries({ queryKey: reminderKeys.all });
   if (customerId) void client.invalidateQueries({ queryKey: projectKeys.byCustomer(customerId) });
   void client.invalidateQueries({ queryKey: customerKeys.all });
+  void client.invalidateQueries({ queryKey: financeKeys.all });
 }
 
 export function useProjects(filter: ProjectFilter = 'all') {

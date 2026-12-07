@@ -87,6 +87,23 @@ describe('validateMeasurement', () => {
     expect(result.requiredMissing).toBe(1);
     expect(result.valid).toBe(false);
   });
+
+  it('allows changing one or two fields when allowPartial is true for edits', () => {
+    const oneField = validateMeasurement(GOWN, { waist: '33' }, 'inches', { allowPartial: true });
+    expect(oneField.valid).toBe(true);
+    expect(oneField.filled).toBe(1);
+    expect(oneField.requiredMissing).toBe(0);
+    expect(oneField.errors.bust).toBeUndefined();
+    expect(oneField.values.waist).toBe(33);
+
+    const empty = validateMeasurement(GOWN, {}, 'inches', { allowPartial: true });
+    expect(empty.valid).toBe(false);
+    expect(empty.filled).toBe(0);
+
+    const badNumber = validateMeasurement(GOWN, { waist: 'abc' }, 'inches', { allowPartial: true });
+    expect(badNumber.valid).toBe(false);
+    expect(badNumber.errors.waist).toBe('Enter a number, e.g. 32 or 32 1/2');
+  });
 });
 
 describe('measurementProgress', () => {

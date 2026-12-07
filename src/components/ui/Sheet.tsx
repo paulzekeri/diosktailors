@@ -1,10 +1,8 @@
-import type { ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useEffect, type ReactNode } from 'react';
 
 import { AppText } from './AppText';
 import { CloseIcon } from './icons';
-import { alpha, colors, radius, shadows, spacing } from '@/theme';
+import { alpha, colors, layout, radius, shadows, spacing } from '@/theme';
 
 type Props = {
   visible: boolean;
@@ -18,95 +16,126 @@ type Props = {
 };
 
 /**
- * Bottom sheet for create flows and confirmations (design contract §4.6:
- * create flows are modals, never tabs, and always have a close affordance).
+ * Bottom sheet for create flows and confirmations.
+ * Constrained to the 430px phone shell so modals stay centered inside desktop frames too.
  */
 export function Sheet({ visible, onClose, title, subtitle, children, footer, dismissable = true }: Props) {
-  const insets = useSafeAreaInsets();
+  useEffect(() => {
+    if (!visible) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && dismissable) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [visible, dismissable, onClose]);
+
+  if (!visible) return null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={styles.page}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          disabled={!dismissable}
-          onPress={onClose}
-          style={styles.backdrop}
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 50,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+      }}
+    >
+      <div
+        role="button"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={() => {
+          if (dismissable) onClose();
+        }}
+        style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: alpha(colors.ink, 0.35),
+        }}
+      />
+
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title ?? 'Dialog'}
+        style={{
+          position: 'relative',
+          zIndex: 51,
+          width: '100%',
+          maxWidth: layout.maxWidth,
+          maxHeight: '88vh',
+          display: 'flex',
+          flexDirection: 'column',
+          backgroundColor: colors.surface,
+          borderTopLeftRadius: radius.xl,
+          borderTopRightRadius: radius.xl,
+          border: `1px solid ${colors.border}`,
+          borderBottom: 'none',
+          paddingTop: spacing.sm,
+          paddingLeft: spacing.lg,
+          paddingRight: spacing.lg,
+          paddingBottom: `calc(${spacing.lg}px + env(safe-area-inset-bottom, 0px))`,
+          gap: spacing.lg,
+          overflowY: 'auto',
+          ...shadows.e3,
+        }}
+      >
+        <div
+          aria-hidden="true"
+          style={{
+            alignSelf: 'center',
+            width: 40,
+            height: 4,
+            flexShrink: 0,
+            borderRadius: radius.full,
+            backgroundColor: colors.borderStrong,
+          }}
         />
-        <View
-          accessibilityViewIsModal
-          style={[styles.sheet, { paddingBottom: insets.bottom + spacing.lg }]}
-        >
-          <View pointerEvents="none" style={styles.handle} />
-          {title ? (
-            <View style={styles.header}>
-              <View style={styles.headerCopy}>
-                <AppText variant="h3">{title}</AppText>
-                {subtitle ? (
-                  <AppText variant="body" color={colors.inkMuted}>
-                    {subtitle}
-                  </AppText>
-                ) : null}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close"
-                hitSlop={10}
-                disabled={!dismissable}
-                onPress={onClose}
-                style={styles.close}
-              >
-                <CloseIcon size={18} color={colors.inkMuted} />
-              </Pressable>
-            </View>
-          ) : null}
-          {children}
-          {footer ? <View style={styles.footer}>{footer}</View> : null}
-        </View>
-      </View>
-    </Modal>
+
+        {title ? (
+          <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
+              <AppText variant="h3">{title}</AppText>
+              {subtitle ? (
+                <AppText variant="body" color={colors.inkMuted}>
+                  {subtitle}
+                </AppText>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              aria-label="Close"
+              disabled={!dismissable}
+              onClick={onClose}
+              style={{
+                width: 32,
+                height: 32,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: radius.full,
+                backgroundColor: colors.surfaceMuted,
+                border: 'none',
+                cursor: dismissable ? 'pointer' : 'not-allowed',
+                flexShrink: 0,
+              }}
+            >
+              <CloseIcon size={18} color={colors.inkMuted} />
+            </button>
+          </div>
+        ) : null}
+
+        {children}
+
+        {footer ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>{footer}</div>
+        ) : null}
+      </div>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  page: { flex: 1, justifyContent: 'flex-end' },
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: alpha(colors.ink, 0.35),
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xl,
-    borderTopRightRadius: radius.xl,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderBottomWidth: 0,
-    paddingTop: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    gap: spacing.lg,
-    ...shadows.e3,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 40,
-    height: 4,
-    borderRadius: radius.full,
-    backgroundColor: colors.borderStrong,
-  },
-  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
-  headerCopy: { flex: 1, gap: spacing.xxs },
-  close: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.full,
-    backgroundColor: colors.surfaceMuted,
-  },
-  footer: { gap: spacing.sm },
-});

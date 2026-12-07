@@ -1,7 +1,5 @@
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
-
 import { CloseIcon, SearchIcon } from './icons';
-import { colors, fontFamily, layout, radius, spacing } from '@/theme';
+import { colors, fontFamily, fontWeights, layout, radius, spacing } from '@/theme';
 
 type Props = {
   value: string;
@@ -10,8 +8,6 @@ type Props = {
   accessibilityLabel?: string;
   onSubmitEditing?: () => void;
   autoFocus?: boolean;
-  /** Validated by react-query after a debounce, so `false` keeps the keyboard open. */
-  returnKeyType?: 'search' | 'done';
 };
 
 /** Search bar for list screens. Debounce the value with `useDebouncedValue`. */
@@ -22,63 +18,69 @@ export function SearchField({
   accessibilityLabel = 'Search',
   onSubmitEditing,
   autoFocus,
-  returnKeyType = 'search',
 }: Props) {
   return (
-    <View style={styles.shell}>
+    <div
+      style={{
+        minHeight: layout.touchTarget + 4,
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: spacing.sm,
+        paddingLeft: spacing.md,
+        paddingRight: spacing.md,
+        border: `1px solid ${colors.border}`,
+        borderRadius: radius.md,
+        backgroundColor: colors.surface,
+      }}
+    >
       <SearchIcon size={18} color={colors.inkSubtle} />
-      <TextInput
+      <input
+        type="search"
         value={value}
-        onChangeText={onChangeText}
+        onChange={(e) => onChangeText(e.target.value)}
         placeholder={placeholder}
-        placeholderTextColor={colors.inkSubtle}
-        accessibilityLabel={accessibilityLabel}
-        onSubmitEditing={onSubmitEditing}
+        aria-label={accessibilityLabel}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && onSubmitEditing) onSubmitEditing();
+        }}
         autoFocus={autoFocus}
-        autoCorrect={false}
+        autoCorrect="off"
         autoCapitalize="none"
-        returnKeyType={returnKeyType}
-        style={styles.input}
+        style={{
+          flex: 1,
+          minHeight: layout.touchTarget,
+          color: colors.ink,
+          fontFamily: fontFamily.regular,
+          fontWeight: fontWeights.regular,
+          fontSize: 16,
+          paddingTop: spacing.sm,
+          paddingBottom: spacing.sm,
+          border: 'none',
+          outline: 'none',
+          backgroundColor: 'transparent',
+        }}
       />
       {value ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Clear search"
-          onPress={() => onChangeText('')}
-          hitSlop={12}
-          style={styles.clear}
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => onChangeText('')}
+          style={{
+            width: layout.touchTarget,
+            height: layout.touchTarget,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: 0,
+          }}
         >
           <CloseIcon size={18} color={colors.inkMuted} />
-        </Pressable>
+        </button>
       ) : null}
-    </View>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  shell: {
-    minHeight: layout.touchTarget + 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.md,
-    backgroundColor: colors.surface,
-  },
-  input: {
-    flex: 1,
-    minHeight: layout.touchTarget,
-    color: colors.ink,
-    fontFamily: fontFamily.regular,
-    fontSize: 16,
-    paddingVertical: spacing.sm,
-  },
-  clear: {
-    width: layout.touchTarget,
-    height: layout.touchTarget,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-});

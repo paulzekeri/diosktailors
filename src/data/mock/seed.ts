@@ -1,4 +1,4 @@
-import { addDaysISO } from '@/lib/date';
+import { addDaysISO, toISODate } from '@/lib/date';
 
 import { createStandardCategories } from '../categories';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
@@ -7,7 +7,12 @@ import type {
   BusinessSettings,
   Category,
   CategoryMeasurement,
+  Community,
+  CommunityInvite,
+  CommunityMessage,
   Customer,
+  DiscoverableTailor,
+  FinanceEntry,
   Project,
   Referral,
   Subscription,
@@ -43,6 +48,11 @@ export interface MockDatabase {
   /** R2.2 — one editable row per customer + garment. */
   categoryMeasurements: CategoryMeasurement[];
   projects: Project[];
+  financeEntries: FinanceEntry[];
+  communities: Community[];
+  communityMessages: CommunityMessage[];
+  communityDirectory: DiscoverableTailor[];
+  communityInvites: CommunityInvite[];
   credentials: MockCredential[];
 }
 
@@ -60,6 +70,21 @@ const iso = (days: number) => addDaysISO(days);
 /** Celebrations are month + day only (R2.1) — a year is never stored. */
 const mmdd = (days: number) => addDaysISO(days).slice(5, 10);
 const stamp = (days: number) => `${iso(days)}T09:00:00.000Z`;
+
+/** Returns a valid calendar date inside the current month, never in the future. */
+function currentMonthDayISO(targetDay: number): string {
+  const today = new Date();
+  const clampedDay = Math.max(1, Math.min(today.getDate(), targetDay));
+  return toISODate(new Date(today.getFullYear(), today.getMonth(), clampedDay));
+}
+
+/** Returns a valid calendar date inside the previous month. */
+function prevMonthDayISO(targetDay: number): string {
+  const today = new Date();
+  const lastDayPrevMonth = new Date(today.getFullYear(), today.getMonth(), 0).getDate();
+  const clampedDay = Math.max(1, Math.min(lastDayPrevMonth, targetDay));
+  return toISODate(new Date(today.getFullYear(), today.getMonth() - 1, clampedDay));
+}
 
 function business(
   overrides: Partial<BusinessProfile> & Pick<BusinessProfile, 'id' | 'userId' | 'businessName'>,
@@ -248,6 +273,151 @@ export function seedCategoryMeasurements(database: MockDatabase): void {
   }
 }
 
+const SEEDED_PROJECT_FEES: Record<string, number> = {
+  prj_1: 120_000,
+  prj_2: 45_000,
+  prj_3: 35_000,
+  prj_4: 65_000,
+  prj_5: 40_000,
+  prj_6: 18_000,
+  prj_7: 32_000,
+  prj_8: 85_000,
+  prj_9: 54_000,
+  prj_10: 15_000,
+};
+
+/**
+ * Seeds realistic daily income (job deposits, balance payments, haberdashery sales)
+ * and tailoring expenses (lining, threads, buttons, outside weaving, workshop power).
+ * Idempotent so an existing stored browser DB gains financial mock data on first read.
+ */
+export function seedFinanceData(database: MockDatabase): void {
+  database.projects.forEach((proj) => {
+    if (proj.amountCharged === undefined && SEEDED_PROJECT_FEES[proj.id] !== undefined) {
+      proj.amountCharged = SEEDED_PROJECT_FEES[proj.id];
+    }
+  });
+
+  if (database.financeEntries && database.financeEntries.length > 0) return;
+
+  const created = now();
+  const entry = (
+    id: string,
+    businessId: string,
+    type: FinanceEntry['type'],
+    source: FinanceEntry['source'],
+    title: string,
+    amount: number,
+    entryDate: string,
+    extra: Partial<FinanceEntry> = {},
+  ): FinanceEntry => ({
+    id,
+    businessId,
+    type,
+    source,
+    title,
+    amount,
+    entryDate,
+    createdAt: created,
+    updatedAt: created,
+    ...extra,
+  });
+
+  database.financeEntries = [
+    // Current month — Adaeze Couture Income
+    entry('fin_1', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Wedding gown', 70_000, currentMonthDayISO(2), {
+      projectId: 'prj_1',
+      customerId: 'cus_1',
+      notes: 'Bank transfer deposit at measurement fitting',
+    }),
+    entry('fin_2', 'biz_adaeze', 'income', 'job_payment', 'Balance payment · Agbada set', 35_000, currentMonthDayISO(5), {
+      projectId: 'prj_8',
+      customerId: 'cus_2',
+      notes: 'Paid in full ahead of pickup',
+    }),
+    entry('fin_3', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Aso-ebi set (6 yards)', 25_000, currentMonthDayISO(4), {
+      projectId: 'prj_2',
+      customerId: 'cus_2',
+    }),
+    entry('fin_4', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Ankara jumpsuit', 20_000, currentMonthDayISO(3), {
+      projectId: 'prj_7',
+      customerId: 'cus_1',
+    }),
+    entry('fin_5', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Kaftan', 20_000, currentMonthDayISO(1), {
+      projectId: 'prj_3',
+      customerId: 'cus_3',
+    }),
+    entry('fin_6', 'biz_adaeze', 'income', 'job_payment', 'Balance payment · Two-piece suit', 30_000, currentMonthDayISO(2), {
+      projectId: 'prj_4',
+      customerId: 'cus_4',
+      notes: 'Collected & balanced',
+    }),
+    entry('fin_7', 'biz_adaeze', 'income', 'item_sale', 'Sold threads & machine needles', 4_500, currentMonthDayISO(5), {
+      notes: 'Walk-in tailor bought 6 spools & size 14 needles',
+    }),
+    entry('fin_8', 'biz_adaeze', 'income', 'item_sale', 'Sold pearl buttons & invisible zips', 6_000, currentMonthDayISO(6), {
+      notes: 'Sold from shop tray',
+    }),
+    entry('fin_9', 'biz_adaeze', 'income', 'other_income', 'Express sleeve adjustment', 5_000, currentMonthDayISO(6), {
+      notes: 'Same-day alteration',
+    }),
+
+    // Current month — Adaeze Couture Expenses
+    entry('fin_10', 'biz_adaeze', 'expense', 'materials', 'Bridal satin lining & boning', 14_500, currentMonthDayISO(3), {
+      projectId: 'prj_1',
+      customerId: 'cus_1',
+      notes: '4 yards ivory satin lining + corset boning',
+    }),
+    entry('fin_11', 'biz_adaeze', 'expense', 'general', 'Lining, threads & buttons restock', 8_200, currentMonthDayISO(1)),
+    entry('fin_12', 'biz_adaeze', 'expense', 'outside_work', 'Outside weaving (overlocking)', 5_500, currentMonthDayISO(4), {
+      projectId: 'prj_8',
+      customerId: 'cus_2',
+    }),
+    entry('fin_13', 'biz_adaeze', 'expense', 'general', 'NEPA light bill (prepaid meter)', 10_000, currentMonthDayISO(2)),
+    entry('fin_14', 'biz_adaeze', 'expense', 'general', 'Generator servicing & spark plug', 6_500, currentMonthDayISO(5)),
+    entry('fin_15', 'biz_adaeze', 'expense', 'general', 'Fuel for generator', 7_500, currentMonthDayISO(6)),
+    entry('fin_16', 'biz_adaeze', 'expense', 'general', 'Food / lunch from studio cash', 2_500, currentMonthDayISO(6)),
+
+    // Previous month — Adaeze Couture (so switching months shows full history)
+    entry('fin_17', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Agbada set', 50_000, prevMonthDayISO(22), {
+      projectId: 'prj_8',
+      customerId: 'cus_2',
+    }),
+    entry('fin_18', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Two-piece suit', 35_000, prevMonthDayISO(15), {
+      projectId: 'prj_4',
+      customerId: 'cus_4',
+    }),
+    entry('fin_19', 'biz_adaeze', 'income', 'job_payment', 'Full payment · Bridesmaid dress', 40_000, prevMonthDayISO(10), {
+      projectId: 'prj_5',
+      customerId: 'cus_5',
+    }),
+    entry('fin_20', 'biz_adaeze', 'income', 'job_payment', 'Part payment · Corporate shirt', 10_000, prevMonthDayISO(20), {
+      projectId: 'prj_6',
+      customerId: 'cus_6',
+    }),
+    entry('fin_21', 'biz_adaeze', 'income', 'item_sale', 'Sold threads & hemming gum', 3_200, prevMonthDayISO(18)),
+    entry('fin_22', 'biz_adaeze', 'expense', 'materials', 'Suit lining, shoulder pads & zips', 16_000, prevMonthDayISO(16), {
+      projectId: 'prj_4',
+      customerId: 'cus_4',
+    }),
+    entry('fin_23', 'biz_adaeze', 'expense', 'outside_work', 'Outside weaving & embroidery', 11_000, prevMonthDayISO(21), {
+      projectId: 'prj_8',
+      customerId: 'cus_2',
+    }),
+    entry('fin_24', 'biz_adaeze', 'expense', 'general', 'Fuel & NEPA light bill', 12_500, prevMonthDayISO(12)),
+
+    // Bola Threads (expired studio demo)
+    entry('fin_25', 'biz_expired', 'income', 'job_payment', 'Part payment · School uniform batch', 30_000, currentMonthDayISO(2), {
+      projectId: 'prj_9',
+      customerId: 'cus_7',
+    }),
+    entry('fin_26', 'biz_expired', 'expense', 'materials', 'Bulk collar gumstay & buttons', 8_500, currentMonthDayISO(3), {
+      projectId: 'prj_9',
+      customerId: 'cus_7',
+    }),
+  ];
+}
+
 export function createSeedDatabase(): MockDatabase {
   const b1: BusinessProfile = business({
     id: 'biz_adaeze',
@@ -259,6 +429,7 @@ export function createSeedDatabase(): MockDatabase {
     address: 'Lekki Phase 1, Lagos',
     socialMedia: { instagram: '@adaezecouture', tiktok: '@adaezecouture' },
     referralCode: 'DIOKS-ADAE',
+    discoverableInDirectory: true,
   });
 
   const b2: BusinessProfile = business({
@@ -315,21 +486,42 @@ export function createSeedDatabase(): MockDatabase {
       categoryId: 'cat_women_gown',
       description: 'Ivory duchess satin, corset bodice, cathedral train.',
       instructions: 'Beading on the bodice only. Pick-up 4pm Saturday.',
+      amountCharged: 120_000,
     }),
     project(2, b1.id, 'cus_2', 'Aso-ebi set (6 yards)', 'pending', 12, {
       categoryId: 'cat_women_blouse',
+      proposedStartAt: iso(4),
       description: 'Coral lace with matching gele.',
+      amountCharged: 45_000,
     }),
     project(3, b1.id, 'cus_3', 'Kaftan', 'completed', -2, {
       instructions: 'Awaiting customer pick-up.',
+      amountCharged: 35_000,
     }),
-    project(4, b1.id, 'cus_4', 'Two-piece suit', 'delivered', -10, { collectedAt: iso(-9) }),
-    project(5, b1.id, 'cus_5', 'Bridesmaid dress', 'archived', -40, { collectedAt: iso(-38) }),
-    project(6, b1.id, 'cus_6', 'Corporate shirt', 'pending', -1, { notes: 'Fabric delivered late.' }),
-    project(7, b1.id, 'cus_1', 'Ankara jumpsuit', 'in_progress', 2),
-    project(8, b1.id, 'cus_2', 'Agbada set', 'completed', 1),
-    project(9, b2.id, 'cus_7', 'School uniform batch', 'in_progress', 4),
-    project(10, b2.id, 'cus_8', 'Blouse', 'pending', 9),
+    project(4, b1.id, 'cus_4', 'Two-piece suit', 'delivered', -10, {
+      collectedAt: iso(-9),
+      amountCharged: 65_000,
+    }),
+    project(5, b1.id, 'cus_5', 'Bridesmaid dress', 'archived', -40, {
+      collectedAt: iso(-38),
+      amountCharged: 40_000,
+    }),
+    project(6, b1.id, 'cus_6', 'Corporate shirt', 'pending', -1, {
+      notes: 'Fabric delivered late.',
+      amountCharged: 18_000,
+    }),
+    project(7, b1.id, 'cus_1', 'Ankara jumpsuit', 'in_progress', 2, {
+      amountCharged: 32_000,
+    }),
+    project(8, b1.id, 'cus_2', 'Agbada set', 'completed', 1, {
+      amountCharged: 85_000,
+    }),
+    project(9, b2.id, 'cus_7', 'School uniform batch', 'in_progress', 4, {
+      amountCharged: 54_000,
+    }),
+    project(10, b2.id, 'cus_8', 'Blouse', 'pending', 9, {
+      amountCharged: 15_000,
+    }),
   ];
 
   const subscriptions: Subscription[] = [
@@ -360,11 +552,430 @@ export function createSeedDatabase(): MockDatabase {
     categories: createStandardCategories(),
     categoryMeasurements: [],
     projects,
+    financeEntries: [],
+    communities: [],
+    communityMessages: [],
+    communityDirectory: [],
+    communityInvites: [],
     credentials,
   };
 
-  // One code path for the per-garment demo data — fresh seed or upgraded store alike.
+  // One code path for the per-garment demo data, finance cashbook, and tailor communities.
   seedCategoryMeasurements(database);
+  seedFinanceData(database);
+  seedCommunityData(database);
   return database;
 }
+
+/**
+ * Seeds realistic tailoring communities, cooperative loan notices, group chat,
+ * opt-in Tailor Directory peers, and a sample invite. Idempotent so existing
+ * cached browser stores upgrade automatically without losing user data.
+ */
+export function seedCommunityData(database: MockDatabase): void {
+  if (!database.communityDirectory || database.communityDirectory.length === 0) {
+    database.communityDirectory = [
+      {
+        businessId: 'dir_kemi',
+        studioName: 'Kemi Stitches & Bridals',
+        area: 'Ikorodu, Lagos',
+        whatsappNumber: '+2348024411890',
+        instagram: '@kemistitches_ikd',
+        specialty: 'Aso-ebi, bridal gowns & corsets',
+      },
+      {
+        businessId: 'dir_musa',
+        studioName: 'Alhaji Musa Kaftan Hub',
+        area: 'Ikorodu, Lagos',
+        whatsappNumber: '+2348037765421',
+        instagram: '@musakaftanhub',
+        specialty: 'Agbada, Senator & male kaftans',
+      },
+      {
+        businessId: 'dir_nneka',
+        studioName: 'Nneka Stitches',
+        area: 'Surulere, Lagos',
+        whatsappNumber: '+2348053390211',
+        instagram: '@nnekastitches',
+        specialty: 'Corporate wear & ready-to-wear',
+      },
+      {
+        businessId: 'dir_tola',
+        studioName: 'Tola Bridals',
+        area: 'Yaba, Lagos',
+        whatsappNumber: '+2348091124578',
+        instagram: '@tolabridals',
+        specialty: 'Wedding reception dresses & bridesmaids',
+      },
+      {
+        businessId: 'dir_tunde',
+        studioName: 'Tunde Bespoke',
+        area: 'Ikeja, Lagos',
+        whatsappNumber: '+2348069901234',
+        instagram: '@tundebespoke',
+        specialty: 'Two-piece suits & blazers',
+      },
+      {
+        businessId: 'dir_zainab',
+        studioName: 'Zainab Modest Wear',
+        area: 'Wuse II, Abuja',
+        whatsappNumber: '+2348035512098',
+        instagram: '@zainabmodest',
+        specialty: 'Abayas, boubous & silk kaftans',
+      },
+      {
+        businessId: 'dir_chinedu',
+        studioName: 'Chinedu Tailors Studio',
+        area: 'Ikorodu, Lagos',
+        whatsappNumber: '+2348078843210',
+        specialty: 'School uniforms & bulk contracts',
+      },
+    ];
+  }
+
+  if (database.communities && database.communities.length > 0) return;
+
+  const t1 = stamp(-5);
+  const t2 = stamp(-3);
+  const t3 = stamp(-2);
+  const t4 = stamp(-1);
+  const t5 = now();
+
+  database.communities = [
+    {
+      id: 'com_official_loans',
+      name: 'DIOKS Official · Loan & Grant Alerts',
+      area: 'Nigeria-wide',
+      purpose: 'official',
+      joinMode: 'open',
+      description:
+        'Verified government SME loan windows, BOI/SMEDAN cooperative checklists, and tailoring business grants.',
+      inviteCode: 'DIOKS-LOAN',
+      createdByBusinessId: null,
+      members: [
+        {
+          businessId: 'admin_dioks',
+          studioName: 'DIOKS Cooperative Desk',
+          area: 'Lagos',
+          role: 'admin',
+          joinedAt: t1,
+        },
+        {
+          businessId: 'biz_adaeze',
+          studioName: 'Adaeze Couture',
+          area: 'Lekki Phase 1, Lagos',
+          phone: '+2348031234567',
+          instagram: '@adaezecouture',
+          role: 'member',
+          joinedAt: t1,
+        },
+        {
+          businessId: 'dir_kemi',
+          studioName: 'Kemi Stitches & Bridals',
+          area: 'Ikorodu, Lagos',
+          phone: '+2348024411890',
+          instagram: '@kemistitches_ikd',
+          role: 'member',
+          joinedAt: t1,
+        },
+        {
+          businessId: 'dir_tunde',
+          studioName: 'Tunde Bespoke',
+          area: 'Ikeja, Lagos',
+          phone: '+2348069901234',
+          instagram: '@tundebespoke',
+          role: 'member',
+          joinedAt: t2,
+        },
+      ],
+      pinnedNotice: {
+        id: 'not_official_1',
+        communityId: 'com_official_loans',
+        title: 'BOI & SMEDAN Tailoring Cooperative Loan — Dec Window',
+        body: 'Registered cooperatives with 10+ active studios can apply for industrial sewing machines & working-capital loans (single-digit annual interest). Keep 3 months of income & expense PDF statements ready via Income & expenses → Export PDF.',
+        tag: 'loan',
+        authorName: 'DIOKS Cooperative Desk',
+        createdAt: t3,
+      },
+      lastMessagePreview: 'You can export your 3-month PDF statement straight from Income & expenses.',
+      lastMessageAt: t4,
+      createdAt: t1,
+      updatedAt: t4,
+    },
+    {
+      id: 'com_lekki_guild',
+      name: 'Lekki & Island Couture Group',
+      area: 'Lekki / VI, Lagos',
+      purpose: 'general',
+      joinMode: 'open',
+      description:
+        'Island tailors sharing trusted overlockers, fabric market prices, and overflow subcontracting jobs.',
+      inviteCode: 'LEKKI-26',
+      createdByBusinessId: 'biz_adaeze',
+      members: [
+        {
+          businessId: 'biz_adaeze',
+          studioName: 'Adaeze Couture',
+          area: 'Lekki Phase 1, Lagos',
+          phone: '+2348031234567',
+          instagram: '@adaezecouture',
+          role: 'admin',
+          joinedAt: t1,
+        },
+        {
+          businessId: 'dir_nneka',
+          studioName: 'Nneka Stitches',
+          area: 'Surulere, Lagos',
+          phone: '+2348053390211',
+          instagram: '@nnekastitches',
+          role: 'member',
+          joinedAt: t2,
+        },
+        {
+          businessId: 'dir_tola',
+          studioName: 'Tola Bridals',
+          area: 'Yaba, Lagos',
+          phone: '+2348091124578',
+          instagram: '@tolabridals',
+          role: 'member',
+          joinedAt: t3,
+        },
+      ],
+      pinnedNotice: {
+        id: 'not_lekki_1',
+        communityId: 'com_lekki_guild',
+        title: 'Balogun Lining & Zipper Bulk Buy — Friday',
+        body: 'We are pooling orders for ivory satin lining, invisible zips, and corset boning to get wholesale carton rates. Drop quantities before Thursday 5pm.',
+        tag: 'update',
+        authorName: 'Adaeze Couture',
+        createdAt: t3,
+      },
+      lastMessagePreview: 'Put me down for 12 yards of bridal satin lining and 2 packs of pearl buttons.',
+      lastMessageAt: t5,
+      createdAt: t1,
+      updatedAt: t5,
+    },
+    {
+      id: 'com_ikorodu_coop',
+      name: 'Ikorodu Tailors Cooperative',
+      area: 'Ikorodu, Lagos',
+      purpose: 'cooperative',
+      joinMode: 'open',
+      description:
+        'Ikorodu garment makers pooling together as a registered cooperative for LSETF & Federal MSME equipment loans.',
+      inviteCode: 'IKD-COOP',
+      createdByBusinessId: 'dir_kemi',
+      members: [
+        {
+          businessId: 'dir_kemi',
+          studioName: 'Kemi Stitches & Bridals',
+          area: 'Ikorodu, Lagos',
+          phone: '+2348024411890',
+          instagram: '@kemistitches_ikd',
+          role: 'admin',
+          joinedAt: t1,
+        },
+        {
+          businessId: 'dir_musa',
+          studioName: 'Alhaji Musa Kaftan Hub',
+          area: 'Ikorodu, Lagos',
+          phone: '+2348037765421',
+          instagram: '@musakaftanhub',
+          role: 'member',
+          joinedAt: t2,
+        },
+        {
+          businessId: 'dir_chinedu',
+          studioName: 'Chinedu Tailors Studio',
+          area: 'Ikorodu, Lagos',
+          phone: '+2348078843210',
+          role: 'member',
+          joinedAt: t2,
+        },
+      ],
+      pinnedNotice: {
+        id: 'not_ikorodu_1',
+        communityId: 'com_ikorodu_coop',
+        title: 'LSETF Cooperative Loan Screening — Saturday 10 AM',
+        body: 'Venue: Ikorodu Garage Tailors Hall. Bring your studio RC or business name, NIN, and your monthly Income & Expense PDF statement.',
+        tag: 'meeting',
+        authorName: 'Kemi Stitches & Bridals',
+        createdAt: t3,
+      },
+      lastMessagePreview: 'We need 4 more active tailors around Ikorodu to complete the cooperative batch.',
+      lastMessageAt: t4,
+      createdAt: t1,
+      updatedAt: t4,
+    },
+    {
+      id: 'com_yaba_bridal',
+      name: 'Yaba Aso-Ebi & Bridal Circle',
+      area: 'Yaba, Lagos',
+      purpose: 'general',
+      joinMode: 'invite_only',
+      description:
+        'Invite-only circle for bridal & aso-ebi studios sharing overflow beading, embroidery, and urgent fitting support.',
+      inviteCode: 'YABA-SEW',
+      createdByBusinessId: 'dir_tola',
+      members: [
+        {
+          businessId: 'dir_tola',
+          studioName: 'Tola Bridals',
+          area: 'Yaba, Lagos',
+          phone: '+2348091124578',
+          instagram: '@tolabridals',
+          role: 'admin',
+          joinedAt: t2,
+        },
+        {
+          businessId: 'dir_nneka',
+          studioName: 'Nneka Stitches',
+          area: 'Surulere, Lagos',
+          phone: '+2348053390211',
+          instagram: '@nnekastitches',
+          role: 'member',
+          joinedAt: t3,
+        },
+      ],
+      pinnedNotice: {
+        id: 'not_yaba_1',
+        communityId: 'com_yaba_bridal',
+        title: 'Use code YABA-SEW to invite trusted bridal peers',
+        body: 'Share invite code YABA-SEW with tailors you personally vouch for.',
+        tag: 'update',
+        authorName: 'Tola Bridals',
+        createdAt: t3,
+      },
+      lastMessagePreview: 'Anyone free to take two emergency bridesmaid dresses for Saturday?',
+      lastMessageAt: t4,
+      createdAt: t2,
+      updatedAt: t4,
+    },
+    {
+      id: 'com_abuja_coop',
+      name: 'Abuja Garment Makers Co-op',
+      area: 'Wuse / Garki, Abuja',
+      purpose: 'cooperative',
+      joinMode: 'open',
+      description:
+        'Abuja tailoring studios collaborating on Federal MSME grants, solar power backups, and bulk fabric sourcing.',
+      inviteCode: 'ABJ-COOP',
+      createdByBusinessId: 'dir_zainab',
+      members: [
+        {
+          businessId: 'dir_zainab',
+          studioName: 'Zainab Modest Wear',
+          area: 'Wuse II, Abuja',
+          phone: '+2348035512098',
+          instagram: '@zainabmodest',
+          role: 'admin',
+          joinedAt: t2,
+        },
+      ],
+      pinnedNotice: {
+        id: 'not_abj_1',
+        communityId: 'com_abuja_coop',
+        title: 'SMEDAN Conditional Grant Portal Opens Next Monday',
+        body: 'Make sure your studio profile has your phone, area, and CAC/RC number (if registered) ready before applying.',
+        tag: 'grant',
+        authorName: 'Zainab Modest Wear',
+        createdAt: t3,
+      },
+      lastMessagePreview: 'Solar inverter group quote came in at 15% discount for cooperative members.',
+      lastMessageAt: t4,
+      createdAt: t2,
+      updatedAt: t4,
+    },
+  ];
+
+  database.communityMessages = [
+    {
+      id: 'cmsg_1',
+      communityId: 'com_official_loans',
+      senderBusinessId: 'admin_dioks',
+      senderStudioName: 'DIOKS Cooperative Desk',
+      senderRole: 'admin',
+      body: 'Welcome to DIOKS Loan & Grant Alerts. Important government grant deadlines and cooperative forms will always stay pinned at the top here.',
+      createdAt: t2,
+    },
+    {
+      id: 'cmsg_2',
+      communityId: 'com_official_loans',
+      senderBusinessId: 'dir_kemi',
+      senderStudioName: 'Kemi Stitches & Bridals',
+      senderRole: 'member',
+      body: 'For our Ikorodu cooperative, do unregistered tailors qualify if they join under the cooperative umbrella?',
+      createdAt: t3,
+    },
+    {
+      id: 'cmsg_3',
+      communityId: 'com_official_loans',
+      senderBusinessId: 'admin_dioks',
+      senderStudioName: 'DIOKS Cooperative Desk',
+      senderRole: 'admin',
+      body: 'Yes! Once the cooperative itself is registered, individual members only need their NIN and consistent cashbook records. You can export your 3-month PDF statement straight from Income & expenses.',
+      createdAt: t4,
+    },
+    {
+      id: 'cmsg_4',
+      communityId: 'com_lekki_guild',
+      senderBusinessId: 'biz_adaeze',
+      senderStudioName: 'Adaeze Couture',
+      senderRole: 'admin',
+      body: 'Morning everyone! Sharing the Balogun wholesale supplier list for bridal satin lining and corset boning this week.',
+      createdAt: t3,
+    },
+    {
+      id: 'cmsg_5',
+      communityId: 'com_lekki_guild',
+      senderBusinessId: 'dir_tola',
+      senderStudioName: 'Tola Bridals',
+      senderRole: 'member',
+      body: 'Put me down for 12 yards of bridal satin lining and 2 packs of pearl buttons.',
+      createdAt: t5,
+    },
+    {
+      id: 'cmsg_6',
+      communityId: 'com_ikorodu_coop',
+      senderBusinessId: 'dir_kemi',
+      senderStudioName: 'Kemi Stitches & Bridals',
+      senderRole: 'admin',
+      body: 'We need 4 more active tailors around Ikorodu to complete the cooperative batch.',
+      createdAt: t4,
+    },
+    {
+      id: 'cmsg_7',
+      communityId: 'com_yaba_bridal',
+      senderBusinessId: 'dir_tola',
+      senderStudioName: 'Tola Bridals',
+      senderRole: 'admin',
+      body: 'Anyone free to take two emergency bridesmaid dresses for Saturday?',
+      createdAt: t4,
+    },
+    {
+      id: 'cmsg_8',
+      communityId: 'com_abuja_coop',
+      senderBusinessId: 'dir_zainab',
+      senderStudioName: 'Zainab Modest Wear',
+      senderRole: 'admin',
+      body: 'Solar inverter group quote came in at 15% discount for cooperative members.',
+      createdAt: t4,
+    },
+  ];
+
+  database.communityInvites = [
+    {
+      id: 'cinv_1',
+      communityId: 'com_ikorodu_coop',
+      communityName: 'Ikorodu Tailors Cooperative',
+      invitedBusinessId: 'biz_adaeze',
+      invitedStudioName: 'Adaeze Couture',
+      invitedByBusinessId: 'dir_kemi',
+      invitedByStudioName: 'Kemi Stitches & Bridals',
+      status: 'pending',
+      createdAt: t4,
+    },
+  ];
+}
+
 

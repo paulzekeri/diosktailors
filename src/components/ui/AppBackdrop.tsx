@@ -1,6 +1,4 @@
 import { useId } from 'react';
-import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { appBackdrop } from '@/theme';
 
@@ -21,33 +19,35 @@ export function AppBackdrop({ variant = 'forest' }: Props) {
   const glow = variant === 'night' ? appBackdrop.nightGlow : appBackdrop.glow;
 
   return (
-    <View
-      pointerEvents="none"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      aria-hidden
-      style={StyleSheet.absoluteFill}
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        overflow: 'hidden',
+      }}
     >
-      <Svg width="100%" height="100%">
-        <Defs>
-          <LinearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
+      <svg width="100%" height="100%" preserveAspectRatio="none" style={{ display: 'block' }}>
+        <defs>
+          <linearGradient id={`${id}-sky`} x1="0" y1="0" x2="0" y2="1">
             {sky.map((stop) => (
-              <Stop
+              <stop
                 key={stop.offset}
                 offset={stop.offset}
                 stopColor={stop.color}
                 stopOpacity={stop.opacity}
               />
             ))}
-          </LinearGradient>
-          <RadialGradient id={`${id}-glow`} cx="0.78" cy="0.04" r="0.72">
-            <Stop offset="0" stopColor={glow.color} stopOpacity={glow.opacity} />
-            <Stop offset="1" stopColor={glow.color} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill={`url(#${id}-sky)`} />
-        <Rect width="100%" height="100%" fill={`url(#${id}-glow)`} />
-      </Svg>
-    </View>
+          </linearGradient>
+          <radialGradient id={`${id}-glow`} cx="0.78" cy="0.04" r="0.72">
+            <stop offset="0" stopColor={glow.color} stopOpacity={glow.opacity} />
+            <stop offset="1" stopColor={glow.color} stopOpacity={0} />
+          </radialGradient>
+        </defs>
+        <rect width="100%" height="100%" fill={`url(#${id}-sky)`} />
+        <rect width="100%" height="100%" fill={`url(#${id}-glow)`} />
+      </svg>
+    </div>
   );
 }

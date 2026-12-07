@@ -47,9 +47,7 @@ export const PLAN_FEATURES: Record<PlanKey, ReadonlyArray<FeatureKey>> = {
 
 /** Built later (V1.1 / V2 / V3) — shown as "coming soon", never faked. */
 export const COMING_SOON: ReadonlyArray<FeatureKey> = [
-  'income_tracker',
   'catalog',
-  'community',
   'bulk_entry',
 ];
 

@@ -72,6 +72,20 @@ describe('validateProjectForm', () => {
   it('caps the free-text fields', () => {
     expect(errorsOf({ ...base, notes: 'x'.repeat(501) }).notes).toBe('Keep notes under 500 characters');
   });
+
+  it('validates amount charged and part payment', () => {
+    const ok = validateProjectForm({ ...base, amountCharged: '85000', depositPaid: '40000' });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.data.parsedAmountCharged).toBe(85000);
+      expect(ok.data.parsedDepositPaid).toBe(40000);
+    }
+
+    expect(errorsOf({ ...base, amountCharged: 'abc' }).amountCharged).toBe('Enter a valid Naira amount');
+    expect(errorsOf({ ...base, amountCharged: '50000', depositPaid: '60000' }).depositPaid).toBe(
+      'Part payment cannot be more than the amount charged',
+    );
+  });
 });
 
 describe('toProjectFormValues (edit prefill)', () => {
@@ -81,11 +95,13 @@ describe('toProjectFormValues (edit prefill)', () => {
       orderReceivedAt: '2026-11-20',
       proposedStartAt: '2026-11-24',
       expectedDeliveryAt: '2026-12-01',
+      amountCharged: 120000,
       description: 'Ivory satin',
       notes: 'Beading only on the bodice',
     });
 
     expect(values.instructions).toBe('');
+    expect(values.amountCharged).toBe('120000');
 
     const result = validateProjectForm(values);
     if (!result.success) throw new Error(JSON.stringify(result.errors));
@@ -94,6 +110,7 @@ describe('toProjectFormValues (edit prefill)', () => {
       orderReceivedAt: '2026-11-20',
       proposedStartAt: '2026-11-24',
       expectedDeliveryAt: '2026-12-01',
+      parsedAmountCharged: 120000,
       description: 'Ivory satin',
       notes: 'Beading only on the bodice',
     });
@@ -110,6 +127,8 @@ describe('toProjectFormValues (edit prefill)', () => {
       orderReceivedAt: '2026-11-20',
       proposedStartAt: '',
       expectedDeliveryAt: '2026-11-30',
+      amountCharged: '',
+      depositPaid: '',
       description: '',
       instructions: '',
       notes: '',
@@ -128,15 +147,25 @@ describe('toNewProject', () => {
     expect(input.orderReceivedAt).toBe('2026-11-20');
     expect(input.proposedStartAt).toBeUndefined();
     expect(input.expectedDeliveryAt).toBe('2026-12-01');
+    expect(input.amountCharged).toBeUndefined();
+    expect(input.depositPaid).toBeUndefined();
     expect(input.instructions).toBeUndefined();
     expect(input.description).toBeUndefined();
     expect(input.categoryId).toBeUndefined();
   });
 
-  it('carries a proposed start when one was given', () => {
-    const result = validateProjectForm({ ...base, proposedStartAt: '2026-11-25' });
+  it('carries a proposed start and payment figures when provided', () => {
+    const result = validateProjectForm({
+      ...base,
+      proposedStartAt: '2026-11-25',
+      amountCharged: '50000',
+      depositPaid: '25000',
+    });
     if (!result.success) throw new Error('expected valid');
-    expect(toNewProject('cus_1', result.data).proposedStartAt).toBe('2026-11-25');
+    const created = toNewProject('cus_1', result.data);
+    expect(created.proposedStartAt).toBe('2026-11-25');
+    expect(created.amountCharged).toBe(50000);
+    expect(created.depositPaid).toBe(25000);
   });
 
   it('links the garment the job is for (R2.2)', () => {
@@ -144,4 +173,33 @@ describe('toNewProject', () => {
     if (!result.success) throw new Error('expected valid');
     expect(toNewProject('cus_1', result.data, 'cat_women_gown').categoryId).toBe('cat_women_gown');
   });
+
+  it('supports multiple initial part payments and blocks exceeding total charge', () => {
+    const ok = validateProjectForm({
+      ...base,
+      amountCharged: '90000',
+      depositPaid: '30000',
+      partPayments: [{ amount: '25000', entryDate: '2026-11-21', notes: 'Transfer' }],
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      const created = toNewProject('cus_1', ok.data);
+      expect(created.initialPayments).toEqual([
+        { amount: 30000, entryDate: '2026-11-20' },
+        { amount: 25000, entryDate: '2026-11-21', notes: 'Transfer' },
+      ]);
+    }
+
+    const over = validateProjectForm({
+      ...base,
+      amountCharged: '50000',
+      depositPaid: '30000',
+      partPayments: [{ amount: '25000', entryDate: '2026-11-21', notes: '' }],
+    });
+    expect(over.success).toBe(false);
+    if (!over.success) {
+      expect(over.errors.partPaymentsTotal).toBe('Total part payments cannot exceed the amount charged');
+    }
+  });
 });
+

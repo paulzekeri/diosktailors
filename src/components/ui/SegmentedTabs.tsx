@@ -1,8 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-
 import { AppText } from './AppText';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, layout, radius, shadows, spacing } from '@/theme';
 
 type Option<T extends string> = {
   value: T;
@@ -19,23 +16,52 @@ type Props<T extends string> = {
 };
 
 /**
- * Segmented control used by the customer profile (Measurements / Projects /
- * Details). 44px targets, label always visible, active segment gets the wine
- * wash rather than a colour-only cue.
+ * Segmented control used by the customer profile (Measurements / Jobs /
+ * Details). 44px targets, label always visible.
  */
 export function SegmentedTabs<T extends string>({ options, value, onChange, accessibilityLabel }: Props<T>) {
   return (
-    <View role="tablist" accessibilityLabel={accessibilityLabel} style={styles.track}>
+    <div
+      role="tablist"
+      aria-label={accessibilityLabel}
+      style={{
+        display: 'flex',
+        flexDirection: 'row',
+        gap: spacing.xs,
+        padding: spacing.xs,
+        borderRadius: radius.md,
+        backgroundColor: colors.surfaceMuted,
+        border: `1px solid ${colors.hairline}`,
+      }}
+    >
       {options.map((option) => {
         const active = option.value === value;
         return (
-          <Pressable
+          <button
             key={option.value}
+            type="button"
             role="tab"
             aria-selected={active}
-            accessibilityLabel={option.count === undefined ? option.label : `${option.label}, ${option.count}`}
-            onPress={() => onChange(option.value)}
-            style={[styles.segment, active && styles.segmentActive]}
+            aria-label={option.count === undefined ? option.label : `${option.label}, ${option.count}`}
+            onClick={() => onChange(option.value)}
+            className={active ? undefined : 'dioks-row-btn'}
+            style={{
+              flex: 1,
+              minHeight: layout.touchTarget,
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: spacing.xs,
+              paddingLeft: spacing.xs,
+              paddingRight: spacing.xs,
+              borderRadius: radius.sm,
+              backgroundColor: active ? colors.surface : 'transparent',
+              border: active ? `1px solid ${colors.border}` : '1px solid transparent',
+              ...(active ? shadows.e1 : undefined),
+              transition: 'background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
+              cursor: 'pointer',
+            }}
           >
             <AppText
               variant="label"
@@ -46,40 +72,14 @@ export function SegmentedTabs<T extends string>({ options, value, onChange, acce
               {option.label}
             </AppText>
             {option.count === undefined ? null : (
-              <AppText variant="caption" color={active ? colors.primary : colors.inkSubtle}>
+              <AppText variant="caption" tabular color={active ? colors.primary : colors.inkSubtle}>
                 {option.count}
               </AppText>
             )}
-          </Pressable>
+          </button>
         );
       })}
-    </View>
+    </div>
   );
 }
 
-const styles = StyleSheet.create({
-  track: {
-    flexDirection: 'row',
-    gap: spacing.xs,
-    padding: spacing.xs,
-    borderRadius: radius.md,
-    backgroundColor: colors.surfaceMuted,
-    borderWidth: 1,
-    borderColor: colors.hairline,
-  },
-  segment: {
-    flex: 1,
-    minHeight: layout.touchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xxs,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.sm,
-  },
-  segmentActive: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-});

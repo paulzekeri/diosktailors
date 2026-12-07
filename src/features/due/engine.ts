@@ -10,7 +10,7 @@ import type { Customer, Project } from '@/data';
  * between two calendar dates.
  */
 
-export type DueKind = 'delivery' | 'follow_up' | 'birthday' | 'anniversary';
+export type DueKind = 'start' | 'delivery' | 'follow_up' | 'birthday' | 'anniversary';
 export type DueGroup = 'overdue' | 'today' | 'week';
 
 export interface DueItem {
@@ -39,7 +39,13 @@ export interface DueInput {
 }
 
 const GROUP_ORDER: Record<DueGroup, number> = { overdue: 0, today: 1, week: 2 };
-const KIND_ORDER: Record<DueKind, number> = { delivery: 0, follow_up: 1, birthday: 2, anniversary: 3 };
+const KIND_ORDER: Record<DueKind, number> = {
+  delivery: 0,
+  follow_up: 1,
+  start: 2,
+  birthday: 3,
+  anniversary: 4,
+};
 const OPEN_PROJECT_STATUSES: ReadonlyArray<Project['status']> = ['pending', 'in_progress', 'completed'];
 
 /** Whole calendar days between two ISO dates (UTC maths, DST-proof). */
@@ -100,6 +106,25 @@ export function buildDueItems({ projects, customers, today, windowDays = 7 }: Du
 
     const customer = customersById.get(project.customerId);
     if (!customer) continue;
+
+    if (project.status === 'pending' && project.proposedStartAt) {
+      const startOn = project.proposedStartAt.slice(0, 10);
+      const startDays = daysBetweenISO(todayISO, startOn);
+      if (startDays <= windowDays) {
+        items.push({
+          id: `start_${project.id}`,
+          kind: 'start',
+          customerId: customer.id,
+          customerName: customer.fullName,
+          projectId: project.id,
+          projectName: project.name,
+          dueOn: startOn,
+          daysUntil: startDays,
+          group: groupFor(startDays),
+          phoneE164: customer.whatsappE164 ?? customer.phoneE164,
+        });
+      }
+    }
 
     const days = daysBetweenISO(todayISO, project.expectedDeliveryAt);
     if (days > windowDays) continue;

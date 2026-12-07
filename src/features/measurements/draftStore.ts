@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { storage } from '@/lib/storage';
 
 import type { Unit } from '@/data/types';
 import type { MeasurementDraft } from './validation';
@@ -23,7 +23,7 @@ export function draftKey(customerId: string, categoryId: string): string {
 
 export async function loadDraft(customerId: string, categoryId: string): Promise<StoredDraft | null> {
   try {
-    const raw = await AsyncStorage.getItem(draftKey(customerId, categoryId));
+    const raw = await storage.getItem(draftKey(customerId, categoryId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as StoredDraft;
     if (!parsed || typeof parsed !== 'object' || !parsed.values) return null;
@@ -45,7 +45,7 @@ export async function saveDraft(
 ): Promise<void> {
   try {
     const draft: StoredDraft = { values, unit, updatedAt: new Date().toISOString() };
-    await AsyncStorage.setItem(draftKey(customerId, categoryId), JSON.stringify(draft));
+    await storage.setItem(draftKey(customerId, categoryId), JSON.stringify(draft));
   } catch {
     /* a full device or private mode must never block measuring */
   }
@@ -53,7 +53,7 @@ export async function saveDraft(
 
 export async function clearDraft(customerId: string, categoryId: string): Promise<void> {
   try {
-    await AsyncStorage.removeItem(draftKey(customerId, categoryId));
+    await storage.removeItem(draftKey(customerId, categoryId));
   } catch {
     /* ignore */
   }

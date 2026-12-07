@@ -1,4 +1,4 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { storage } from '@/lib/storage';
 
 import { daysUntil, nextOccurrence, toISODate } from '@/lib/date';
 import { canTransition, isOverdue } from '@/lib/projectStatus';
@@ -11,10 +11,19 @@ import type {
   BusinessSettings,
   Category,
   CategoryMeasurement,
+  Community,
+  CommunityInvite,
+  CommunityMember,
+  CommunityMessage,
+  CommunityNoticeTag,
   Customer,
+  DiscoverableTailor,
+  FinanceEntry,
   NewBusinessProfile,
   NewCategoryMeasurement,
+  NewCommunityInput,
   NewCustomer,
+  NewFinanceEntry,
   NewProject,
   Project,
   ProjectStatus,
@@ -25,7 +34,16 @@ import type {
   Subscription,
   WhatsAppTemplate,
 } from '../types';
-import { createSeedDatabase, MOCK_VERSION, seedBusinessDefaults, seedCategoryMeasurements, seedStandardCategories, type MockDatabase } from './seed';
+import {
+  createSeedDatabase,
+  MOCK_VERSION,
+  seedBusinessDefaults,
+  seedCategoryMeasurements,
+  seedCommunityData,
+  seedFinanceData,
+  seedStandardCategories,
+  type MockDatabase,
+} from './seed';
 import { orderedCategories } from '../categories';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 
@@ -51,8 +69,8 @@ const sleep = () =>
 async function hydrate(): Promise<void> {
   if (hydrated) return;
   const [rawDb, rawSession] = await Promise.all([
-    AsyncStorage.getItem(DB_KEY),
-    AsyncStorage.getItem(SESSION_KEY),
+    storage.getItem(DB_KEY),
+    storage.getItem(SESSION_KEY),
   ]);
 
   if (rawDb) {
@@ -66,22 +84,54 @@ async function hydrate(): Promise<void> {
     db = createSeedDatabase();
   }
 
+  // Upgrade older cached browser stores seamlessly with seeded finance & community data.
+  if (db && (!db.financeEntries || db.financeEntries.length === 0)) {
+    seedFinanceData(db);
+  }
+  if (db && (!db.communities || db.communities.length === 0)) {
+    seedCommunityData(db);
+  }
+
+  let migratedNames = false;
+  if (db?.communities) {
+    for (const com of db.communities) {
+      if (com.id === 'com_lekki_guild' && com.name === 'Lekki & Island Couture Guild') {
+        com.name = 'Lekki & Island Couture Group';
+        migratedNames = true;
+      }
+      for (const member of com.members) {
+        if (member.businessId === 'dir_chinedu' && member.studioName === 'Chinedu Tailors Guild') {
+          member.studioName = 'Chinedu Tailors Studio';
+          migratedNames = true;
+        }
+      }
+    }
+  }
+  if (db?.communityDirectory) {
+    for (const tailor of db.communityDirectory) {
+      if (tailor.businessId === 'dir_chinedu' && tailor.studioName === 'Chinedu Tailors Guild') {
+        tailor.studioName = 'Chinedu Tailors Studio';
+        migratedNames = true;
+      }
+    }
+  }
+
   session = rawSession ? (JSON.parse(rawSession) as AuthSession) : null;
   hydrated = true;
 
-  if (!rawDb) await persistDb();
+  if (!rawDb || migratedNames) await persistDb();
 }
 
 async function persistDb(): Promise<void> {
   if (!db) return;
-  await AsyncStorage.setItem(DB_KEY, JSON.stringify(db));
+  await storage.setItem(DB_KEY, JSON.stringify(db));
 }
 
 async function persistSession(): Promise<void> {
   if (session) {
-    await AsyncStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    await storage.setItem(SESSION_KEY, JSON.stringify(session));
   } else {
-    await AsyncStorage.removeItem(SESSION_KEY);
+    await storage.removeItem(SESSION_KEY);
   }
 }
 
@@ -291,6 +341,7 @@ export const mockRepository: Repository = {
         preferredUnit: input.preferredUnit,
         referralCode: generateReferralCode(database),
         timezone: 'Africa/Lagos',
+        discoverableInDirectory: input.discoverableInDirectory ?? false,
         createdAt: nowISO(),
         updatedAt: nowISO(),
       };
@@ -554,6 +605,7 @@ export const mockRepository: Repository = {
       database.customers = database.customers.filter((c) => c.id !== id);
       database.categoryMeasurements = database.categoryMeasurements.filter((m) => m.customerId !== id);
       database.projects = database.projects.filter((p) => p.customerId !== id);
+      database.financeEntries = (database.financeEntries ?? []).filter((f) => f.customerId !== id);
 
       await persistDb();
     },
@@ -724,6 +776,8 @@ export const mockRepository: Repository = {
         switch (filter) {
           case 'active':
             return p.status === 'pending' || p.status === 'in_progress' || p.status === 'completed';
+          case 'scheduled':
+            return p.status === 'pending' && Boolean(p.proposedStartAt);
           case 'pending':
             return p.status === 'pending';
           case 'in_progress':
@@ -741,6 +795,14 @@ export const mockRepository: Repository = {
             return true;
         }
       });
+
+      if (filter === 'scheduled') {
+        return filtered.sort(
+          (a, b) =>
+            (a.proposedStartAt ?? '').localeCompare(b.proposedStartAt ?? '') ||
+            a.expectedDeliveryAt.localeCompare(b.expectedDeliveryAt),
+        );
+      }
 
       return filtered.sort((a, b) => a.expectedDeliveryAt.localeCompare(b.expectedDeliveryAt));
     },
@@ -775,6 +837,7 @@ export const mockRepository: Repository = {
         businessId,
         customerId: input.customerId,
         name: input.name,
+        categoryId: input.categoryId,
         status: input.status ?? 'pending',
         orderReceivedAt: input.orderReceivedAt,
         proposedStartAt: input.proposedStartAt,
@@ -783,11 +846,45 @@ export const mockRepository: Repository = {
         description: input.description,
         instructions: input.instructions,
         notes: input.notes,
+        amountCharged: input.amountCharged,
         attachments: [],
         createdAt: nowISO(),
         updatedAt: nowISO(),
       };
       database.projects.push(created);
+
+      const initialList =
+        input.initialPayments && input.initialPayments.length > 0
+          ? input.initialPayments.filter((item) => item.amount > 0)
+          : input.depositPaid && input.depositPaid > 0
+            ? [{ amount: input.depositPaid, entryDate: input.orderReceivedAt || toISODate(new Date()) }]
+            : [];
+
+      if (initialList.length > 0) {
+        database.financeEntries = database.financeEntries ?? [];
+        let runningPaid = 0;
+        for (const item of initialList) {
+          const isFull = Boolean(input.amountCharged && runningPaid === 0 && item.amount >= input.amountCharged);
+          const isBalance = Boolean(input.amountCharged && runningPaid > 0 && runningPaid + item.amount >= input.amountCharged);
+          const label = isFull ? 'Full payment' : isBalance ? 'Balance payment' : 'Part payment';
+          runningPaid += item.amount;
+          database.financeEntries.push({
+            id: uid('fin'),
+            businessId,
+            type: 'income',
+            source: 'job_payment',
+            title: `${label} · ${created.name}`,
+            amount: item.amount,
+            entryDate: item.entryDate || input.orderReceivedAt || toISODate(new Date()),
+            projectId: created.id,
+            customerId: created.customerId,
+            notes: item.notes || undefined,
+            createdAt: nowISO(),
+            updatedAt: nowISO(),
+          });
+        }
+      }
+
       await persistDb();
       return created;
     },
@@ -860,9 +957,26 @@ export const mockRepository: Repository = {
       database.projects
         .filter((p) => p.businessId === businessId && (p.status === 'pending' || p.status === 'in_progress'))
         .forEach((p) => {
+          const customer = customersById.get(p.customerId);
+          if (p.status === 'pending' && p.proposedStartAt) {
+            const startDays = daysUntil(p.proposedStartAt, today);
+            if (startDays <= windowDays) {
+              items.push({
+                id: `start_${p.id}`,
+                kind: 'start',
+                customerId: p.customerId,
+                customerName: customer?.fullName ?? 'Customer',
+                projectId: p.id,
+                projectName: p.name,
+                dueOn: p.proposedStartAt,
+                daysUntil: startDays,
+                phoneE164: customer?.whatsappE164 ?? customer?.phoneE164 ?? '',
+              });
+            }
+          }
+
           const days = daysUntil(p.expectedDeliveryAt, today);
           if (days > windowDays) return;
-          const customer = customersById.get(p.customerId);
           items.push({
             id: `delivery_${p.id}`,
             kind: 'delivery',
@@ -943,6 +1057,524 @@ export const mockRepository: Repository = {
       return { url: 'https://paystack.com/mock-checkout' };
     },
   },
+
+  finance: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedFinanceData(database);
+      return (database.financeEntries ?? [])
+        .filter((entry) => entry.businessId === businessId)
+        .sort((a, b) => {
+          const byDate = b.entryDate.localeCompare(a.entryDate);
+          return byDate !== 0 ? byDate : b.createdAt.localeCompare(a.createdAt);
+        });
+    },
+
+    async create(input: NewFinanceEntry) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedFinanceData(database);
+
+      const created: FinanceEntry = {
+        ...input,
+        id: uid('fin'),
+        businessId,
+        createdAt: nowISO(),
+        updatedAt: nowISO(),
+      };
+      database.financeEntries.push(created);
+      await persistDb();
+      return created;
+    },
+
+    async update(id: string, patch: Partial<FinanceEntry>) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedFinanceData(database);
+
+      const index = database.financeEntries.findIndex((row) => row.id === id && row.businessId === businessId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const updated: FinanceEntry = {
+        ...database.financeEntries[index],
+        ...patch,
+        id,
+        businessId,
+        updatedAt: nowISO(),
+      };
+      database.financeEntries[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async remove(id: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedFinanceData(database);
+
+      const before = database.financeEntries.length;
+      database.financeEntries = database.financeEntries.filter(
+        (row) => !(row.id === id && row.businessId === businessId),
+      );
+      if (database.financeEntries.length === before) throw new RepositoryError('not_found');
+      await persistDb();
+    },
+
+    async recordProjectPayment(input) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedFinanceData(database);
+
+      const index = database.projects.findIndex((p) => p.id === input.projectId && p.businessId === businessId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const current = database.projects[index];
+      const nextCharged = input.amountCharged !== undefined ? input.amountCharged : current.amountCharged;
+      const shouldDeliver = Boolean(input.markDelivered && canTransition(current.status, 'delivered'));
+
+      const updatedProject: Project = {
+        ...current,
+        amountCharged: nextCharged,
+        status: shouldDeliver ? 'delivered' : current.status,
+        collectedAt:
+          shouldDeliver && !current.collectedAt ? toISODate(new Date()) : current.collectedAt,
+        updatedAt: nowISO(),
+      };
+      database.projects[index] = updatedProject;
+
+      const incomingPayments =
+        input.payments && input.payments.length > 0
+          ? input.payments.filter((item) => item.amount > 0)
+          : input.amount > 0
+            ? [{ amount: input.amount, entryDate: input.entryDate, notes: input.notes }]
+            : [];
+
+      let createdEntry: FinanceEntry | undefined;
+      if (incomingPayments.length > 0) {
+        let alreadyPaid = database.financeEntries
+          .filter(
+            (row) =>
+              row.businessId === businessId &&
+              row.type === 'income' &&
+              row.source === 'job_payment' &&
+              row.projectId === current.id,
+          )
+          .reduce((sum, row) => sum + row.amount, 0);
+
+        for (const item of incomingPayments) {
+          const label =
+            nextCharged && alreadyPaid + item.amount >= nextCharged
+              ? alreadyPaid === 0
+                ? 'Full payment'
+                : 'Balance payment'
+              : 'Part payment';
+
+          alreadyPaid += item.amount;
+
+          createdEntry = {
+            id: uid('fin'),
+            businessId,
+            type: 'income',
+            source: 'job_payment',
+            title: `${label} · ${current.name}`,
+            amount: item.amount,
+            entryDate: item.entryDate,
+            projectId: current.id,
+            customerId: current.customerId,
+            notes: item.notes || undefined,
+            createdAt: nowISO(),
+            updatedAt: nowISO(),
+          };
+          database.financeEntries.push(createdEntry);
+        }
+      }
+
+      await persistDb();
+      return { project: updatedProject, entry: createdEntry };
+    },
+  },
+
+  community: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedCommunityData(database);
+
+      return [...database.communities].sort((a, b) => {
+        const aJoined = a.members.some((m) => m.businessId === businessId) ? 1 : 0;
+        const bJoined = b.members.some((m) => m.businessId === businessId) ? 1 : 0;
+        if (aJoined !== bJoined) return bJoined - aJoined;
+        if (a.purpose === 'official' && b.purpose !== 'official') return -1;
+        if (b.purpose === 'official' && a.purpose !== 'official') return 1;
+        return (b.lastMessageAt ?? b.updatedAt).localeCompare(a.lastMessageAt ?? a.updatedAt);
+      });
+    },
+
+    async get(id: string) {
+      await hydrate();
+      requireBusinessId();
+      const database = requireDb();
+      seedCommunityData(database);
+      const found = database.communities.find((c) => c.id === id);
+      if (!found) throw new RepositoryError('not_found');
+      return found;
+    },
+
+    async messages(communityId: string) {
+      await hydrate();
+      requireBusinessId();
+      const database = requireDb();
+      seedCommunityData(database);
+      return database.communityMessages
+        .filter((msg) => msg.communityId === communityId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    },
+
+    async create(input: NewCommunityInput) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const profile = database.businesses.find((b) => b.id === businessId);
+      if (!profile) throw new RepositoryError('not_found');
+
+      const prefix = input.name
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 4) || 'DIOK';
+      let suffix = '';
+      for (let i = 0; i < 4; i += 1) {
+        suffix += REFERRAL_ALPHABET[Math.floor(Math.random() * REFERRAL_ALPHABET.length)];
+      }
+      const inviteCode = `${prefix}-${suffix}`;
+      const stampNow = nowISO();
+      const communityId = uid('com');
+
+      const creatorMember: CommunityMember = {
+        businessId,
+        studioName: profile.businessName,
+        area: profile.address,
+        phone: profile.whatsappNumber,
+        instagram: profile.socialMedia.instagram,
+        role: 'admin',
+        joinedAt: stampNow,
+      };
+
+      const welcomeMsg: CommunityMessage = {
+        id: uid('cmsg'),
+        communityId,
+        senderBusinessId: businessId,
+        senderStudioName: profile.businessName,
+        senderRole: 'admin',
+        body: `${profile.businessName} created ${input.name.trim()}. Share invite code ${inviteCode} to bring other tailors in.`,
+        createdAt: stampNow,
+      };
+
+      const created: Community = {
+        id: communityId,
+        name: input.name.trim(),
+        area: input.area.trim(),
+        purpose: input.purpose,
+        joinMode: input.joinMode,
+        description: input.description.trim(),
+        inviteCode,
+        createdByBusinessId: businessId,
+        members: [creatorMember],
+        lastMessagePreview: welcomeMsg.body,
+        lastMessageAt: stampNow,
+        createdAt: stampNow,
+        updatedAt: stampNow,
+      };
+
+      database.communities.unshift(created);
+      database.communityMessages.push(welcomeMsg);
+      await persistDb();
+      return created;
+    },
+
+    async join(communityId: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const idx = database.communities.findIndex((c) => c.id === communityId);
+      if (idx < 0) throw new RepositoryError('not_found');
+
+      const community = database.communities[idx];
+      if (community.members.some((m) => m.businessId === businessId)) return community;
+
+      const hasInvite = database.communityInvites.some(
+        (inv) => inv.communityId === communityId && inv.invitedBusinessId === businessId,
+      );
+      if (community.joinMode === 'invite_only' && !hasInvite) {
+        throw new RepositoryError('invalid_transition', 'This group requires an invite code to join.');
+      }
+
+      const profile = database.businesses.find((b) => b.id === businessId);
+      if (!profile) throw new RepositoryError('not_found');
+
+      const nextMember: CommunityMember = {
+        businessId,
+        studioName: profile.businessName,
+        area: profile.address,
+        phone: profile.whatsappNumber,
+        instagram: profile.socialMedia.instagram,
+        role: 'member',
+        joinedAt: nowISO(),
+      };
+
+      const updated: Community = {
+        ...community,
+        members: [...community.members, nextMember],
+        updatedAt: nowISO(),
+      };
+      database.communities[idx] = updated;
+      database.communityInvites = database.communityInvites.map((inv) =>
+        inv.communityId === communityId && inv.invitedBusinessId === businessId
+          ? { ...inv, status: 'accepted' }
+          : inv,
+      );
+      await persistDb();
+      return updated;
+    },
+
+    async joinByCode(code: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const normalised = code.trim().toUpperCase();
+      const idx = database.communities.findIndex((c) => c.inviteCode.toUpperCase() === normalised);
+      if (idx < 0) throw new RepositoryError('not_found', 'No community matches that invite code.');
+
+      const community = database.communities[idx];
+      if (community.members.some((m) => m.businessId === businessId)) return community;
+
+      const profile = database.businesses.find((b) => b.id === businessId);
+      if (!profile) throw new RepositoryError('not_found');
+
+      const updated: Community = {
+        ...community,
+        members: [
+          ...community.members,
+          {
+            businessId,
+            studioName: profile.businessName,
+            area: profile.address,
+            phone: profile.whatsappNumber,
+            instagram: profile.socialMedia.instagram,
+            role: 'member',
+            joinedAt: nowISO(),
+          },
+        ],
+        updatedAt: nowISO(),
+      };
+      database.communities[idx] = updated;
+      database.communityInvites = database.communityInvites.map((inv) =>
+        inv.communityId === community.id && inv.invitedBusinessId === businessId
+          ? { ...inv, status: 'accepted' }
+          : inv,
+      );
+      await persistDb();
+      return updated;
+    },
+
+    async leave(communityId: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const idx = database.communities.findIndex((c) => c.id === communityId);
+      if (idx < 0) throw new RepositoryError('not_found');
+      const community = database.communities[idx];
+      database.communities[idx] = {
+        ...community,
+        members: community.members.filter((m) => m.businessId !== businessId),
+        updatedAt: nowISO(),
+      };
+      await persistDb();
+    },
+
+    async sendMessage(communityId: string, body: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const idx = database.communities.findIndex((c) => c.id === communityId);
+      if (idx < 0) throw new RepositoryError('not_found');
+      const community = database.communities[idx];
+      const member = community.members.find((m) => m.businessId === businessId);
+      if (!member) {
+        throw new RepositoryError('invalid_transition', 'Join this community before sending messages.');
+      }
+
+      const trimmed = body.trim();
+      const stampNow = nowISO();
+      const msg: CommunityMessage = {
+        id: uid('cmsg'),
+        communityId,
+        senderBusinessId: businessId,
+        senderStudioName: member.studioName,
+        senderRole: member.role,
+        body: trimmed,
+        createdAt: stampNow,
+      };
+      database.communityMessages.push(msg);
+      database.communities[idx] = {
+        ...community,
+        lastMessagePreview: trimmed,
+        lastMessageAt: stampNow,
+        updatedAt: stampNow,
+      };
+      await persistDb();
+      return msg;
+    },
+
+    async pinNotice(communityId: string, input: { title: string; body: string; tag?: CommunityNoticeTag }) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const idx = database.communities.findIndex((c) => c.id === communityId);
+      if (idx < 0) throw new RepositoryError('not_found');
+      const community = database.communities[idx];
+      const member = community.members.find((m) => m.businessId === businessId);
+      if (!member || member.role !== 'admin') {
+        throw new RepositoryError('read_only', 'Only group admins can update pinned notices.');
+      }
+
+      const stampNow = nowISO();
+      const updated: Community = {
+        ...community,
+        pinnedNotice: {
+          id: uid('not'),
+          communityId,
+          title: input.title.trim(),
+          body: input.body.trim(),
+          tag: input.tag ?? 'update',
+          authorName: member.studioName,
+          createdAt: stampNow,
+        },
+        updatedAt: stampNow,
+      };
+      database.communities[idx] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async directory(query = '') {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const ownDiscoverable: DiscoverableTailor[] = database.businesses
+        .filter((b) => b.discoverableInDirectory && b.id !== businessId)
+        .map((b) => ({
+          businessId: b.id,
+          studioName: b.businessName,
+          area: b.address ?? 'Lagos',
+          whatsappNumber: b.whatsappNumber,
+          instagram: b.socialMedia.instagram,
+        }));
+
+      const combined = [...ownDiscoverable, ...database.communityDirectory];
+      const needle = query.trim().toLowerCase();
+      if (!needle) return combined;
+      return combined.filter(
+        (row) =>
+          row.studioName.toLowerCase().includes(needle) ||
+          row.area.toLowerCase().includes(needle) ||
+          (row.specialty ?? '').toLowerCase().includes(needle) ||
+          (row.instagram ?? '').toLowerCase().includes(needle),
+      );
+    },
+
+    async invites() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      seedCommunityData(database);
+      return database.communityInvites.filter(
+        (inv) => inv.invitedBusinessId === businessId || inv.invitedByBusinessId === businessId,
+      );
+    },
+
+    async sendInvite(communityId: string, targetBusinessId: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      seedCommunityData(database);
+
+      const community = database.communities.find((c) => c.id === communityId);
+      if (!community) throw new RepositoryError('not_found');
+      const sender = database.businesses.find((b) => b.id === businessId);
+      if (!sender) throw new RepositoryError('not_found');
+
+      const existing = database.communityInvites.find(
+        (inv) =>
+          inv.communityId === communityId &&
+          inv.invitedBusinessId === targetBusinessId &&
+          inv.status === 'pending',
+      );
+      if (existing) return existing;
+
+      const dirMatch = database.communityDirectory.find((t) => t.businessId === targetBusinessId);
+      const bizMatch = database.businesses.find((b) => b.id === targetBusinessId);
+      const targetName = dirMatch?.studioName ?? bizMatch?.businessName ?? 'Tailor studio';
+
+      const created: CommunityInvite = {
+        id: uid('cinv'),
+        communityId,
+        communityName: community.name,
+        invitedBusinessId: targetBusinessId,
+        invitedStudioName: targetName,
+        invitedByBusinessId: businessId,
+        invitedByStudioName: sender.businessName,
+        status: 'pending',
+        createdAt: nowISO(),
+      };
+      database.communityInvites.unshift(created);
+      await persistDb();
+      return created;
+    },
+  },
 };
 
 /** Dev helper — restores the demo dataset and signs out. */
@@ -959,7 +1591,7 @@ export async function clearMockDatabase(): Promise<void> {
   db = null;
   session = null;
   hydrated = false;
-  await AsyncStorage.multiRemove([DB_KEY, SESSION_KEY]);
+  await storage.multiRemove([DB_KEY, SESSION_KEY]);
 }
 
 

@@ -16,6 +16,8 @@ import { renderTemplate, type TemplateValues } from './templates';
 
 export function templateKeyForKind(kind: DueKind): WhatsAppTemplateKey {
   switch (kind) {
+    case 'start':
+      return 'order_received';
     case 'delivery':
       return 'delivery_reminder';
     case 'follow_up':

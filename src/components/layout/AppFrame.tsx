@@ -1,8 +1,23 @@
-import type { ReactNode } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 
 import { Wash } from '@/components/ui/Wash';
 import { colors, layout, radius, shadows, spacing } from '@/theme';
+
+function useWindowSize() {
+  const [size, setSize] = useState(() =>
+    typeof window === 'undefined'
+      ? { width: 430, height: 860 }
+      : { width: window.innerWidth, height: window.innerHeight },
+  );
+
+  useEffect(() => {
+    const onResize = () => setSize({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  return size;
+}
 
 /**
  * The phone-only shell (design contract §4.4).
@@ -11,45 +26,51 @@ import { colors, layout, radius, shadows, spacing } from '@/theme';
  * No screen may exceed `layout.maxWidth`.
  */
 export function AppFrame({ children }: { children: ReactNode }) {
-  const { width, height } = useWindowDimensions();
-  const framed = Platform.OS === 'web' && width >= layout.desktopBreakpoint;
-  const frameHeight = Math.min(height - spacing.massive, layout.frameMaxHeight);
+  const { width, height } = useWindowSize();
+  const framed = width >= layout.desktopBreakpoint;
+  const frameHeight = Math.max(540, Math.min(height - spacing.massive, layout.frameMaxHeight));
 
-  return (
-    <View style={[styles.page, framed && styles.pageDesktop]}>
-      {framed ? <Wash variant="backdrop" /> : null}
-      <View style={[styles.app, framed ? { height: frameHeight } : styles.fill, framed && styles.frame]}>
-        {children}
-      </View>
-    </View>
-  );
-}
+  const pageStyle: CSSProperties = {
+    position: 'relative',
+    width: '100%',
+    minHeight: '100%',
+    height: '100%',
+    display: 'flex',
+    flexDirection: 'column',
+    backgroundColor: framed ? colors.backdrop : colors.canvas,
+    alignItems: framed ? 'center' : undefined,
+    justifyContent: framed ? 'center' : undefined,
+    overflow: 'hidden',
+  };
 
-const styles = StyleSheet.create({
-  page: {
-    flex: 1,
-    backgroundColor: colors.canvas,
-  },
-  pageDesktop: {
-    backgroundColor: colors.backdrop,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  app: {
+  const appStyle: CSSProperties = {
+    position: 'relative',
     width: '100%',
     maxWidth: layout.maxWidth,
-    alignSelf: 'center',
+    marginLeft: 'auto',
+    marginRight: 'auto',
     backgroundColor: colors.canvas,
     overflow: 'hidden',
-  },
-  fill: {
-    flex: 1,
-  },
-  frame: {
-    borderRadius: radius.frame,
-    borderWidth: 1,
-    borderColor: colors.frameBorder,
-    borderTopColor: colors.highlight,
-    ...shadows.e2,
-  },
-});
+    display: 'flex',
+    flexDirection: 'column',
+    ...(framed
+      ? {
+          height: frameHeight,
+          borderRadius: radius.frame,
+          border: `1px solid ${colors.frameBorder}`,
+          borderTopColor: colors.highlight,
+          ...shadows.e2,
+        }
+      : {
+          flex: 1,
+          height: '100%',
+        }),
+  };
+
+  return (
+    <div style={pageStyle}>
+      {framed ? <Wash variant="backdrop" /> : null}
+      <div style={appStyle}>{children}</div>
+    </div>
+  );
+}

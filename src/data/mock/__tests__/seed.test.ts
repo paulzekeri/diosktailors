@@ -141,12 +141,26 @@ describe('seeded demo dataset', () => {
       db.categories,
       db.categoryMeasurements,
       db.projects,
+      db.financeEntries,
       db.whatsappTemplates,
       db.referrals,
     ]) {
       const ids = collection.map((row) => row.id);
       expect(new Set(ids).size).toBe(ids.length);
     }
+
+    // Seeded cashbook covers both income and expenses with valid project links.
+    const adaezeFinance = db.financeEntries.filter((entry) => entry.businessId === adaeze);
+    expect(adaezeFinance.some((entry) => entry.type === 'income' && entry.source === 'job_payment')).toBe(true);
+    expect(adaezeFinance.some((entry) => entry.type === 'income' && entry.source === 'item_sale')).toBe(true);
+    expect(adaezeFinance.some((entry) => entry.type === 'expense' && entry.source === 'materials')).toBe(true);
+    expect(adaezeFinance.some((entry) => entry.type === 'expense' && entry.source === 'outside_work')).toBe(true);
+    const projectIds = new Set(db.projects.map((project) => project.id));
+    expect(
+      db.financeEntries
+        .filter((entry) => entry.projectId)
+        .every((entry) => projectIds.has(entry.projectId as string)),
+    ).toBe(true);
 
     // Rows keyed by business rather than by id.
     for (const collection of [db.subscriptions, db.settings]) {
@@ -158,3 +172,4 @@ describe('seeded demo dataset', () => {
     expect(new Set(emails).size).toBe(emails.length);
   });
 });
+

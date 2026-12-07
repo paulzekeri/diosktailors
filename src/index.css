@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+:root {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #e7e6df;
+  color: #141a15;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#root {
+  display: flex;
+  min-height: 100%;
+  height: 100%;
+  width: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+input,
+textarea,
+button,
+select {
+  font-family: inherit;
+}
+
+/* Hide scrollbars cleanly while keeping scrollability */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes dioks-shimmer {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.dioks-skeleton {
+  animation: dioks-shimmer 1.4s ease-in-out infinite;
+}
+
+/* Crisp accessible focus ring */
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible {
+  outline: 2px solid #0c7a1b;
+  outline-offset: 2px;
+}
+
+/* Interactive row hover & press feedback */
+.dioks-row-btn {
+  transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), opacity 150ms ease;
+}
+@media (hover: hover) {
+  .dioks-row-btn:hover {
+    background-color: #faf9f5 !important;
+  }
+}
+.dioks-row-btn:active {
+  background-color: #f4f2ea !important;
+}
+
+/* Interactive card hover & press feedback */
+.dioks-pressable-card {
+  transition:
+    transform 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+@media (hover: hover) {
+  .dioks-pressable-card:hover {
+    border-color: #dcdad0 !important;
+    box-shadow: 0 12px 26px rgba(22, 48, 27, 0.11) !important;
+  }
+}
+.dioks-pressable-card:active {
+  transform: scale(0.992);
+}
+
+/* Interactive button hover polish */
+.dioks-btn {
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 140ms ease,
+    filter 140ms ease;
+}
+@media (hover: hover) {
+  .dioks-btn:not(:disabled):hover {
+    filter: brightness(0.97);
+  }
+}
+.dioks-btn:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+/* Navigation tab hover feedback */
+.dioks-nav-tab {
+  transition: opacity 140ms ease, transform 140ms ease;
+}
+@media (hover: hover) {
+  .dioks-nav-tab:hover {
+    opacity: 0.92;
+  }
+}
+.dioks-nav-tab:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dioks-skeleton,
+  .dioks-row-btn,
+  .dioks-pressable-card,
+  .dioks-btn,
+  .dioks-nav-tab {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+

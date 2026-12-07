@@ -82,11 +82,22 @@ export interface MeasurementValidation {
   valid: boolean;
 }
 
+export interface ValidateMeasurementOptions {
+  /**
+   * When editing an existing saved measurement, let the tailor update one or two
+   * fields without being blocked by blank required fields (at least one value is
+   * still required so an empty form cannot overwrite saved data by accident).
+   */
+  allowPartial?: boolean;
+}
+
 export function validateMeasurement(
   fields: CategoryField[],
   draft: MeasurementDraft,
   unit: Unit,
+  options: ValidateMeasurementOptions = {},
 ): MeasurementValidation {
+  const { allowPartial = false } = options;
   const errors: MeasurementErrors = {};
   const values: MeasurementValues = {};
   let filled = 0;
@@ -94,20 +105,23 @@ export function validateMeasurement(
 
   for (const field of fields) {
     const raw = draft[field.id];
-    errors[field.id] = validateFieldValue(field, raw, unit);
+    const trimmed = raw?.trim() ?? '';
+    errors[field.id] =
+      allowPartial && !trimmed ? undefined : validateFieldValue(field, raw, unit);
     const value = parseFieldValue(raw, unit);
     values[field.id] = value;
     if (value !== null) filled += 1;
-    else if (field.required) requiredMissing += 1;
+    else if (field.required && !allowPartial) requiredMissing += 1;
   }
 
+  const hasErrors = Object.values(errors).some(Boolean);
   return {
     errors,
     values,
     filled,
     total: fields.length,
     requiredMissing,
-    valid: requiredMissing === 0 && !Object.values(errors).some(Boolean),
+    valid: allowPartial ? filled > 0 && !hasErrors : requiredMissing === 0 && !hasErrors,
   };
 }
 

@@ -1,5 +1,3 @@
-import { Pressable, StyleSheet, View } from 'react-native';
-
 import { AppText } from './AppText';
 import { colors, radius, spacing } from '@/theme';
 
@@ -12,48 +10,55 @@ type Props = {
 
 export function Checkbox({ checked, onChange, label, error }: Props) {
   return (
-    <View style={styles.wrapper}>
-      <Pressable
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked }}
-        accessibilityLabel={label}
-        onPress={() => onChange(!checked)}
-        style={styles.row}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={() => onChange(!checked)}
+        style={{
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'flex-start',
+          gap: spacing.md,
+          minHeight: 44,
+          background: 'none',
+          border: 'none',
+          padding: 0,
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
       >
-        <View style={[styles.box, checked && styles.boxChecked]}>
+        <span
+          style={{
+            width: 22,
+            height: 22,
+            borderRadius: radius.xs - 2,
+            border: `1.5px solid ${checked ? colors.primary : colors.borderStrong}`,
+            backgroundColor: checked ? colors.primary : colors.surface,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 1,
+            flexShrink: 0,
+          }}
+        >
           {checked ? (
             <AppText variant="caption" weight="bold" color={colors.white}>
               ✓
             </AppText>
           ) : null}
-        </View>
-        <AppText variant="caption" color={colors.inkMuted} style={styles.label}>
+        </span>
+        <AppText variant="caption" color={colors.inkMuted} style={{ flex: 1, paddingTop: 2 }}>
           {label}
         </AppText>
-      </Pressable>
+      </button>
       {error ? (
-        <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={colors.danger} aria-live="polite">
           {error}
         </AppText>
       ) : null}
-    </View>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: { gap: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, minHeight: 44 },
-  box: {
-    width: 22,
-    height: 22,
-    borderRadius: radius.xs - 2,
-    borderWidth: 1.5,
-    borderColor: colors.borderStrong,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 1,
-  },
-  boxChecked: { backgroundColor: colors.primary, borderColor: colors.primary },
-  label: { flex: 1, paddingTop: 2 },
-});

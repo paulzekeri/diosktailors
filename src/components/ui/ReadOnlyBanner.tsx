@@ -1,5 +1,3 @@
-import { StyleSheet, View } from 'react-native';
-
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -18,14 +16,14 @@ type Props = {
  */
 export function ReadOnlyBanner({ onRenew, message = READ_ONLY_COPY.banner }: Props) {
   return (
-    <Card tone="muted" accent="danger" style={styles.card}>
+    <Card tone="muted" accent="danger" style={{ gap: spacing.xs }}>
       <AppText variant="label" color={colors.danger}>
         {READ_ONLY_COPY.title}
       </AppText>
       <AppText variant="caption" color={colors.inkMuted}>
         {message}
       </AppText>
-      <View style={styles.action}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', paddingTop: spacing.xs }}>
         <Button
           label={READ_ONLY_COPY.action}
           variant="secondary"
@@ -33,12 +31,7 @@ export function ReadOnlyBanner({ onRenew, message = READ_ONLY_COPY.banner }: Pro
           onPress={onRenew}
           accessibilityHint="Opens the subscription screen"
         />
-      </View>
+      </div>
     </Card>
   );
 }
-
-const styles = StyleSheet.create({
-  card: { gap: spacing.xs },
-  action: { alignItems: 'flex-start', paddingTop: spacing.xs },
-});

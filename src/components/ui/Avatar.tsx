@@ -1,6 +1,3 @@
-import { Image } from 'expo-image';
-import { StyleSheet, View } from 'react-native';
-
 import { AppText } from './AppText';
 import { alpha, colors, radius, shadows } from '@/theme';
 
@@ -25,36 +22,66 @@ type Props = {
 
 export function Avatar({ name, uri, size = 'md', ring = false }: Props) {
   const px = SIZES[size];
+  const outerPx = px + (ring ? 6 : 0);
 
   return (
-    <View
-      style={[
-        styles.wrapper,
-        size !== 'sm' && shadows.ambient,
-        ring && styles.ring,
-        { width: px + (ring ? 6 : 0), height: px + (ring ? 6 : 0), borderRadius: radius.full },
-      ]}
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        flexShrink: 0,
+        width: outerPx,
+        height: outerPx,
+        borderRadius: radius.full,
+        ...(size !== 'sm' ? shadows.ambient : undefined),
+        ...(ring
+          ? {
+              border: `2px solid ${colors.warning}`,
+              backgroundColor: colors.surface,
+            }
+          : undefined),
+      }}
     >
       {uri ? (
-        <Image
-          source={{ uri }}
+        <img
+          src={uri}
+          alt={name}
           style={{
             width: px,
             height: px,
             borderRadius: radius.full,
-            borderWidth: 1,
-            borderColor: colors.highlight,
+            border: `1px solid ${colors.highlight}`,
+            objectFit: 'cover',
+            display: 'block',
           }}
-          contentFit="cover"
-          transition={120}
-          accessibilityLabel={name}
         />
       ) : (
-        <View
-          style={[styles.fallback, { width: px, height: px, borderRadius: radius.full }]}
-          accessibilityLabel={name}
+        <div
+          aria-label={name}
+          style={{
+            position: 'relative',
+            width: px,
+            height: px,
+            borderRadius: radius.full,
+            backgroundColor: colors.primarySoft,
+            border: `1px solid ${alpha(colors.primary, 0.14)}`,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+          }}
         >
-          <View pointerEvents="none" style={styles.sheen} />
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              borderRadius: radius.full,
+              border: '1px solid rgba(255,255,255,0.6)',
+              pointerEvents: 'none',
+            }}
+          />
           <AppText
             variant={size === 'xl' ? 'h1' : size === 'lg' ? 'h3' : 'label'}
             weight="semiBold"
@@ -62,31 +89,8 @@ export function Avatar({ name, uri, size = 'md', ring = false }: Props) {
           >
             {initialsOf(name)}
           </AppText>
-        </View>
+        </div>
       )}
-    </View>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  wrapper: { alignItems: 'center', justifyContent: 'center' },
-  ring: { borderWidth: 2, borderColor: colors.warning, backgroundColor: colors.surface },
-  fallback: {
-    backgroundColor: colors.primarySoft,
-    borderWidth: 1,
-    borderColor: alpha(colors.primary, 0.14),
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  sheen: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    borderRadius: radius.full,
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.6)',
-  },
-});

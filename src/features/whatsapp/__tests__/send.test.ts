@@ -24,7 +24,8 @@ function due(overrides: Partial<DueItem> = {}): DueItem {
 const bodyFor = (key: string) => DEFAULT_WHATSAPP_TEMPLATES.find((template) => template.key === key)?.body ?? '';
 
 describe('templateKeyForKind', () => {
-  it('maps every due kind to one of the six saved messages', () => {
+  it('maps every due kind to one of the saved messages', () => {
+    expect(templateKeyForKind('start')).toBe('order_received');
     expect(templateKeyForKind('delivery')).toBe('delivery_reminder');
     expect(templateKeyForKind('follow_up')).toBe('ready_for_pickup');
     expect(templateKeyForKind('birthday')).toBe('birthday');

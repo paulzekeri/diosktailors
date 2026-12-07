@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 
 import { AppText } from './AppText';
 import { alpha, colors, layout, radius, shadows, spacing } from '@/theme';
@@ -22,49 +21,53 @@ type Props = {
   /** Pill silhouette (landing CTAs). */
   pill?: boolean;
   accessibilityHint?: string;
+  type?: 'button' | 'submit';
+  style?: CSSProperties;
 };
 
 const VARIANTS: Record<
   Variant,
-  { container: ViewStyle; text: string; spinner: string; shadow?: ViewStyle; gloss?: string }
+  { container: CSSProperties; text: string; spinner: string; shadow?: CSSProperties; gloss?: string }
 > = {
   primary: {
-    container: { backgroundColor: colors.primary },
+    container: { backgroundColor: colors.primary, border: 'none' },
     text: colors.white,
     spinner: colors.white,
     shadow: shadows.brand,
     gloss: 'rgba(255,255,255,0.22)',
   },
   secondary: {
-    container: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.borderStrong },
+    container: { backgroundColor: colors.surface, border: `1px solid ${colors.borderStrong}` },
     text: colors.ink,
     spinner: colors.primary,
     shadow: shadows.ambient,
   },
-  /** The reference's outlined marketing CTA: ivory glass, 1.5px green rule, forest label. */
   outline: {
     container: {
       backgroundColor: alpha(colors.canvas, 0.85),
-      borderWidth: 1.5,
-      borderColor: colors.primary,
+      border: `1.5px solid ${colors.primary}`,
       minHeight: 50,
     },
     text: colors.primaryDeep,
     spinner: colors.primary,
   },
-  ghost: { container: { backgroundColor: 'transparent' }, text: colors.primary, spinner: colors.primary },
+  ghost: {
+    container: { backgroundColor: 'transparent', border: 'none' },
+    text: colors.primary,
+    spinner: colors.primary,
+  },
   danger: {
-    container: { backgroundColor: colors.danger },
+    container: { backgroundColor: colors.danger, border: 'none' },
     text: colors.white,
     spinner: colors.white,
-    shadow: { shadowColor: colors.danger, shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 5 },
+    shadow: { boxShadow: '0 6px 14px rgba(179, 38, 30, 0.22)' },
     gloss: 'rgba(255,255,255,0.2)',
   },
   whatsapp: {
-    container: { backgroundColor: colors.whatsappDeep },
+    container: { backgroundColor: colors.whatsappDeep, border: 'none' },
     text: colors.white,
     spinner: colors.white,
-    shadow: { shadowColor: colors.whatsappDeep, shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 5 },
+    shadow: { boxShadow: '0 6px 14px rgba(18, 140, 126, 0.22)' },
     gloss: 'rgba(255,255,255,0.2)',
   },
 };
@@ -81,81 +84,102 @@ export function Button({
   size = 'md',
   pill = false,
   accessibilityHint,
+  type = 'button',
+  style,
 }: Props) {
+  const [pressed, setPressed] = useState(false);
   const v = VARIANTS[variant];
   const isDisabled = disabled || loading;
-  /** The reference CTA: icon slot · centred label · chevron slot. */
   const slotted = Boolean(icon && trailingIcon);
 
+  const buttonStyle: CSSProperties = {
+    position: 'relative',
+    minHeight: size === 'lg' ? 56 : layout.buttonHeight,
+    borderRadius: pill ? radius.full : radius.md,
+    display: 'flex',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: slotted ? 'space-between' : 'center',
+    paddingLeft: slotted ? spacing.xxl : spacing.xl,
+    paddingRight: slotted ? spacing.xxl : spacing.xl,
+    width: fullWidth ? '100%' : 'auto',
+    cursor: isDisabled ? 'not-allowed' : 'pointer',
+    opacity: isDisabled ? 0.4 : pressed ? 0.92 : 1,
+    transform: pressed && !isDisabled ? 'scale(0.985)' : 'scale(1)',
+    transition: 'transform 120ms ease, opacity 120ms ease',
+    ...v.container,
+    ...(!isDisabled ? v.shadow : undefined),
+    ...style,
+  };
+
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={accessibilityHint}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
+    <button
+      type={type}
+      className="dioks-btn"
+      aria-label={label}
+      title={accessibilityHint}
+      aria-busy={loading}
       disabled={isDisabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.base,
-        size === 'lg' && styles.large,
-        pill && styles.pill,
-        slotted && styles.slotted,
-        fullWidth && styles.fullWidth,
-        v.container,
-        !isDisabled && v.shadow,
-        pressed && !isDisabled && styles.pressed,
-        isDisabled && styles.disabled,
-      ]}
+      onClick={onPress}
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      style={buttonStyle}
     >
       {v.gloss ? (
-        <View pointerEvents="none" style={[styles.gloss, { backgroundColor: v.gloss }]} />
+        <span
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            top: 1,
+            left: spacing.lg,
+            right: spacing.lg,
+            height: 1,
+            backgroundColor: v.gloss,
+            pointerEvents: 'none',
+          }}
+        />
       ) : null}
+
       {loading ? (
-        <ActivityIndicator color={v.spinner} />
+        <span
+          aria-hidden="true"
+          className="animate-spin"
+          style={{
+            width: 18,
+            height: 18,
+            borderRadius: '50%',
+            border: `2px solid ${alpha(v.spinner, 0.25)}`,
+            borderTopColor: v.spinner,
+            display: 'inline-block',
+          }}
+        />
       ) : slotted ? (
         <>
-          <View style={styles.slot}>{icon}</View>
-          <AppText variant="bodyLg" weight="semiBold" color={v.text} style={[styles.label, styles.slotLabel]}>
+          <span style={{ width: 24, display: 'flex', alignItems: 'center', justifyContent: 'flex-start' }}>
+            {icon}
+          </span>
+          <AppText
+            variant="bodyLg"
+            weight="semiBold"
+            color={v.text}
+            style={{ flex: 1, textAlign: 'center', letterSpacing: 0.1 }}
+          >
             {label}
           </AppText>
-          <View style={styles.slotEnd}>{trailingIcon}</View>
+          <span style={{ width: 24, display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>
+            {trailingIcon}
+          </span>
         </>
       ) : (
-        <View style={styles.content}>
+        <span style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
           {icon}
-          <AppText variant="bodyLg" weight="semiBold" color={v.text} style={styles.label}>
+          <AppText variant="bodyLg" weight="semiBold" color={v.text} style={{ letterSpacing: 0.1 }}>
             {label}
           </AppText>
-        </View>
+          {trailingIcon}
+        </span>
       )}
-    </Pressable>
+    </button>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {
-    minHeight: layout.buttonHeight,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  large: { minHeight: 56 },
-  pill: { borderRadius: radius.full },
-  slotted: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.xxl },
-  slot: { width: 24, alignItems: 'flex-start', justifyContent: 'center' },
-  slotEnd: { width: 24, alignItems: 'flex-end', justifyContent: 'center' },
-  slotLabel: { flex: 1, textAlign: 'center' },
-  fullWidth: { alignSelf: 'stretch' },
-  content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  label: { letterSpacing: 0.1 },
-  gloss: {
-    position: 'absolute',
-    top: 1,
-    left: spacing.lg,
-    right: spacing.lg,
-    height: 1,
-  },
-  pressed: { opacity: 0.92, transform: [{ scale: 0.985 }] },
-  disabled: { opacity: 0.4 },
-});

@@ -52,6 +52,7 @@ export const businessFormSchema = z.object({
     .string()
     .trim()
     .max(REGISTRATION_MAX, `Keep the registration info under ${REGISTRATION_MAX} characters`),
+  discoverableInDirectory: z.boolean().optional().default(false),
 });
 
 export type BusinessFormValues = z.input<typeof businessFormSchema>;
@@ -68,6 +69,7 @@ export const EMPTY_BUSINESS_FORM: BusinessFormValues = {
   facebook: '',
   tiktok: '',
   registrationInfo: '',
+  discoverableInDirectory: false,
 };
 
 export function validateBusinessForm(values: BusinessFormValues):
@@ -80,7 +82,15 @@ export function validateBusinessForm(values: BusinessFormValues):
 
 export type BusinessProfilePatch = Pick<
   BusinessProfile,
-  'businessName' | 'whatsappNumber' | 'socialMedia' | 'phoneNumber' | 'email' | 'address' | 'logoUrl' | 'registrationInfo'
+  | 'businessName'
+  | 'whatsappNumber'
+  | 'socialMedia'
+  | 'phoneNumber'
+  | 'email'
+  | 'address'
+  | 'logoUrl'
+  | 'registrationInfo'
+  | 'discoverableInDirectory'
 >;
 
 /**
@@ -102,6 +112,7 @@ export function toBusinessProfilePatch(values: ValidBusinessForm): BusinessProfi
     address: values.address || undefined,
     logoUrl: values.logoUrl || undefined,
     registrationInfo: values.registrationInfo || undefined,
+    discoverableInDirectory: values.discoverableInDirectory ?? false,
     socialMedia: {
       instagram: values.instagram || undefined,
       facebook: values.facebook || undefined,
@@ -114,7 +125,15 @@ export function toBusinessProfilePatch(values: ValidBusinessForm): BusinessProfi
 export function toBusinessFormValues(
   business: Pick<
     BusinessProfile,
-    'businessName' | 'whatsappNumber' | 'phoneNumber' | 'email' | 'logoUrl' | 'address' | 'socialMedia' | 'registrationInfo'
+    | 'businessName'
+    | 'whatsappNumber'
+    | 'phoneNumber'
+    | 'email'
+    | 'logoUrl'
+    | 'address'
+    | 'socialMedia'
+    | 'registrationInfo'
+    | 'discoverableInDirectory'
   >,
 ): BusinessFormValues {
   return {
@@ -129,5 +148,6 @@ export function toBusinessFormValues(
     facebook: business.socialMedia.facebook ?? '',
     tiktok: business.socialMedia.tiktok ?? '',
     registrationInfo: business.registrationInfo ?? '',
+    discoverableInDirectory: business.discoverableInDirectory ?? false,
   };
 }

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
 
 import { daysInMonth, formatMonthDay } from '@/lib/date';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -35,9 +34,7 @@ type Props = {
 
 /**
  * Month + day picker for year-less dates (birthday, anniversary). The year is
- * never asked for and never stored, so no age is implied anywhere. Days follow
- * the chosen month — 31 April cannot be picked — and February offers 29, so a
- * leap-day birthday is possible.
+ * never asked for and never stored, so no age is implied anywhere.
  */
 export function MonthDayField({ label, value, onChange, error, helper }: Props) {
   const [open, setOpen] = useState(false);
@@ -66,16 +63,30 @@ export function MonthDayField({ label, value, onChange, error, helper }: Props) 
   }
 
   return (
-    <View style={styles.field}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs + 2 }}>
       <AppText variant="label" color={colors.inkMuted}>
         {label}
       </AppText>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}: ${value ? formatMonthDay(value) : 'not set'}. Choose month and day`}
-        onPress={openPicker}
-        style={[styles.shell, Boolean(error) && styles.invalid]}
+      <button
+        type="button"
+        aria-label={`${label}: ${value ? formatMonthDay(value) : 'not set'}. Choose month and day`}
+        onClick={openPicker}
+        style={{
+          minHeight: layout.inputHeight,
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: spacing.sm,
+          paddingLeft: spacing.lg,
+          paddingRight: spacing.lg,
+          border: `1px solid ${error ? colors.danger : colors.borderStrong}`,
+          borderRadius: radius.sm,
+          backgroundColor: colors.surface,
+          cursor: 'pointer',
+          textAlign: 'left',
+        }}
       >
         <AppText variant="body" color={value ? colors.ink : colors.inkSubtle}>
           {value ? formatMonthDay(value) : 'Choose month and day'}
@@ -83,10 +94,10 @@ export function MonthDayField({ label, value, onChange, error, helper }: Props) 
         <AppText variant="caption" weight="semiBold" color={colors.primary}>
           {value ? 'Change' : 'Choose'}
         </AppText>
-      </Pressable>
+      </button>
 
       {error ? (
-        <AppText variant="caption" color={colors.danger} accessibilityLiveRegion="polite">
+        <AppText variant="caption" color={colors.danger} aria-live="polite">
           {error}
         </AppText>
       ) : helper ? (
@@ -101,47 +112,77 @@ export function MonthDayField({ label, value, onChange, error, helper }: Props) 
         title={label}
         subtitle="Month and day only — no year needed"
         footer={
-          <View style={styles.footer}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Clear ${label}`}
-              onPress={clear}
-              style={[styles.footerButton, styles.footerGhost]}
+          <div style={{ display: 'flex', flexDirection: 'row', gap: spacing.sm }}>
+            <button
+              type="button"
+              aria-label={`Clear ${label}`}
+              onClick={clear}
+              style={{
+                flex: 1,
+                minHeight: layout.touchTarget,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: radius.md,
+                border: `1px solid ${colors.borderStrong}`,
+                backgroundColor: colors.surface,
+                cursor: 'pointer',
+              }}
             >
               <AppText variant="label" weight="semiBold" color={colors.inkMuted}>
                 Clear
               </AppText>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Save ${label}`}
-              accessibilityState={{ disabled: !ready }}
+            </button>
+            <button
+              type="button"
+              aria-label={`Save ${label}`}
               disabled={!ready}
-              onPress={confirm}
-              style={[styles.footerButton, styles.footerPrimary, !ready && styles.footerDisabled]}
+              onClick={confirm}
+              style={{
+                flex: 1,
+                minHeight: layout.touchTarget,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: radius.md,
+                border: 'none',
+                backgroundColor: colors.primary,
+                opacity: ready ? 1 : 0.5,
+                cursor: ready ? 'pointer' : 'not-allowed',
+              }}
             >
               <AppText variant="label" weight="semiBold" color={colors.white}>
                 Save
               </AppText>
-            </Pressable>
-          </View>
+            </button>
+          </div>
         }
       >
-        <View style={styles.group}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, marginBottom: spacing.lg }}>
           <AppText variant="caption" color={colors.inkMuted}>
             Month
           </AppText>
-          <View style={styles.grid}>
+          <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
             {MONTH_NAMES.map((name, index) => {
               const selected = month === index + 1;
               return (
-                <Pressable
+                <button
                   key={name}
-                  accessibilityRole="button"
-                  accessibilityLabel={name}
-                  accessibilityState={{ selected }}
-                  onPress={() => setMonth(index + 1)}
-                  style={[styles.monthCell, selected && styles.cellSelected]}
+                  type="button"
+                  aria-label={name}
+                  aria-pressed={selected}
+                  onClick={() => setMonth(index + 1)}
+                  style={{
+                    width: '25%',
+                    minHeight: layout.touchTarget,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: radius.sm,
+                    border: 'none',
+                    backgroundColor: selected ? colors.primary : 'transparent',
+                    cursor: 'pointer',
+                  }}
                 >
                   <AppText
                     variant="caption"
@@ -150,27 +191,37 @@ export function MonthDayField({ label, value, onChange, error, helper }: Props) 
                   >
                     {name.slice(0, 3)}
                   </AppText>
-                </Pressable>
+                </button>
               );
             })}
-          </View>
-        </View>
+          </div>
+        </div>
 
-        <View style={styles.group}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, marginBottom: spacing.sm }}>
           <AppText variant="caption" color={colors.inkMuted}>
             Day
           </AppText>
-          <View style={styles.grid}>
+          <div style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap' }}>
             {dayNumbers.map((number) => {
               const selected = day === number;
               return (
-                <Pressable
+                <button
                   key={number}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Day ${number}`}
-                  accessibilityState={{ selected }}
-                  onPress={() => setDay(number)}
-                  style={[styles.dayCell, selected && styles.cellSelected]}
+                  type="button"
+                  aria-label={`Day ${number}`}
+                  aria-pressed={selected}
+                  onClick={() => setDay(number)}
+                  style={{
+                    width: '14.28%',
+                    minHeight: 38,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    borderRadius: radius.sm,
+                    border: 'none',
+                    backgroundColor: selected ? colors.primary : 'transparent',
+                    cursor: 'pointer',
+                  }}
                 >
                   <AppText
                     variant="caption"
@@ -179,57 +230,12 @@ export function MonthDayField({ label, value, onChange, error, helper }: Props) 
                   >
                     {number}
                   </AppText>
-                </Pressable>
+                </button>
               );
             })}
-          </View>
-        </View>
+          </div>
+        </div>
       </Sheet>
-    </View>
+    </div>
   );
 }
-
-const styles = StyleSheet.create({
-  field: { gap: spacing.xs + 2 },
-  shell: {
-    minHeight: layout.inputHeight,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface,
-  },
-  invalid: { borderColor: colors.danger },
-  group: { gap: spacing.sm, marginBottom: spacing.lg },
-  grid: { flexDirection: 'row', flexWrap: 'wrap' },
-  monthCell: {
-    width: '25%',
-    minHeight: layout.touchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-  },
-  dayCell: {
-    width: '14.28%',
-    minHeight: 38,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.sm,
-  },
-  cellSelected: { backgroundColor: colors.primary },
-  footer: { flexDirection: 'row', gap: spacing.sm },
-  footerButton: {
-    flex: 1,
-    minHeight: layout.touchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.md,
-  },
-  footerGhost: { borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
-  footerPrimary: { backgroundColor: colors.primary },
-  footerDisabled: { opacity: 0.5 },
-});

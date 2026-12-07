@@ -29,6 +29,8 @@ export interface BusinessProfile {
   preferredUnit: Unit;
   referralCode: string;
   timezone: string;
+  /** Opt-in: lets other tailors find this studio in the Tailor Directory for community invites. */
+  discoverableInDirectory?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -135,6 +137,8 @@ export interface Project {
   description?: string;
   instructions?: string;
   notes?: string;
+  /** Agreed tailoring fee in Naira. Part payments and balances live in `FinanceEntry`. */
+  amountCharged?: number;
   attachments: Attachment[];
   createdAt: string;
   updatedAt: string;
@@ -148,7 +152,7 @@ export interface Subscription {
   currentPeriodEnd?: string;
 }
 
-export type ReminderKind = 'delivery' | 'follow_up' | 'birthday' | 'anniversary';
+export type ReminderKind = 'start' | 'delivery' | 'follow_up' | 'birthday' | 'anniversary';
 
 export interface Reminder {
   id: string;
@@ -183,6 +187,7 @@ export interface NewBusinessProfile {
   preferredUnit: Unit;
   /** Code of the business that invited this one (optional). */
   referrerCode?: string;
+  discoverableInDirectory?: boolean;
 }
 
 export interface SignUpInput {
@@ -200,12 +205,22 @@ export interface SignInInput {
 
 export type NewCustomer = Omit<Customer, 'id' | 'businessId' | 'createdAt' | 'updatedAt' | 'deletedAt'>;
 
+export interface InitialJobPayment {
+  amount: number;
+  entryDate?: string;
+  notes?: string;
+}
+
 export type NewProject = Omit<
   Project,
   'id' | 'businessId' | 'attachments' | 'createdAt' | 'updatedAt' | 'status'
 > & {
   status?: ProjectStatus;
   attachmentIds?: string[];
+  /** Optional part payment / deposit received when opening the job. */
+  depositPaid?: number;
+  /** Optional list of one or more part payments recorded when creating the job. */
+  initialPayments?: InitialJobPayment[];
 };
 
 /** Upsert input for the R2.2 measurement — one row per customer + category. */
@@ -264,3 +279,108 @@ export interface Referral {
   status: ReferralStatus;
 }
 
+export type FinanceEntryType = 'income' | 'expense';
+
+export type FinanceIncomeSource = 'job_payment' | 'item_sale' | 'other_income';
+export type FinanceExpenseSource = 'general' | 'materials' | 'outside_work' | 'operations';
+export type FinanceSource = FinanceIncomeSource | FinanceExpenseSource;
+
+/** One daily income or expense transaction in the tailor's cashbook. */
+export interface FinanceEntry {
+  id: string;
+  businessId: string;
+  type: FinanceEntryType;
+  source: FinanceSource;
+  title: string;
+  amount: number;
+  /** `YYYY-MM-DD` local calendar date. */
+  entryDate: string;
+  projectId?: string;
+  customerId?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NewFinanceEntry = Omit<FinanceEntry, 'id' | 'businessId' | 'createdAt' | 'updatedAt'>;
+
+export type CommunityPurpose = 'general' | 'cooperative' | 'official';
+export type CommunityJoinMode = 'open' | 'invite_only';
+export type CommunityRole = 'admin' | 'member';
+export type CommunityNoticeTag = 'loan' | 'grant' | 'meeting' | 'update';
+
+export interface CommunityMember {
+  businessId: string;
+  studioName: string;
+  area?: string;
+  phone?: string;
+  instagram?: string;
+  role: CommunityRole;
+  joinedAt: string;
+}
+
+export interface CommunityNotice {
+  id: string;
+  communityId: string;
+  title: string;
+  body: string;
+  tag: CommunityNoticeTag;
+  authorName: string;
+  createdAt: string;
+}
+
+export interface CommunityMessage {
+  id: string;
+  communityId: string;
+  senderBusinessId: string;
+  senderStudioName: string;
+  senderRole: CommunityRole;
+  body: string;
+  createdAt: string;
+}
+
+export interface Community {
+  id: string;
+  name: string;
+  area: string;
+  purpose: CommunityPurpose;
+  joinMode: CommunityJoinMode;
+  description: string;
+  inviteCode: string;
+  createdByBusinessId: string | null;
+  members: CommunityMember[];
+  pinnedNotice?: CommunityNotice;
+  lastMessagePreview?: string;
+  lastMessageAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewCommunityInput {
+  name: string;
+  area: string;
+  purpose: Exclude<CommunityPurpose, 'official'>;
+  joinMode: CommunityJoinMode;
+  description: string;
+}
+
+export interface DiscoverableTailor {
+  businessId: string;
+  studioName: string;
+  area: string;
+  whatsappNumber?: string;
+  instagram?: string;
+  specialty?: string;
+}
+
+export interface CommunityInvite {
+  id: string;
+  communityId: string;
+  communityName: string;
+  invitedBusinessId: string;
+  invitedStudioName: string;
+  invitedByBusinessId: string;
+  invitedByStudioName: string;
+  status: 'pending' | 'accepted';
+  createdAt: string;
+}

@@ -12,6 +12,10 @@ describe('reminderCopy', () => {
     expect(reminderCopy({ kind: 'delivery', customerName: 'Bola', projectName: 'Suit', daysUntil: 3 }).title).toBe(
       'Delivery in 3 days',
     );
+    expect(reminderCopy({ kind: 'start', customerName: 'Bola', projectName: 'Aso-ebi', daysUntil: 1 })).toEqual({
+      title: 'Start job tomorrow',
+      body: 'Bola · Aso-ebi',
+    });
     expect(reminderCopy({ kind: 'birthday', customerName: 'Bola', daysUntil: 1 }).title).toBe('Birthday tomorrow');
   });
 

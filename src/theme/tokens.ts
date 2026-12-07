@@ -1,12 +1,11 @@
-import type { TextStyle, ViewStyle } from 'react-native';
+import type { CSSProperties } from 'react';
 
 /**
  * DIOKS FashionSuite design tokens — light theme (V1).
  * Source of truth: DIOKS_FashionSuite_Design_and_Dev_Plan.md §4.2–4.4
- * Do not hard-code colours in screens; add a token here instead.
  */
 export const colors = {
-  // surfaces — warm tailoring ivory (client reference, 26 Nov 2026)
+  // surfaces — warm tailoring ivory
   canvas: '#F8F7F2',
   backdrop: '#E7E6DF',
   surface: '#FFFFFF',
@@ -27,7 +26,7 @@ export const colors = {
   inkSubtle: '#5F6A60',
   white: '#FFFFFF',
 
-  // brand — DIOKS logo green + forest ink (client reference tokens)
+  // brand — DIOKS logo green + forest ink
   primary: '#0C7A1B',
   primaryPressed: '#096315',
   primaryDeep: '#16301B',
@@ -62,11 +61,6 @@ export const colors = {
 
 export type ColorToken = keyof typeof colors;
 
-/**
- * Bottom tab bar — forest ink surface, logo-green active pill, ivory tints.
- * Docked flush to the phone frame: the frame's own `overflow: hidden` + 28px
- * radius is what rounds the bar's bottom corners, so no radius is set here.
- */
 export const tabBarTheme = {
   background: colors.primaryDeep,
   activePill: colors.primary,
@@ -74,14 +68,11 @@ export const tabBarTheme = {
   inactiveTint: 'rgba(248, 247, 242, 0.66)',
 } as const;
 
-/** Fine diagonal weave for paper-like surfaces. Very low contrast on purpose. */
 export const texture = {
   color: colors.primary,
-  /** Kept separate from the colour: native SVG drops alpha inside a colour string. */
   opacity: 0.045,
   spacing: 7,
 } as const;
-
 
 export type ProjectStatus = 'pending' | 'in_progress' | 'completed' | 'delivered' | 'archived' | 'overdue';
 
@@ -120,28 +111,34 @@ export const radius = {
 
 export type TextVariant = 'display' | 'h1' | 'h2' | 'h3' | 'bodyLg' | 'body' | 'label' | 'caption' | 'micro';
 
-export const typography: Record<TextVariant, TextStyle> = {
-  display: { fontSize: 34, lineHeight: 40, letterSpacing: -0.5 },
-  h1: { fontSize: 28, lineHeight: 34, letterSpacing: -0.3 },
-  h2: { fontSize: 22, lineHeight: 28 },
-  h3: { fontSize: 18, lineHeight: 24 },
-  bodyLg: { fontSize: 16, lineHeight: 24 },
-  body: { fontSize: 15, lineHeight: 22 },
-  label: { fontSize: 13, lineHeight: 18 },
-  caption: { fontSize: 12, lineHeight: 16 },
-  micro: { fontSize: 11, lineHeight: 14, letterSpacing: 0.4, textTransform: 'uppercase' },
+export const typography: Record<TextVariant, CSSProperties> = {
+  display: { fontSize: 34, lineHeight: '40px', letterSpacing: -0.5 },
+  h1: { fontSize: 28, lineHeight: '34px', letterSpacing: -0.3 },
+  h2: { fontSize: 22, lineHeight: '28px' },
+  h3: { fontSize: 18, lineHeight: '24px' },
+  bodyLg: { fontSize: 16, lineHeight: '24px' },
+  body: { fontSize: 15, lineHeight: '22px' },
+  label: { fontSize: 13, lineHeight: '18px' },
+  caption: { fontSize: 12, lineHeight: '16px' },
+  micro: { fontSize: 11, lineHeight: '14px', letterSpacing: 0.4, textTransform: 'uppercase' },
 };
 
 export const fontFamily = {
-  regular: 'PlusJakartaSans_400Regular',
-  medium: 'PlusJakartaSans_500Medium',
-  semiBold: 'PlusJakartaSans_600SemiBold',
-  bold: 'PlusJakartaSans_700Bold',
+  regular: "'Plus Jakarta Sans', sans-serif",
+  medium: "'Plus Jakarta Sans', sans-serif",
+  semiBold: "'Plus Jakarta Sans', sans-serif",
+  bold: "'Plus Jakarta Sans', sans-serif",
+} as const;
+
+export const fontWeights = {
+  regular: 400,
+  medium: 500,
+  semiBold: 600,
+  bold: 700,
 } as const;
 
 export type FontWeightToken = keyof typeof fontFamily;
 
-/** Font family per type variant (avoids fontWeight + custom-family clashes on Android). */
 export const variantFont: Record<TextVariant, FontWeightToken> = {
   display: 'bold',
   h1: 'bold',
@@ -154,79 +151,22 @@ export const variantFont: Record<TextVariant, FontWeightToken> = {
   micro: 'semiBold',
 };
 
-/**
- * Elevation. `e0–e3` are the documented contract values (§4.3);
- * `ambient`, `brand`, `focus` and `top` are the layered depth tokens
- * that keep surfaces from reading flat. Shadows are tinted warm, never grey.
- */
 export const shadows: Record<
   'e0' | 'e1' | 'e2' | 'e3' | 'ambient' | 'brand' | 'brandSoft' | 'focus' | 'top',
-  ViewStyle
+  CSSProperties
 > = {
   e0: {},
-  e1: {
-    shadowColor: '#14110F',
-    shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 1,
-  },
-  e2: {
-    shadowColor: '#14110F',
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 3,
-  },
-  e3: {
-    shadowColor: '#14110F',
-    shadowOpacity: 0.18,
-    shadowRadius: 28,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 6,
-  },
-  /** Default resting depth for cards and list rows (reference `shadow-card`). */
-  ambient: {
-    shadowColor: '#16301B',
-    shadowOpacity: 0.08,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 3,
-  },
-  /** Primary actions and brand marks — the reference `shadow-cta` green glow. */
-  brand: {
-    shadowColor: colors.primary,
-    shadowOpacity: 0.3,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 10 },
-    elevation: 8,
-  },
-  brandSoft: {
-    shadowColor: colors.primary,
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
-  },
-  /** Focus halo on inputs. */
-  focus: {
-    shadowColor: colors.primary,
-    shadowOpacity: 0.14,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 0,
-  },
-  /** Sticky chrome that floats above scrolling content. */
-  top: {
-    shadowColor: '#16301B',
-    shadowOpacity: 0.1,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: -4 },
-    elevation: 8,
-  },
+  e1: { boxShadow: '0 2px 12px rgba(20, 17, 15, 0.06)' },
+  e2: { boxShadow: '0 8px 20px rgba(20, 17, 15, 0.10)' },
+  e3: { boxShadow: '0 -4px 28px rgba(20, 17, 15, 0.18)' },
+  ambient: { boxShadow: '0 10px 24px rgba(22, 48, 27, 0.08)' },
+  brand: { boxShadow: '0 10px 18px rgba(12, 122, 27, 0.30)' },
+  brandSoft: { boxShadow: '0 4px 12px rgba(12, 122, 27, 0.16)' },
+  focus: { boxShadow: '0 0 0 3px rgba(12, 122, 27, 0.14)' },
+  top: { boxShadow: '0 -4px 18px rgba(22, 48, 27, 0.10)' },
 };
 
-/** Derive a translucent colour from any hex token (used for hairline tints). */
+/** Derive a translucent colour from any hex token. */
 export function alpha(hex: string, opacity: number) {
   const value = hex.replace('#', '');
   const full = value.length === 3 ? value.split('').map((part) => part + part).join('') : value;
@@ -236,16 +176,6 @@ export function alpha(hex: string, opacity: number) {
   return `rgba(${r}, ${g}, ${b}, ${opacity})`;
 }
 
-/**
- * Ambience washes — decorative only, always behind content and never
- * carrying meaning. `screen` is the whisper used on every screen; `hero`
- * is the stronger blush for landing/auth; `glow` sits behind the desktop frame.
- *
- * Each stop is a hex colour plus an explicit opacity. Do **not** fold the alpha
- * into an `rgba()` string here: `react-native-svg` ignores it inside `stopColor`,
- * which turned every native screen solid forest green (web honoured it, so the
- * bug was invisible there). `Wash` passes these to `stopColor`/`stopOpacity`.
- */
 export interface WashStop {
   color: string;
   opacity: number;
@@ -275,7 +205,6 @@ export const wash = {
   },
 } as const;
 
-/** The phone-only contract. Content never exceeds `maxWidth`. */
 export const layout = {
   maxWidth: 430,
   desktopBreakpoint: 480,
