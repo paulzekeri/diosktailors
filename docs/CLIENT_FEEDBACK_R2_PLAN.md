@@ -90,7 +90,7 @@ tapping a project does nothing. The detail and edit screens already exist
 **Change:** make each row open the project detail, show a "View details" affordance, and surface an
 "Edit" action on the detail screen from that path.
 
-### 5 · Measurements per category, no versioning — ✅ build, **L, highest risk**
+### 5 · Measurements per category, no versioning but should be editable— ✅ build, **L, highest risk**
 
 **Today (P6):** one versioned measurement history per customer.
 `Measurement { version, isCurrent, copiedFromVersion, sourceRecordedAt }` (`types.ts:73-87`),
@@ -100,7 +100,7 @@ compare engine (`features/measurements/compare.ts`), and repository methods
 `listVersions / current / saveVersion / setCurrent` (`repository.ts:75-80`).
 
 **Target:** a tailor picks a **category** (garment) and gets that garment's fields.
-One editable measurement per **customer + category**, no versions.
+One editable measurement per **customer + category**, no versions but allow for edit.
 
 ```
 Category    { id, businessId, name, gender: 'male' | 'female' | 'unisex', fields: TemplateField[], order }
