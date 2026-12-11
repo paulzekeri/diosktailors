@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { Screen } from '@/components/layout/Screen';
@@ -9,9 +9,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { ChevronRightIcon, DueIcon, MessageCircleIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
-import type { DueGroup, DueItem, DueKind } from '@/features/due/engine';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { groupDueItems, type DueGroup, type DueItem, type DueKind } from '@/features/due/engine';
 import { useDueItems } from '@/features/due/queries';
 import { useReminderStatus } from '@/features/due/ReminderScheduler';
+import { useProjects } from '@/features/projects/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { dueLabel, formatShortDate } from '@/lib/date';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -34,14 +36,36 @@ function rowSubtitle(item: DueItem): string {
 
 export function DuePage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const myStaffId = session?.staffMemberId;
+  const isTailorStaff = session?.staffRole === 'tailor';
+  const [assignedToMe, setAssignedToMe] = useState<boolean>(Boolean(isTailorStaff && myStaffId));
+
   const due = useDueItems(7);
+  const projectsQuery = useProjects('all');
   const reminders = useReminderStatus();
   const [waItem, setWaItem] = useState<DueItem | null>(null);
 
-  const total = due.items.length;
-  const overdueCount = due.groups.overdue.length;
-  const todayCount = due.groups.today.length;
-  const weekCount = due.groups.week.length;
+  const myProjectIds = useMemo(() => {
+    if (!myStaffId) return new Set<string>();
+    return new Set(
+      (projectsQuery.data ?? [])
+        .filter((p) => p.assignedStaffId === myStaffId)
+        .map((p) => p.id),
+    );
+  }, [projectsQuery.data, myStaffId]);
+
+  const scopedItems = useMemo(() => {
+    if (!assignedToMe || !myStaffId) return due.items;
+    return due.items.filter((item) => item.projectId && myProjectIds.has(item.projectId));
+  }, [assignedToMe, myStaffId, due.items, myProjectIds]);
+
+  const scopedGroups = useMemo(() => groupDueItems(scopedItems), [scopedItems]);
+
+  const total = scopedItems.length;
+  const overdueCount = scopedGroups.overdue.length;
+  const todayCount = scopedGroups.today.length;
+  const weekCount = scopedGroups.week.length;
 
   function renderGroup(group: DueGroup, title: string, items: DueItem[], tone: string) {
     if (items.length === 0) return null;
@@ -191,6 +215,39 @@ export function DuePage() {
         </AppText>
       </div>
 
+      {myStaffId ? (
+        <div style={{ display: 'flex', flexDirection: 'row', gap: spacing.xs }}>
+          {[
+            { id: 'mine', label: 'Assigned to me', active: assignedToMe, onPress: () => setAssignedToMe(true) },
+            { id: 'all', label: 'All studio', active: !assignedToMe, onPress: () => setAssignedToMe(false) },
+          ].map((chip) => (
+            <button
+              key={chip.id}
+              type="button"
+              onClick={chip.onPress}
+              style={{
+                minHeight: 38,
+                paddingLeft: spacing.md,
+                paddingRight: spacing.md,
+                borderRadius: radius.full,
+                border: `1px solid ${chip.active ? colors.primary : colors.border}`,
+                backgroundColor: chip.active ? colors.primaryTint : colors.surface,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <AppText
+                variant="caption"
+                weight="semiBold"
+                color={chip.active ? colors.primaryDeep : colors.inkMuted}
+              >
+                {chip.label}
+              </AppText>
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {due.isLoading ? (
         <SkeletonList rows={4} />
       ) : due.isError ? (
@@ -206,15 +263,19 @@ export function DuePage() {
         <EmptyState
           icon={<DueIcon size={26} color={colors.primary} />}
           title="All clear"
-          description="No deliveries, pickups, birthdays or anniversaries in the next seven days."
+          description={
+            assignedToMe
+              ? 'No assigned jobs due in the next seven days.'
+              : 'No deliveries, pickups, birthdays or anniversaries in the next seven days.'
+          }
           actionLabel="See projects"
           onAction={() => navigate('/projects')}
         />
       ) : (
         <>
-          {renderGroup('overdue', 'Overdue', due.groups.overdue, colors.danger)}
-          {renderGroup('today', 'Today', due.groups.today, colors.primary)}
-          {renderGroup('week', 'This week', due.groups.week, colors.inkMuted)}
+          {renderGroup('overdue', 'Overdue', scopedGroups.overdue, colors.danger)}
+          {renderGroup('today', 'Today', scopedGroups.today, colors.primary)}
+          {renderGroup('week', 'This week', scopedGroups.week, colors.inkMuted)}
         </>
       )}
 

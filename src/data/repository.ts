@@ -1,4 +1,7 @@
 import type {
+  AdminConfig,
+  AdminRole,
+  AdminUser,
   AuthSession,
   BusinessProfile,
   BusinessSettings,
@@ -11,19 +14,32 @@ import type {
   Customer,
   DiscoverableTailor,
   FinanceEntry,
+  MarketerProfile,
+  NewAdminUser,
   NewBusinessProfile,
   NewCategoryMeasurement,
   NewCommunityInput,
   NewCustomer,
   NewFinanceEntry,
+  NewPayoutRequest,
   NewProject,
+  NewStaffMember,
+  NewStyleCatalogItem,
+  PayoutRequest,
+  PayoutStatus,
+  PlanKey,
   Project,
   ProjectStatus,
+  PromoSlide,
   Referral,
   Reminder,
   SignInInput,
   SignUpInput,
+  StaffMember,
+  StaffRole,
+  StyleCatalogItem,
   Subscription,
+  SubscriptionStatus,
   WhatsAppTemplate,
 } from './types';
 
@@ -68,7 +84,7 @@ export interface Repository {
     list(): Promise<WhatsAppTemplate[]>;
     save(template: WhatsAppTemplate): Promise<WhatsAppTemplate>;
   };
-  /** Businesses that joined with this referral code (screen 37; credits descoped). */
+  /** Businesses that joined with this referral code. */
   referrals: {
     list(): Promise<Referral[]>;
   };
@@ -128,10 +144,10 @@ export interface Repository {
   subscription: {
     get(): Promise<Subscription>;
     /**
-     * Mock renewal (screen 36/41). Phase 13 replaces this with Paystack:
-     * `startCheckout()` → hosted page → signature-verified webhook.
+     * Annual renewal across Basic (₦3,000), Standard (₦5,000), and Premium (₦10,000),
+     * payable via Paystack or redeemed using DOIK POINT.
      */
-    renew(): Promise<Subscription>;
+    renew(options?: { useDoikCoins?: boolean; planKey?: PlanKey }): Promise<Subscription>;
     startCheckout(): Promise<{ url: string }>;
   };
   finance: {
@@ -165,6 +181,62 @@ export interface Repository {
     directory(query?: string): Promise<DiscoverableTailor[]>;
     invites(): Promise<CommunityInvite[]>;
     sendInvite(communityId: string, targetBusinessId: string): Promise<CommunityInvite>;
+  };
+  system: {
+    getConfig(): Promise<AdminConfig>;
+    listPromos(): Promise<PromoSlide[]>;
+    listSupportContacts(): Promise<AdminUser[]>;
+  };
+  catalog: {
+    list(): Promise<StyleCatalogItem[]>;
+    create(input: NewStyleCatalogItem): Promise<StyleCatalogItem>;
+    update(id: string, patch: Partial<StyleCatalogItem>): Promise<StyleCatalogItem>;
+    remove(id: string): Promise<void>;
+  };
+  marketer: {
+    getProfile(): Promise<MarketerProfile>;
+    updateProfile(patch: Partial<MarketerProfile>): Promise<MarketerProfile>;
+    listReferrals(): Promise<Referral[]>;
+    listPayouts(): Promise<PayoutRequest[]>;
+    requestPayout(input: NewPayoutRequest): Promise<PayoutRequest>;
+  };
+  staff: {
+    list(): Promise<StaffMember[]>;
+    create(input: NewStaffMember): Promise<StaffMember>;
+    updateRole(staffId: string, role: StaffRole): Promise<StaffMember>;
+    toggleActive(staffId: string, active: boolean): Promise<StaffMember>;
+    remove(staffId: string): Promise<void>;
+  };
+  admin: {
+    listTailors(): Promise<Array<BusinessProfile & { subscription?: Subscription; referralCount?: number; referredByCode?: string }>>;
+    resetTailorPassword(userId: string, newPassword: string): Promise<void>;
+    updateTailorCoins(businessId: string, coins: number): Promise<BusinessProfile>;
+    updateTailorSubscription(
+      businessId: string,
+      input: { status?: SubscriptionStatus; addDays?: number; planKey?: PlanKey },
+    ): Promise<Subscription>;
+    listMarketers(): Promise<Array<MarketerProfile & { referralCount: number; subscribedCount: number; pendingPayoutNgn: number }>>;
+    updateMarketerPoints(marketerId: string, points: number): Promise<MarketerProfile>;
+    listPayouts(): Promise<PayoutRequest[]>;
+    processPayout(
+      payoutId: string,
+      input: { status: PayoutStatus; viaPaystack?: boolean; note?: string },
+    ): Promise<PayoutRequest>;
+    saveGlobalCategory(category: Category): Promise<Category>;
+    deleteGlobalCategory(categoryId: string): Promise<void>;
+    getConfig(): Promise<AdminConfig>;
+    saveConfig(patch: Partial<AdminConfig>): Promise<AdminConfig>;
+    listPromos(): Promise<PromoSlide[]>;
+    savePromo(slide: PromoSlide): Promise<PromoSlide>;
+    deletePromo(id: string): Promise<void>;
+    listDefaultWhatsAppTemplates(): Promise<Array<Pick<WhatsAppTemplate, 'key' | 'label' | 'body'>>>;
+    saveDefaultWhatsAppTemplate(key: WhatsAppTemplate['key'], body: string): Promise<void>;
+    listAdminUsers(): Promise<AdminUser[]>;
+    createAdminUser(input: NewAdminUser): Promise<AdminUser>;
+    updateAdminUser(adminUserId: string, patch: Partial<AdminUser>): Promise<AdminUser>;
+    updateAdminUserRole(adminUserId: string, role: AdminRole): Promise<AdminUser>;
+    toggleAdminUserActive(adminUserId: string, active: boolean): Promise<AdminUser>;
+    removeAdminUser(adminUserId: string): Promise<void>;
   };
 }
 

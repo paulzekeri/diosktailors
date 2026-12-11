@@ -30,7 +30,7 @@ const VARIANTS: Record<
   { container: CSSProperties; text: string; spinner: string; shadow?: CSSProperties; gloss?: string }
 > = {
   primary: {
-    container: { backgroundColor: colors.primary, border: 'none' },
+    container: { backgroundColor: colors.primarySolid, border: 'none' },
     text: colors.white,
     spinner: colors.white,
     shadow: shadows.brand,
@@ -57,7 +57,7 @@ const VARIANTS: Record<
     spinner: colors.primary,
   },
   danger: {
-    container: { backgroundColor: colors.danger, border: 'none' },
+    container: { backgroundColor: colors.dangerSolid, border: 'none' },
     text: colors.white,
     spinner: colors.white,
     shadow: { boxShadow: '0 6px 14px rgba(179, 38, 30, 0.22)' },

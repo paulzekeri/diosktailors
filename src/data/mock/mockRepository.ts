@@ -1,11 +1,16 @@
 import { storage } from '@/lib/storage';
 
 import { daysUntil, nextOccurrence, toISODate } from '@/lib/date';
+import { formatStudioLocation } from '@/lib/locations';
 import { canTransition, isOverdue } from '@/lib/projectStatus';
 import { matchesCustomerQuery } from '@/lib/search';
 import { isSubscriptionActive } from '@/lib/subscription';
+import { PLAN_NAMES, planPriceNgn, resolvePlanKey } from '@/features/plans/entitlements';
 import { RepositoryError, type ProjectFilter, type Repository } from '../repository';
 import type {
+  AdminConfig,
+  AdminRole,
+  AdminUser,
   AuthSession,
   BusinessProfile,
   BusinessSettings,
@@ -19,19 +24,32 @@ import type {
   Customer,
   DiscoverableTailor,
   FinanceEntry,
+  MarketerProfile,
+  NewAdminUser,
   NewBusinessProfile,
   NewCategoryMeasurement,
   NewCommunityInput,
   NewCustomer,
   NewFinanceEntry,
+  NewPayoutRequest,
   NewProject,
+  NewStaffMember,
+  NewStyleCatalogItem,
+  PayoutRequest,
+  PayoutStatus,
+  PlanKey,
   Project,
   ProjectStatus,
+  PromoSlide,
   Referral,
   Reminder,
   SignInInput,
   SignUpInput,
+  StaffMember,
+  StaffRole,
+  StyleCatalogItem,
   Subscription,
+  SubscriptionStatus,
   WhatsAppTemplate,
 } from '../types';
 import {
@@ -84,12 +102,18 @@ async function hydrate(): Promise<void> {
     db = createSeedDatabase();
   }
 
-  // Upgrade older cached browser stores seamlessly with seeded finance & community data.
+  // Upgrade older cached browser stores seamlessly with seeded collections.
   if (db && (!db.financeEntries || db.financeEntries.length === 0)) {
     seedFinanceData(db);
   }
   if (db && (!db.communities || db.communities.length === 0)) {
     seedCommunityData(db);
+  }
+  if (db) {
+    db.marketers = db.marketers ?? [];
+    db.payoutRequests = db.payoutRequests ?? [];
+    db.staffMembers = db.staffMembers ?? [];
+    db.adminUsers = db.adminUsers ?? [];
   }
 
   let migratedNames = false;
@@ -153,7 +177,8 @@ function subscriptionFor(businessId: string): Subscription {
   const created: Subscription = {
     businessId,
     status: 'trialing',
-    planName: 'MVP Regular',
+    planName: 'Basic Annual',
+    planKey: 'basic',
     trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
   };
   database.subscriptions.push(created);
@@ -177,6 +202,175 @@ function settingsFor(businessId: string): BusinessSettings {
   return created;
 }
 
+function adminConfigFor(database: MockDatabase): AdminConfig {
+  if (!database.adminConfig) {
+    database.adminConfig = {
+      subscriptionPriceNgn: 3000,
+      basicPriceNgn: 3000,
+      standardPriceNgn: 5000,
+      premiumPriceNgn: 10000,
+      subscriptionDays: 365,
+      trialDays: 14,
+      referralBonusCoins: 500,
+      coinRedemptionThreshold: 3000,
+      minPayoutPoints: 2000,
+      maxStaffSeats: 5,
+      defaultAdminReferralCode: 'DIOKS-ADMIN',
+      promoEnabled: true,
+      promoCampaignVersion: 'v1',
+      styleCatalogEnabled: false,
+      supportWhatsAppNumber: '+2348031234567',
+      updatedAt: nowISO(),
+    };
+  } else {
+    const cfg = database.adminConfig;
+    if (cfg.basicPriceNgn === undefined) cfg.basicPriceNgn = cfg.subscriptionPriceNgn ?? 3000;
+    if (cfg.standardPriceNgn === undefined) cfg.standardPriceNgn = 5000;
+    if (cfg.premiumPriceNgn === undefined) cfg.premiumPriceNgn = 10000;
+    if (cfg.minPayoutPoints === undefined) cfg.minPayoutPoints = 2000;
+    if (cfg.maxStaffSeats === undefined) cfg.maxStaffSeats = 5;
+    if (cfg.styleCatalogEnabled === undefined) cfg.styleCatalogEnabled = false;
+    if (cfg.supportWhatsAppNumber === undefined) cfg.supportWhatsAppNumber = '+2348031234567';
+  }
+  return database.adminConfig;
+}
+
+function promoSlidesFor(database: MockDatabase): PromoSlide[] {
+  if (!database.promoSlides) {
+    database.promoSlides = [
+      {
+        id: 'promo_1',
+        badge: 'DOIK POINT REWARDS',
+        title: 'Refer Tailors & Earn Free Renewals',
+        subtitle:
+          'Earn 500 DOIK POINT for every tailor who subscribes with your code. Reach 3,000 DOIK POINT to renew your Basic annual plan 100% free!',
+        emoji: '🪙',
+        gradient: 'linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%)',
+        active: true,
+        order: 1,
+      },
+      {
+        id: 'promo_2',
+        badge: 'ONE-TAP DEBTORS',
+        title: 'Never Lose Track of Balances',
+        subtitle:
+          'View customers owing you money, send direct WhatsApp balance reminders, and log part payments & job expenses per outfit.',
+        emoji: '👥',
+        gradient: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
+        active: true,
+        order: 2,
+      },
+      {
+        id: 'promo_3',
+        badge: 'JOB FINANCE & TEAM',
+        title: 'Track Job Profit & Assign Tailors',
+        subtitle:
+          'Price bulk orders by quantity, track outside weaving or tailor pay per job, and manage your studio team cleanly.',
+        emoji: '📈',
+        gradient: 'linear-gradient(135deg, #d97706 0%, #f59e0b 100%)',
+        active: true,
+        order: 3,
+      },
+    ];
+  }
+  return database.promoSlides;
+}
+
+function seedStyleCatalog(database: MockDatabase): StyleCatalogItem[] {
+  if (database.styleCatalog === undefined) {
+    const baseTime = '2026-11-18T10:00:00.000Z';
+    database.styleCatalog = [
+      {
+        id: 'sty_ankara_gown',
+        businessId: 'biz_adaeze',
+        title: 'Emerald Silk & Ankara Mermaid Gown',
+        categoryId: 'cat_women_gown',
+        categoryName: 'Gown',
+        gender: 'female',
+        imageUrl: 'sample:ankara_gown',
+        basePriceNgn: 65000,
+        turnaroundDays: 7,
+        fabricNotes: '3 yards duchess silk + 4 yards Ankara wax print, full boning lining.',
+        featured: true,
+        createdAt: baseTime,
+        updatedAt: baseTime,
+      },
+      {
+        id: 'sty_senator_suit',
+        businessId: 'biz_adaeze',
+        title: 'Ivory Geometric Senator Two-Piece',
+        categoryId: 'cat_men_upper_body',
+        categoryName: 'Upper Body Measurements',
+        gender: 'male',
+        imageUrl: 'sample:senator_suit',
+        basePriceNgn: 42000,
+        turnaroundDays: 5,
+        fabricNotes: '4 yards crisp 7-star cashmere cotton with tonal chest embroidery.',
+        featured: true,
+        createdAt: '2026-11-17T10:00:00.000Z',
+        updatedAt: '2026-11-17T10:00:00.000Z',
+      },
+      {
+        id: 'sty_asoebi_lace',
+        businessId: 'biz_adaeze',
+        title: 'Champagne Beaded Lace Asoebi',
+        categoryId: 'cat_women_gown',
+        categoryName: 'Gown',
+        gender: 'female',
+        imageUrl: 'sample:asoebi_lace',
+        basePriceNgn: 85000,
+        turnaroundDays: 10,
+        fabricNotes: '4 yards beaded French tulle lace with structured corset & draped skirt.',
+        featured: true,
+        createdAt: '2026-11-16T10:00:00.000Z',
+        updatedAt: '2026-11-16T10:00:00.000Z',
+      },
+      {
+        id: 'sty_mens_suit',
+        businessId: 'biz_adaeze',
+        title: 'Charcoal Double-Breasted Suit',
+        categoryId: 'cat_men_upper_body',
+        categoryName: 'Upper Body Measurements',
+        gender: 'male',
+        imageUrl: 'sample:mens_suit',
+        basePriceNgn: 120000,
+        turnaroundDays: 14,
+        fabricNotes: '3.5 yards Super 130s wool, full canvas chest piece, horn buttons.',
+        featured: false,
+        createdAt: '2026-11-15T10:00:00.000Z',
+        updatedAt: '2026-11-15T10:00:00.000Z',
+      },
+      {
+        id: 'sty_emerald_kaftan',
+        businessId: 'biz_adaeze',
+        title: 'Forest Silk Gold-Trim Kaftan',
+        categoryId: 'cat_women_gown',
+        categoryName: 'Gown',
+        gender: 'female',
+        imageUrl: 'sample:emerald_kaftan',
+        basePriceNgn: 38000,
+        turnaroundDays: 4,
+        fabricNotes: '4 yards matte crepe silk with hand-finished gold trim along cuffs and collar.',
+        featured: false,
+        createdAt: '2026-11-14T10:00:00.000Z',
+        updatedAt: '2026-11-14T10:00:00.000Z',
+      },
+    ];
+  }
+  return database.styleCatalog;
+}
+
+function defaultWhatsAppTemplatesFor(database: MockDatabase) {
+  if (!database.defaultWhatsAppTemplates) {
+    database.defaultWhatsAppTemplates = DEFAULT_WHATSAPP_TEMPLATES.map((t) => ({
+      key: t.key,
+      label: t.label,
+      body: t.body,
+    }));
+  }
+  return database.defaultWhatsAppTemplates;
+}
+
 /**
  * The editable WhatsApp messages, seeded from the domain defaults on first read.
  * Missing keys are **topped up**, so a store created before a new template (R2.2d's
@@ -184,8 +378,9 @@ function settingsFor(businessId: string): BusinessSettings {
  */
 function whatsappTemplatesFor(businessId: string): WhatsAppTemplate[] {
   const database = requireDb();
+  const defaults = defaultWhatsAppTemplatesFor(database);
   const existing = database.whatsappTemplates.filter((row) => row.businessId === businessId);
-  const missing = DEFAULT_WHATSAPP_TEMPLATES.filter(
+  const missing = defaults.filter(
     (template) => !existing.some((row) => row.key === template.key),
   );
   if (missing.length === 0) return existing;
@@ -210,8 +405,87 @@ function assertWritable(businessId: string): void {
 }
 
 
+function requireMarketerId(): string {
+  const marketerId = session?.marketerId;
+  if (!marketerId) throw new RepositoryError('not_authenticated', 'Marketer session required');
+  return marketerId;
+}
+
+function assertFullAdmin(): void {
+  if (!session) return;
+  if (!session.isAdmin || session.adminRole !== 'admin') {
+    throw new RepositoryError(
+      'read_only',
+      'Only a full System Admin has permission for this action.',
+    );
+  }
+}
+
+function assertAdminOrSupport(): void {
+  if (!session) return;
+  if (!session.isAdmin) {
+    throw new RepositoryError('read_only', 'Admin or Support session required.');
+  }
+}
+
 function sessionFor(userId: string, email: string, fullName: string): AuthSession {
   const database = requireDb();
+  if (userId === 'usr_admin') {
+    return {
+      userId,
+      email,
+      fullName,
+      businessId: null,
+      hasProfile: false,
+      isAdmin: true,
+      adminRole: 'admin',
+      role: 'admin',
+    };
+  }
+
+  const adminOperator = (database.adminUsers ?? []).find((u) => u.userId === userId);
+  if (adminOperator) {
+    return {
+      userId,
+      email,
+      fullName: adminOperator.fullName,
+      businessId: null,
+      hasProfile: false,
+      isAdmin: true,
+      adminRole: adminOperator.role,
+      role: adminOperator.role,
+    };
+  }
+
+  const marketer = (database.marketers ?? []).find((m) => m.userId === userId);
+  if (marketer) {
+    return {
+      userId,
+      email,
+      fullName: marketer.fullName,
+      businessId: null,
+      hasProfile: true,
+      isAdmin: false,
+      role: 'marketer',
+      marketerId: marketer.id,
+    };
+  }
+
+  const staff = (database.staffMembers ?? []).find((s) => s.userId === userId);
+  if (staff) {
+    return {
+      userId,
+      email,
+      fullName: staff.fullName,
+      businessId: staff.businessId,
+      hasProfile: true,
+      isAdmin: false,
+      role: 'staff',
+      staffRole: staff.role,
+      staffMemberId: staff.id,
+    };
+  }
+
   const profile = database.businesses.find((b) => b.userId === userId);
   return {
     userId,
@@ -219,21 +493,80 @@ function sessionFor(userId: string, email: string, fullName: string): AuthSessio
     fullName,
     businessId: profile?.id ?? null,
     hasProfile: Boolean(profile),
+    isAdmin: false,
+    role: 'tailor',
+    staffRole: 'owner',
   };
 }
 
 const REFERRAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
+function isReferralCodeTaken(database: MockDatabase, code: string): boolean {
+  const normalised = code.trim().toUpperCase();
+  const config = adminConfigFor(database);
+  if (config.defaultAdminReferralCode.trim().toUpperCase() === normalised) return true;
+  if (database.businesses.some((b) => b.referralCode.trim().toUpperCase() === normalised)) return true;
+  if ((database.marketers ?? []).some((m) => m.referralCode.trim().toUpperCase() === normalised)) return true;
+  return false;
+}
+
 function generateReferralCode(database: MockDatabase): string {
-  for (let attempt = 0; attempt < 10; attempt += 1) {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
     let suffix = '';
     for (let index = 0; index < 4; index += 1) {
       suffix += REFERRAL_ALPHABET[Math.floor(Math.random() * REFERRAL_ALPHABET.length)];
     }
     const code = `DIOKS-${suffix}`;
-    if (!database.businesses.some((business) => business.referralCode === code)) return code;
+    if (!isReferralCodeTaken(database, code)) return code;
   }
-  return `DIOKS-${Date.now().toString(36).slice(-4).toUpperCase()}`;
+  let counter = 1;
+  while (counter < 9999) {
+    const fallback = `DIOKS-${Date.now().toString(36).slice(-3).toUpperCase()}${counter}`;
+    if (!isReferralCodeTaken(database, fallback)) return fallback;
+    counter += 1;
+  }
+  return `DIOKS-${Date.now().toString(36).toUpperCase()}`;
+}
+
+function creditReferrerIfTrial(database: MockDatabase, businessId: string): void {
+  const config = adminConfigFor(database);
+  const business = database.businesses.find((b) => b.id === businessId);
+  const referral = database.referrals.find(
+    (r) =>
+      r.status === 'trial' &&
+      (r.inviteeBusinessId === businessId ||
+        (business && r.inviteeBusinessName === business.businessName)),
+  );
+  if (!referral) return;
+
+  referral.status = 'subscribed';
+  const bonus = config.referralBonusCoins ?? 500;
+
+  if (referral.referrerMarketerId) {
+    const mIdx = (database.marketers ?? []).findIndex((m) => m.id === referral.referrerMarketerId);
+    if (mIdx >= 0 && database.marketers) {
+      database.marketers[mIdx] = {
+        ...database.marketers[mIdx],
+        doikPoints: (database.marketers[mIdx].doikPoints ?? 0) + bonus,
+        updatedAt: nowISO(),
+      };
+    }
+    return;
+  }
+
+  const rIdx = database.businesses.findIndex((b) => b.id === referral.referrerBusinessId);
+  if (rIdx >= 0) {
+    const refBiz = database.businesses[rIdx];
+    const subscribedCount = database.referrals.filter(
+      (r) => r.referrerBusinessId === refBiz.id && r.status === 'subscribed',
+    ).length;
+    const baseline = refBiz.doikCoins ?? (subscribedCount - 1) * bonus;
+    database.businesses[rIdx] = {
+      ...refBiz,
+      doikCoins: Math.max(0, baseline) + bonus,
+      updatedAt: nowISO(),
+    };
+  }
 }
 
 export const mockRepository: Repository = {
@@ -251,10 +584,30 @@ export const mockRepository: Repository = {
       await hydrate();
       const database = requireDb();
       const email = input.email.trim().toLowerCase();
-      const credential = database.credentials.find((c) => c.email.toLowerCase() === email);
+      let credential = database.credentials.find((c) => c.email.toLowerCase() === email);
+
+      if (!credential && email === 'admin@dioks.app' && input.password === 'admin123') {
+        credential = { userId: 'usr_admin', email: 'admin@dioks.app', password: 'admin123', fullName: 'DIOKS System Admin', role: 'admin' };
+      }
 
       if (!credential || credential.password !== input.password) {
         throw new RepositoryError('invalid_credentials');
+      }
+
+      const staffRow = (database.staffMembers ?? []).find((s) => s.userId === credential!.userId);
+      if (staffRow && !staffRow.active) {
+        throw new RepositoryError(
+          'invalid_credentials',
+          'Your staff access has been paused by the studio owner.',
+        );
+      }
+
+      const adminOperator = (database.adminUsers ?? []).find((u) => u.userId === credential!.userId);
+      if (adminOperator && !adminOperator.active) {
+        throw new RepositoryError(
+          'invalid_credentials',
+          'Your admin/support access has been paused.',
+        );
       }
 
       session = sessionFor(credential.userId, credential.email, credential.fullName);
@@ -273,15 +626,68 @@ export const mockRepository: Repository = {
       }
 
       const userId = uid('usr');
+      const role = input.role === 'marketer' ? 'marketer' : 'tailor';
+      const fullName = input.fullName.trim();
+
       database.credentials.push({
         userId,
         email,
         password: input.password,
-        fullName: input.fullName.trim(),
+        fullName,
+        role,
+        pendingLocation: {
+          country: input.country?.trim() || 'Nigeria',
+          state: input.state?.trim() || '',
+          town: input.town?.trim() || '',
+          referralCode: input.referralCode?.trim().toUpperCase() || undefined,
+          phoneNumber: input.phoneNumber?.trim() || undefined,
+        },
       });
-      await persistDb();
 
-      session = { userId, email, fullName: input.fullName.trim(), businessId: null, hasProfile: false };
+      if (role === 'marketer') {
+        database.marketers = database.marketers ?? [];
+        const createdMarketer: MarketerProfile = {
+          id: uid('mkt'),
+          userId,
+          fullName,
+          email,
+          phoneNumber: input.phoneNumber?.trim() || '+2348000000000',
+          country: input.country?.trim() || 'Nigeria',
+          state: input.state?.trim() || 'Lagos',
+          town: input.town?.trim() || 'Lagos',
+          referralCode: generateReferralCode(database),
+          doikPoints: 0,
+          createdAt: nowISO(),
+          updatedAt: nowISO(),
+        };
+        database.marketers.push(createdMarketer);
+        await persistDb();
+
+        session = {
+          userId,
+          email,
+          fullName,
+          businessId: null,
+          hasProfile: true,
+          isAdmin: false,
+          role: 'marketer',
+          marketerId: createdMarketer.id,
+        };
+        await persistSession();
+        return session;
+      }
+
+      await persistDb();
+      session = {
+        userId,
+        email,
+        fullName,
+        businessId: null,
+        hasProfile: false,
+        isAdmin: false,
+        role: 'tailor',
+        staffRole: 'owner',
+      };
       await persistSession();
       return session;
     },
@@ -295,7 +701,6 @@ export const mockRepository: Repository = {
     async requestPasswordReset(email: string) {
       await sleep();
       await hydrate();
-      // Never reveal whether an account exists (same behaviour as Supabase).
       const database = requireDb();
       database.credentials.some((c) => c.email.toLowerCase() === email.trim().toLowerCase());
     },
@@ -327,39 +732,92 @@ export const mockRepository: Repository = {
         throw new RepositoryError('profile_exists');
       }
 
+      const config = adminConfigFor(database);
+      const cred = database.credentials.find((c) => c.userId === current.userId);
+      const pending = cred?.pendingLocation;
+
+      const country = input.country?.trim() || pending?.country || 'Nigeria';
+      const state = input.state?.trim() || pending?.state || '';
+      const town = input.town?.trim() || pending?.town || '';
+      const rawCode = input.referrerCode?.trim().toUpperCase() || pending?.referralCode || config.defaultAdminReferralCode;
+
+      const referrerMarketer = (database.marketers ?? []).find(
+        (m) => m.referralCode.trim().toUpperCase() === rawCode,
+      );
+      const referrerBiz = referrerMarketer
+        ? undefined
+        : database.businesses.find((b) => b.referralCode.trim().toUpperCase() === rawCode) ||
+          database.businesses.find((b) => b.referralCode.trim().toUpperCase() === config.defaultAdminReferralCode) ||
+          database.businesses[0];
+
       const created: BusinessProfile = {
         id: uid('biz'),
         userId: current.userId,
         businessName: input.businessName.trim(),
         whatsappNumber: input.whatsappNumber,
-        phoneNumber: input.phoneNumber,
+        phoneNumber: input.phoneNumber || pending?.phoneNumber,
         email: input.email ?? current.email,
         logoUrl: input.logoUrl,
-        address: input.address,
+        address: input.address || (town && state ? `${town}, ${state}` : undefined),
+        country,
+        state: state || undefined,
+        town: town || undefined,
         socialMedia: input.socialMedia,
         registrationInfo: input.registrationInfo,
         preferredUnit: input.preferredUnit,
         referralCode: generateReferralCode(database),
-        timezone: 'Africa/Lagos',
+        doikCoins: 0,
+        timezone: country === 'Ghana' ? 'Africa/Accra' : 'Africa/Lagos',
         discoverableInDirectory: input.discoverableInDirectory ?? false,
         createdAt: nowISO(),
         updatedAt: nowISO(),
       };
       database.businesses.push(created);
 
-      // 14-day trial starts the moment the profile exists (mirrors create_business_profile()).
+      const locLabel = formatStudioLocation({ country, state, town, address: created.address });
+      if (referrerMarketer) {
+        database.referrals.push({
+          id: uid('ref'),
+          referrerBusinessId: referrerMarketer.id,
+          referrerMarketerId: referrerMarketer.id,
+          inviteeBusinessId: created.id,
+          inviteeBusinessName: created.businessName,
+          inviteeLocation: locLabel,
+          joinedAt: nowISO(),
+          status: 'trial',
+        });
+      } else if (referrerBiz && referrerBiz.id !== created.id) {
+        database.referrals.push({
+          id: uid('ref'),
+          referrerBusinessId: referrerBiz.id,
+          inviteeBusinessId: created.id,
+          inviteeBusinessName: created.businessName,
+          inviteeLocation: locLabel,
+          joinedAt: nowISO(),
+          status: 'trial',
+        });
+      }
+
+      // Trial starts the moment the profile exists (configured by admin trialDays).
       database.subscriptions.push({
         businessId: created.id,
         status: 'trialing',
-        planName: 'MVP Regular',
-        trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+        planName: 'Basic Annual',
+        planKey: 'basic',
+        trialEndsAt: new Date(Date.now() + config.trialDays * 86_400_000).toISOString(),
       });
 
-      // P7 defaults: preferences row + the six WhatsApp messages.
       seedBusinessDefaults(database, created.id);
+      whatsappTemplatesFor(created.id);
 
       await persistDb();
-      session = { ...current, businessId: created.id, hasProfile: true };
+      session = {
+        ...current,
+        businessId: created.id,
+        hasProfile: true,
+        role: 'tailor',
+        staffRole: 'owner',
+      };
       await persistSession();
       return created;
     },
@@ -370,6 +828,13 @@ export const mockRepository: Repository = {
       const database = requireDb();
       const profile = database.businesses.find((b) => b.id === businessId);
       if (!profile) throw new RepositoryError('not_found');
+      if (profile.doikCoins === undefined) {
+        const config = adminConfigFor(database);
+        const subscribedCount = database.referrals.filter(
+          (r) => r.referrerBusinessId === businessId && r.status === 'subscribed',
+        ).length;
+        profile.doikCoins = subscribedCount * config.referralBonusCoins;
+      }
       return profile;
     },
 
@@ -404,7 +869,11 @@ export const mockRepository: Repository = {
       await sleep();
       await hydrate();
       const businessId = requireBusinessId();
-      assertWritable(businessId);
+      const patchKeys = Object.keys(patch);
+      const isThemeOnly = patchKeys.length > 0 && patchKeys.every((key) => key === 'theme');
+      if (!isThemeOnly) {
+        assertWritable(businessId);
+      }
       const database = requireDb();
 
       const current = settingsFor(businessId);
@@ -846,7 +1315,11 @@ export const mockRepository: Repository = {
         description: input.description,
         instructions: input.instructions,
         notes: input.notes,
+        quantity: input.quantity ?? 1,
+        unitPrice: input.unitPrice,
         amountCharged: input.amountCharged,
+        assignedStaffId: input.assignedStaffId,
+        assignedStaffName: input.assignedStaffName,
         attachments: [],
         createdAt: nowISO(),
         updatedAt: nowISO(),
@@ -1025,27 +1498,61 @@ export const mockRepository: Repository = {
     },
 
     /**
-     * Mock renewal — the paywall's "Renew" button. Deliberately bypasses
-     * `assertWritable` (a lapsed account must be able to pay). Phase 13 replaces
-     * this with Paystack + a signature-verified webhook that writes the same row.
+     * Annual renewal across Basic (₦3,000), Standard (₦5,000), and Premium (₦10,000),
+     * payable via Paystack or redeemed using DOIK POINT.
      */
-    async renew() {
+    async renew(options?: { useDoikCoins?: boolean; planKey?: PlanKey }) {
       await sleep();
       await hydrate();
       const businessId = requireBusinessId();
       const database = requireDb();
-
+      const config = adminConfigFor(database);
       const current = subscriptionFor(businessId);
+      const targetPlan: PlanKey = options?.planKey ?? resolvePlanKey(current);
+      const requiredPoints =
+        targetPlan === 'basic'
+          ? config.coinRedemptionThreshold ?? config.basicPriceNgn ?? 3000
+          : planPriceNgn(targetPlan, config);
+
+      const bIndex = database.businesses.findIndex((b) => b.id === businessId);
+      if (bIndex >= 0) {
+        const bProfile = database.businesses[bIndex];
+        let currentCoins = bProfile.doikCoins;
+        if (currentCoins === undefined) {
+          const subscribedCount = database.referrals.filter(
+            (r) => r.referrerBusinessId === businessId && r.status === 'subscribed',
+          ).length;
+          currentCoins = subscribedCount * config.referralBonusCoins;
+        }
+
+        if (options?.useDoikCoins) {
+          if (currentCoins < requiredPoints) {
+            throw new RepositoryError(
+              'unknown',
+              `You need at least ${requiredPoints.toLocaleString()} DOIK POINT to redeem the ${PLAN_NAMES[targetPlan]} annual renewal. Your current balance is ${currentCoins.toLocaleString()} DOIK POINT.`,
+            );
+          }
+          database.businesses[bIndex] = {
+            ...bProfile,
+            doikCoins: currentCoins - requiredPoints,
+            updatedAt: nowISO(),
+          };
+        }
+      }
+
       const renewed: Subscription = {
         ...current,
         status: 'active',
-        planName: current.planName || 'MVP Regular',
-        currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+        planKey: targetPlan,
+        planName: `${PLAN_NAMES[targetPlan]} Annual`,
+        currentPeriodEnd: new Date(Date.now() + config.subscriptionDays * 86_400_000).toISOString(),
       };
 
       const index = database.subscriptions.findIndex((row) => row.businessId === businessId);
       if (index >= 0) database.subscriptions[index] = renewed;
       else database.subscriptions.push(renewed);
+
+      creditReferrerIfTrial(database, businessId);
 
       await persistDb();
       return renewed;
@@ -1573,6 +2080,810 @@ export const mockRepository: Repository = {
       database.communityInvites.unshift(created);
       await persistDb();
       return created;
+    },
+  },
+
+  system: {
+    async getConfig() {
+      await hydrate();
+      const database = requireDb();
+      return adminConfigFor(database);
+    },
+
+    async listPromos() {
+      await hydrate();
+      const database = requireDb();
+      return promoSlidesFor(database)
+        .filter((s) => s.active)
+        .sort((a, b) => a.order - b.order);
+    },
+
+    async listSupportContacts() {
+      await hydrate();
+      const database = requireDb();
+      return (database.adminUsers ?? []).filter((u) => u.active && u.showOnSupport);
+    },
+  },
+
+  catalog: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      return seedStyleCatalog(database)
+        .filter((item) => item.businessId === businessId)
+        .sort((a, b) => {
+          const featDiff = (b.featured ? 1 : 0) - (a.featured ? 1 : 0);
+          return featDiff !== 0 ? featDiff : b.createdAt.localeCompare(a.createdAt);
+        });
+    },
+
+    async create(input: NewStyleCatalogItem) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      const items = seedStyleCatalog(database);
+      const now = nowISO();
+      const created: StyleCatalogItem = {
+        ...input,
+        id: uid('sty'),
+        businessId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      items.unshift(created);
+      database.styleCatalog = items;
+      await persistDb();
+      return created;
+    },
+
+    async update(id: string, patch: Partial<StyleCatalogItem>) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      const items = seedStyleCatalog(database);
+      const index = items.findIndex((item) => item.id === id && item.businessId === businessId);
+      if (index < 0) throw new RepositoryError('not_found');
+      const updated: StyleCatalogItem = {
+        ...items[index],
+        ...patch,
+        id,
+        businessId,
+        updatedAt: nowISO(),
+      };
+      items[index] = updated;
+      database.styleCatalog = items;
+      await persistDb();
+      return updated;
+    },
+
+    async remove(id: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      const items = seedStyleCatalog(database);
+      const before = items.length;
+      database.styleCatalog = items.filter(
+        (item) => !(item.id === id && item.businessId === businessId),
+      );
+      if (database.styleCatalog.length === before) throw new RepositoryError('not_found');
+      await persistDb();
+    },
+  },
+
+  marketer: {
+    async getProfile() {
+      await hydrate();
+      const marketerId = requireMarketerId();
+      const database = requireDb();
+      const found = (database.marketers ?? []).find((m) => m.id === marketerId);
+      if (!found) throw new RepositoryError('not_found');
+      return found;
+    },
+
+    async updateProfile(patch: Partial<MarketerProfile>) {
+      await sleep();
+      await hydrate();
+      const marketerId = requireMarketerId();
+      const database = requireDb();
+      database.marketers = database.marketers ?? [];
+      const index = database.marketers.findIndex((m) => m.id === marketerId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const updated: MarketerProfile = {
+        ...database.marketers[index],
+        ...patch,
+        id: marketerId,
+        userId: database.marketers[index].userId,
+        referralCode: database.marketers[index].referralCode,
+        doikPoints: database.marketers[index].doikPoints,
+        updatedAt: nowISO(),
+      };
+      database.marketers[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async listReferrals() {
+      await hydrate();
+      const marketerId = requireMarketerId();
+      const database = requireDb();
+      return database.referrals
+        .filter((r) => r.referrerMarketerId === marketerId || r.referrerBusinessId === marketerId)
+        .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
+    },
+
+    async listPayouts() {
+      await hydrate();
+      const marketerId = requireMarketerId();
+      const database = requireDb();
+      return (database.payoutRequests ?? [])
+        .filter((p) => p.marketerId === marketerId)
+        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+    },
+
+    async requestPayout(input: NewPayoutRequest) {
+      await sleep();
+      await hydrate();
+      const marketerId = requireMarketerId();
+      const database = requireDb();
+      const config = adminConfigFor(database);
+      database.marketers = database.marketers ?? [];
+      database.payoutRequests = database.payoutRequests ?? [];
+
+      const mIndex = database.marketers.findIndex((m) => m.id === marketerId);
+      if (mIndex < 0) throw new RepositoryError('not_found');
+      const marketer = database.marketers[mIndex];
+      const minPts = config.minPayoutPoints ?? 2000;
+      const pts = Math.floor(Number(input.pointsRequested) || 0);
+
+      if (pts < minPts) {
+        throw new RepositoryError(
+          'unknown',
+          `Minimum payout is ${minPts.toLocaleString()} DOIK POINT.`,
+        );
+      }
+      if (pts > marketer.doikPoints) {
+        throw new RepositoryError(
+          'unknown',
+          `Insufficient balance. You have ${marketer.doikPoints.toLocaleString()} DOIK POINT available.`,
+        );
+      }
+
+      const created: PayoutRequest = {
+        id: uid('pay'),
+        marketerId: marketer.id,
+        marketerName: marketer.fullName,
+        marketerEmail: marketer.email,
+        pointsRequested: pts,
+        amountNgn: pts,
+        bankName: input.bankName.trim(),
+        accountNumber: input.accountNumber.trim(),
+        accountName: input.accountName.trim(),
+        cryptoWalletAddress: input.cryptoWalletAddress?.trim() || undefined,
+        status: 'pending',
+        note: input.note?.trim() || undefined,
+        requestedAt: nowISO(),
+      };
+
+      database.marketers[mIndex] = {
+        ...marketer,
+        doikPoints: marketer.doikPoints - pts,
+        bankName: created.bankName,
+        accountNumber: created.accountNumber,
+        accountName: created.accountName,
+        cryptoWalletAddress: created.cryptoWalletAddress ?? marketer.cryptoWalletAddress,
+        updatedAt: nowISO(),
+      };
+      database.payoutRequests.unshift(created);
+      await persistDb();
+      return created;
+    },
+  },
+
+  staff: {
+    async list() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      return (database.staffMembers ?? [])
+        .filter((s) => s.businessId === businessId)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    },
+
+    async create(input: NewStaffMember) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      const config = adminConfigFor(database);
+
+      const sub = subscriptionFor(businessId);
+      if (resolvePlanKey(sub) !== 'premium') {
+        throw new RepositoryError(
+          'unknown',
+          'Multi-user staff accounts require the Premium Annual plan.',
+        );
+      }
+      if (session?.staffRole && session.staffRole !== 'owner') {
+        throw new RepositoryError('read_only', 'Only the studio owner can add staff accounts.');
+      }
+
+      database.staffMembers = database.staffMembers ?? [];
+      const activeSeats = database.staffMembers.filter((s) => s.businessId === businessId && s.active).length;
+      const maxSeats = config.maxStaffSeats ?? 5;
+      if (activeSeats >= maxSeats) {
+        throw new RepositoryError(
+          'unknown',
+          `Your studio already uses all ${maxSeats} staff seats. Deactivate or remove one first.`,
+        );
+      }
+
+      const email = input.email.trim().toLowerCase();
+      if (database.credentials.some((c) => c.email.toLowerCase() === email)) {
+        throw new RepositoryError('email_taken');
+      }
+
+      const userId = uid('usr_stf');
+      const fullName = input.fullName.trim();
+      database.credentials.push({
+        userId,
+        email,
+        password: input.password,
+        fullName,
+        role: 'staff',
+      });
+
+      const created: StaffMember = {
+        id: uid('stf'),
+        businessId,
+        userId,
+        fullName,
+        email,
+        phoneNumber: input.phoneNumber?.trim() || undefined,
+        role: input.role,
+        active: true,
+        createdAt: nowISO(),
+        updatedAt: nowISO(),
+      };
+      database.staffMembers.push(created);
+      await persistDb();
+      return created;
+    },
+
+    async updateRole(staffId: string, role: StaffRole) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      if (session?.staffRole && session.staffRole !== 'owner') {
+        throw new RepositoryError('read_only', 'Only the studio owner can change staff roles.');
+      }
+      database.staffMembers = database.staffMembers ?? [];
+      const index = database.staffMembers.findIndex(
+        (s) => s.id === staffId && s.businessId === businessId,
+      );
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const updated: StaffMember = {
+        ...database.staffMembers[index],
+        role,
+        updatedAt: nowISO(),
+      };
+      database.staffMembers[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async toggleActive(staffId: string, active: boolean) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      if (session?.staffRole && session.staffRole !== 'owner') {
+        throw new RepositoryError('read_only', 'Only the studio owner can update staff access.');
+      }
+      database.staffMembers = database.staffMembers ?? [];
+      const index = database.staffMembers.findIndex(
+        (s) => s.id === staffId && s.businessId === businessId,
+      );
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const updated: StaffMember = {
+        ...database.staffMembers[index],
+        active,
+        updatedAt: nowISO(),
+      };
+      database.staffMembers[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async remove(staffId: string) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      assertWritable(businessId);
+      const database = requireDb();
+      if (session?.staffRole && session.staffRole !== 'owner') {
+        throw new RepositoryError('read_only', 'Only the studio owner can remove staff accounts.');
+      }
+      database.staffMembers = database.staffMembers ?? [];
+      const found = database.staffMembers.find(
+        (s) => s.id === staffId && s.businessId === businessId,
+      );
+      if (!found) throw new RepositoryError('not_found');
+
+      database.staffMembers = database.staffMembers.filter((s) => s.id !== staffId);
+      database.credentials = database.credentials.filter((c) => c.userId !== found.userId);
+      await persistDb();
+    },
+  },
+
+  admin: {
+    async listTailors() {
+      await hydrate();
+      assertAdminOrSupport();
+      const database = requireDb();
+      const config = adminConfigFor(database);
+      return database.businesses.map((b) => {
+        const sub = database.subscriptions.find((s) => s.businessId === b.id);
+        const refCount = database.referrals.filter(
+          (r) => r.referrerBusinessId === b.id && r.status === 'subscribed',
+        ).length;
+        const doikCoins = b.doikCoins ?? refCount * config.referralBonusCoins;
+        return {
+          ...b,
+          doikCoins,
+          subscription: sub,
+          referralCount: refCount,
+        };
+      });
+    },
+
+    async resetTailorPassword(userId: string, newPassword: string) {
+      await sleep();
+      await hydrate();
+      assertAdminOrSupport();
+      const database = requireDb();
+      const cred = database.credentials.find((c) => c.userId === userId);
+      if (!cred) throw new RepositoryError('not_found');
+      cred.password = newPassword;
+      await persistDb();
+    },
+
+    async updateTailorCoins(businessId: string, coins: number) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      const index = database.businesses.findIndex((b) => b.id === businessId);
+      if (index < 0) throw new RepositoryError('not_found');
+      const updated = {
+        ...database.businesses[index],
+        doikCoins: Math.max(0, coins),
+        updatedAt: nowISO(),
+      };
+      database.businesses[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async updateTailorSubscription(
+      businessId: string,
+      input: { status?: SubscriptionStatus; addDays?: number; planKey?: PlanKey },
+    ) {
+      await sleep();
+      await hydrate();
+      assertAdminOrSupport();
+      const database = requireDb();
+      const current = subscriptionFor(businessId);
+      const nextPlanKey = input.planKey ?? resolvePlanKey(current);
+      const baseTime =
+        current.currentPeriodEnd && new Date(current.currentPeriodEnd).getTime() > Date.now()
+          ? new Date(current.currentPeriodEnd).getTime()
+          : Date.now();
+      const nextPeriodEnd = input.addDays
+        ? new Date(baseTime + input.addDays * 86_400_000).toISOString()
+        : current.currentPeriodEnd;
+      const nextStatus = input.status ?? current.status;
+
+      const updated: Subscription = {
+        ...current,
+        status: nextStatus,
+        planKey: nextPlanKey,
+        planName: `${PLAN_NAMES[nextPlanKey]} Annual`,
+        currentPeriodEnd: nextPeriodEnd,
+      };
+      const index = database.subscriptions.findIndex((s) => s.businessId === businessId);
+      if (index >= 0) database.subscriptions[index] = updated;
+      else database.subscriptions.push(updated);
+
+      if (nextStatus === 'active') {
+        creditReferrerIfTrial(database, businessId);
+      }
+
+      await persistDb();
+      return updated;
+    },
+
+    async listMarketers() {
+      await hydrate();
+      assertAdminOrSupport();
+      const database = requireDb();
+      const marketers = database.marketers ?? [];
+      const payouts = database.payoutRequests ?? [];
+      return marketers.map((m) => {
+        const refs = database.referrals.filter(
+          (r) => r.referrerMarketerId === m.id || r.referrerBusinessId === m.id,
+        );
+        const subscribedCount = refs.filter((r) => r.status === 'subscribed').length;
+        const pendingPayoutNgn = payouts
+          .filter((p) => p.marketerId === m.id && (p.status === 'pending' || p.status === 'approved'))
+          .reduce((sum, p) => sum + p.amountNgn, 0);
+        return {
+          ...m,
+          referralCount: refs.length,
+          subscribedCount,
+          pendingPayoutNgn,
+        };
+      });
+    },
+
+    async updateMarketerPoints(marketerId: string, points: number) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.marketers = database.marketers ?? [];
+      const index = database.marketers.findIndex((m) => m.id === marketerId);
+      if (index < 0) throw new RepositoryError('not_found');
+      const updated: MarketerProfile = {
+        ...database.marketers[index],
+        doikPoints: Math.max(0, Math.floor(points)),
+        updatedAt: nowISO(),
+      };
+      database.marketers[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async listPayouts() {
+      await hydrate();
+      assertAdminOrSupport();
+      const database = requireDb();
+      return [...(database.payoutRequests ?? [])].sort((a, b) =>
+        b.requestedAt.localeCompare(a.requestedAt),
+      );
+    },
+
+    async processPayout(
+      payoutId: string,
+      input: { status: PayoutStatus; viaPaystack?: boolean; note?: string },
+    ) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.payoutRequests = database.payoutRequests ?? [];
+      database.marketers = database.marketers ?? [];
+
+      const index = database.payoutRequests.findIndex((p) => p.id === payoutId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const existing = database.payoutRequests[index];
+      // Refund points if moving from an active request into rejected for the first time
+      if (
+        input.status === 'rejected' &&
+        (existing.status === 'pending' || existing.status === 'approved')
+      ) {
+        const mIndex = database.marketers.findIndex((m) => m.id === existing.marketerId);
+        if (mIndex >= 0) {
+          database.marketers[mIndex] = {
+            ...database.marketers[mIndex],
+            doikPoints: database.marketers[mIndex].doikPoints + existing.pointsRequested,
+            updatedAt: nowISO(),
+          };
+        }
+      }
+
+      const paystackRef =
+        input.status === 'paid' && input.viaPaystack
+          ? existing.paystackReference || `PSK-TRF-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+          : existing.paystackReference;
+
+      const updated: PayoutRequest = {
+        ...existing,
+        status: input.status,
+        paystackReference: paystackRef,
+        note: input.note ?? existing.note,
+        processedAt: input.status === 'paid' || input.status === 'rejected' ? nowISO() : existing.processedAt,
+      };
+      database.payoutRequests[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async saveGlobalCategory(category: Category) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      const index = database.categories.findIndex((c) => c.id === category.id);
+      const saved: Category = {
+        ...category,
+        businessId: null,
+      };
+      if (index >= 0) database.categories[index] = saved;
+      else database.categories.push(saved);
+      await persistDb();
+      return saved;
+    },
+
+    async deleteGlobalCategory(categoryId: string) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.categories = database.categories.filter((c) => c.id !== categoryId);
+      await persistDb();
+    },
+
+    async getConfig() {
+      await hydrate();
+      const database = requireDb();
+      return adminConfigFor(database);
+    },
+
+    async saveConfig(patch: Partial<AdminConfig>) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      const current = adminConfigFor(database);
+      const basicPriceNgn = patch.basicPriceNgn ?? patch.subscriptionPriceNgn ?? current.basicPriceNgn;
+      const updated: AdminConfig = {
+        ...current,
+        ...patch,
+        basicPriceNgn,
+        subscriptionPriceNgn: patch.subscriptionPriceNgn ?? basicPriceNgn,
+        updatedAt: nowISO(),
+      };
+      database.adminConfig = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async listPromos() {
+      await hydrate();
+      const database = requireDb();
+      return [...promoSlidesFor(database)].sort((a, b) => a.order - b.order);
+    },
+
+    async savePromo(slide: PromoSlide) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      const slides = promoSlidesFor(database);
+      const index = slides.findIndex((s) => s.id === slide.id);
+      if (index >= 0) slides[index] = slide;
+      else slides.push(slide);
+      database.promoSlides = slides;
+      await persistDb();
+      return slide;
+    },
+
+    async deletePromo(id: string) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.promoSlides = promoSlidesFor(database).filter((s) => s.id !== id);
+      await persistDb();
+    },
+
+    async listDefaultWhatsAppTemplates() {
+      await hydrate();
+      const database = requireDb();
+      return [...defaultWhatsAppTemplatesFor(database)];
+    },
+
+    async saveDefaultWhatsAppTemplate(key: WhatsAppTemplate['key'], body: string) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      const templates = defaultWhatsAppTemplatesFor(database);
+      const index = templates.findIndex((t) => t.key === key);
+      if (index >= 0) {
+        templates[index] = { ...templates[index], body };
+        database.defaultWhatsAppTemplates = templates;
+        await persistDb();
+      }
+    },
+
+    async listAdminUsers() {
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      return [...(database.adminUsers ?? [])].sort((a, b) => {
+        if (a.isPrimary) return -1;
+        if (b.isPrimary) return 1;
+        return a.createdAt.localeCompare(b.createdAt);
+      });
+    },
+
+    async createAdminUser(input: NewAdminUser) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+
+      const fullName = input.fullName.trim();
+      const email = input.email.trim().toLowerCase();
+      if (!fullName) {
+        throw new RepositoryError('unknown', 'Please enter a full name.');
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        throw new RepositoryError('unknown', 'Please enter a valid email address.');
+      }
+      if (input.password.length < 6) {
+        throw new RepositoryError('unknown', 'Password must be at least 6 characters.');
+      }
+      if (
+        email === 'admin@dioks.app' ||
+        database.credentials.some((c) => c.email.toLowerCase() === email) ||
+        (database.adminUsers ?? []).some((u) => u.email.toLowerCase() === email)
+      ) {
+        throw new RepositoryError('email_taken', 'An account with this email already exists.');
+      }
+
+      const role: AdminRole = input.role === 'admin' ? 'admin' : 'support';
+      const userId = uid('usr');
+      database.credentials.push({
+        userId,
+        email,
+        password: input.password,
+        fullName,
+        role,
+      });
+
+      database.adminUsers = database.adminUsers ?? [];
+      const created: AdminUser = {
+        id: uid('adm'),
+        userId,
+        fullName,
+        email,
+        role,
+        active: true,
+        whatsappNumber: input.whatsappNumber?.trim(),
+        showOnSupport: input.showOnSupport ?? (role === 'support'),
+        roleTitle: input.roleTitle?.trim() || (role === 'support' ? 'Support Specialist' : 'System Admin'),
+        createdAt: nowISO(),
+        updatedAt: nowISO(),
+      };
+      database.adminUsers.push(created);
+      await persistDb();
+      return created;
+    },
+
+    async updateAdminUser(adminUserId: string, patch: Partial<AdminUser>) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.adminUsers = database.adminUsers ?? [];
+      const index = database.adminUsers.findIndex((u) => u.id === adminUserId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const target = database.adminUsers[index];
+      const updated: AdminUser = {
+        ...target,
+        ...patch,
+        updatedAt: nowISO(),
+      };
+      database.adminUsers[index] = updated;
+
+      if (patch.email || patch.fullName || patch.role) {
+        const cred = database.credentials.find((c) => c.userId === target.userId);
+        if (cred) {
+          if (patch.email) cred.email = patch.email.trim().toLowerCase();
+          if (patch.fullName) cred.fullName = patch.fullName.trim();
+          if (patch.role) cred.role = patch.role;
+        }
+      }
+
+      await persistDb();
+      return updated;
+    },
+
+    async updateAdminUserRole(adminUserId: string, role: AdminRole) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.adminUsers = database.adminUsers ?? [];
+      const index = database.adminUsers.findIndex((u) => u.id === adminUserId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const target = database.adminUsers[index];
+      if (target.isPrimary || target.userId === 'usr_admin') {
+        throw new RepositoryError('read_only', 'The primary system admin role cannot be changed.');
+      }
+      if (session?.userId && target.userId === session.userId) {
+        throw new RepositoryError('read_only', 'You cannot change your own active role.');
+      }
+
+      const nextRole: AdminRole = role === 'admin' ? 'admin' : 'support';
+      const updated: AdminUser = {
+        ...target,
+        role: nextRole,
+        updatedAt: nowISO(),
+      };
+      database.adminUsers[index] = updated;
+
+      const cred = database.credentials.find((c) => c.userId === target.userId);
+      if (cred) cred.role = nextRole;
+
+      await persistDb();
+      return updated;
+    },
+
+    async toggleAdminUserActive(adminUserId: string, active: boolean) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.adminUsers = database.adminUsers ?? [];
+      const index = database.adminUsers.findIndex((u) => u.id === adminUserId);
+      if (index < 0) throw new RepositoryError('not_found');
+
+      const target = database.adminUsers[index];
+      if (target.isPrimary || target.userId === 'usr_admin') {
+        throw new RepositoryError('read_only', 'The primary system admin account cannot be paused.');
+      }
+      if (session?.userId && target.userId === session.userId) {
+        throw new RepositoryError('read_only', 'You cannot pause your own signed-in account.');
+      }
+
+      const updated: AdminUser = {
+        ...target,
+        active,
+        updatedAt: nowISO(),
+      };
+      database.adminUsers[index] = updated;
+      await persistDb();
+      return updated;
+    },
+
+    async removeAdminUser(adminUserId: string) {
+      await sleep();
+      await hydrate();
+      assertFullAdmin();
+      const database = requireDb();
+      database.adminUsers = database.adminUsers ?? [];
+      const target = database.adminUsers.find((u) => u.id === adminUserId);
+      if (!target) throw new RepositoryError('not_found');
+      if (target.isPrimary || target.userId === 'usr_admin') {
+        throw new RepositoryError('read_only', 'The primary system admin account cannot be removed.');
+      }
+      if (session?.userId && target.userId === session.userId) {
+        throw new RepositoryError('read_only', 'You cannot remove your own signed-in account.');
+      }
+
+      database.adminUsers = database.adminUsers.filter((u) => u.id !== adminUserId);
+      database.credentials = database.credentials.filter((c) => c.userId !== target.userId);
+      await persistDb();
     },
   },
 };

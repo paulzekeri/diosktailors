@@ -32,8 +32,12 @@ export const projectFormSchema = z.object({
     .min(1, 'Choose a due date')
     .refine((value) => ISO_DATE.test(value), { error: 'Use the date picker' })
     .refine((value) => isRealISODate(value), { error: 'That date does not exist' }),
+  quantity: z.string().trim(),
+  unitPrice: z.string().trim(),
   amountCharged: z.string().trim(),
   depositPaid: z.string().trim(),
+  assignedStaffId: z.string().trim().optional(),
+  assignedStaffName: z.string().trim().optional(),
   description: z.string().trim().max(TEXT_MAX, `Keep the description under ${TEXT_MAX} characters`),
   instructions: z.string().trim().max(TEXT_MAX, `Keep the instructions under ${TEXT_MAX} characters`),
   notes: z.string().trim().max(TEXT_MAX, `Keep notes under ${TEXT_MAX} characters`),
@@ -50,6 +54,8 @@ export type ProjectFormValues = z.input<typeof projectFormSchema> & {
 };
 
 export type ValidProjectForm = z.output<typeof projectFormSchema> & {
+  parsedQuantity: number;
+  parsedUnitPrice?: number;
   parsedAmountCharged?: number;
   parsedDepositPaid?: number;
   parsedInitialPayments?: Array<{ amount: number; entryDate: string; notes?: string }>;
@@ -60,8 +66,12 @@ export const EMPTY_PROJECT_FORM: ProjectFormValues = {
   orderReceivedAt: '',
   proposedStartAt: '',
   expectedDeliveryAt: '',
+  quantity: '1',
+  unitPrice: '',
   amountCharged: '',
   depositPaid: '',
+  assignedStaffId: '',
+  assignedStaffName: '',
   description: '',
   instructions: '',
   notes: '',
@@ -77,12 +87,28 @@ export function validateProjectForm(values: ProjectFormValues):
    * The ordering rule spans three fields, so it lives here rather than on any one
    * of them: received ≤ proposed start ≤ due. ISO dates compare correctly as strings.
    */
-  const { orderReceivedAt, proposedStartAt, expectedDeliveryAt, amountCharged, depositPaid } = result.data;
+  const { orderReceivedAt, proposedStartAt, expectedDeliveryAt, quantity, unitPrice, amountCharged, depositPaid } =
+    result.data;
   const errors: FieldErrors = {};
   if (proposedStartAt && proposedStartAt < orderReceivedAt) {
     errors.proposedStartAt = 'Start cannot be before the date received';
   } else if (proposedStartAt && proposedStartAt > expectedDeliveryAt) {
     errors.proposedStartAt = 'Start must be on or before the due date';
+  }
+
+  let parsedQty = 1;
+  if (quantity) {
+    const num = Number(quantity);
+    if (!Number.isInteger(num) || num < 1 || num > 10_000) {
+      errors.quantity = 'Enter a whole number of outfits (1 or more)';
+    } else {
+      parsedQty = num;
+    }
+  }
+
+  const parsedUnitPrice = parseCurrencyInput(unitPrice);
+  if (unitPrice && (parsedUnitPrice === null || Number.isNaN(parsedUnitPrice) || parsedUnitPrice < 0)) {
+    errors.unitPrice = 'Enter a valid Naira unit price';
   }
 
   const parsedCharged = parseCurrencyInput(amountCharged);
@@ -130,16 +156,17 @@ export function validateProjectForm(values: ProjectFormValues):
     }
   });
 
+  const effectiveCharged =
+    parsedCharged && parsedCharged > 0
+      ? parsedCharged
+      : parsedUnitPrice && parsedUnitPrice > 0
+        ? parsedUnitPrice * parsedQty
+        : undefined;
+
   const depositValid = parsedDeposit !== null && !Number.isNaN(parsedDeposit) && parsedDeposit > 0 ? parsedDeposit : 0;
   const totalPaid = depositValid + extraSum;
 
-  if (
-    totalPaid > 0 &&
-    parsedCharged !== null &&
-    !Number.isNaN(parsedCharged) &&
-    parsedCharged > 0 &&
-    totalPaid > parsedCharged
-  ) {
+  if (totalPaid > 0 && effectiveCharged && totalPaid > effectiveCharged) {
     if (extraDrafts.length === 0) {
       errors.depositPaid = 'Part payment cannot be more than the amount charged';
     } else {
@@ -162,7 +189,9 @@ export function validateProjectForm(values: ProjectFormValues):
     success: true,
     data: {
       ...result.data,
-      parsedAmountCharged: parsedCharged && parsedCharged > 0 ? parsedCharged : undefined,
+      parsedQuantity: parsedQty,
+      parsedUnitPrice: parsedUnitPrice && parsedUnitPrice > 0 ? parsedUnitPrice : undefined,
+      parsedAmountCharged: effectiveCharged,
       parsedDepositPaid: depositValid > 0 ? depositValid : undefined,
       parsedInitialPayments: initialPayments.length > 0 ? initialPayments : undefined,
     },
@@ -186,9 +215,13 @@ export function toNewProject(customerId: string, values: ValidProjectForm, categ
     orderReceivedAt: values.orderReceivedAt,
     proposedStartAt: values.proposedStartAt || undefined,
     expectedDeliveryAt: values.expectedDeliveryAt,
+    quantity: values.parsedQuantity,
+    unitPrice: values.parsedUnitPrice,
     amountCharged: values.parsedAmountCharged,
     depositPaid: values.parsedDepositPaid,
     ...(hasMultipleOrExtra ? { initialPayments: values.parsedInitialPayments } : {}),
+    assignedStaffId: values.assignedStaffId?.trim() || undefined,
+    assignedStaffName: values.assignedStaffId?.trim() ? values.assignedStaffName?.trim() || undefined : undefined,
     description: values.description || undefined,
     instructions: values.instructions || undefined,
     notes: values.notes || undefined,
@@ -201,7 +234,11 @@ export function toProjectFormValues(project: {
   orderReceivedAt: string;
   proposedStartAt?: string;
   expectedDeliveryAt: string;
+  quantity?: number;
+  unitPrice?: number;
   amountCharged?: number;
+  assignedStaffId?: string;
+  assignedStaffName?: string;
   description?: string;
   instructions?: string;
   notes?: string;
@@ -211,8 +248,12 @@ export function toProjectFormValues(project: {
     orderReceivedAt: project.orderReceivedAt,
     proposedStartAt: project.proposedStartAt ?? '',
     expectedDeliveryAt: project.expectedDeliveryAt,
+    quantity: project.quantity && project.quantity > 0 ? String(project.quantity) : '1',
+    unitPrice: project.unitPrice && project.unitPrice > 0 ? String(project.unitPrice) : '',
     amountCharged: project.amountCharged && project.amountCharged > 0 ? String(project.amountCharged) : '',
     depositPaid: '',
+    assignedStaffId: project.assignedStaffId ?? '',
+    assignedStaffName: project.assignedStaffName ?? '',
     description: project.description ?? '',
     instructions: project.instructions ?? '',
     notes: project.notes ?? '',

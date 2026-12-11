@@ -74,3 +74,37 @@ export const communityKeys = {
   directory: (query = '') => [...communityKeys.all, 'directory', query] as const,
   invites: () => [...communityKeys.all, 'invites'] as const,
 };
+
+export const systemKeys = {
+  all: ['system'] as const,
+  config: () => [...systemKeys.all, 'config'] as const,
+  promos: () => [...systemKeys.all, 'promos'] as const,
+};
+
+export const adminKeys = {
+  all: ['admin'] as const,
+  tailors: () => [...adminKeys.all, 'tailors'] as const,
+  marketers: () => [...adminKeys.all, 'marketers'] as const,
+  payouts: () => [...adminKeys.all, 'payouts'] as const,
+  config: () => [...adminKeys.all, 'config'] as const,
+  promos: () => [...adminKeys.all, 'promos'] as const,
+  whatsappTemplates: () => [...adminKeys.all, 'whatsapp-templates'] as const,
+  adminUsers: () => [...adminKeys.all, 'admin-users'] as const,
+};
+
+export const catalogKeys = {
+  all: ['catalog'] as const,
+  list: () => [...catalogKeys.all, 'list'] as const,
+};
+
+export const marketerKeys = {
+  all: ['marketer'] as const,
+  profile: () => [...marketerKeys.all, 'profile'] as const,
+  referrals: () => [...marketerKeys.all, 'referrals'] as const,
+  payouts: () => [...marketerKeys.all, 'payouts'] as const,
+};
+
+export const staffKeys = {
+  all: ['staff'] as const,
+  list: () => [...staffKeys.all, 'list'] as const,
+};

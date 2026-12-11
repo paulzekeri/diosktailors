@@ -14,12 +14,14 @@ import {
   CalendarIcon,
   CheckIcon,
   ChevronRightIcon,
+  CommunityIcon,
   CustomersIcon,
   DueIcon,
   HelpIcon,
   MessageCircleIcon,
   PlusIcon,
   ProjectsIcon,
+  UserPlusIcon,
   WalletIcon,
 } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
@@ -34,9 +36,11 @@ import {
   groupReceivablesByCustomer,
   summarizeMonthFinance,
 } from '@/features/finance/summary';
+import { PLAN_NAMES, STAFF_ROLE_META, featureAllowed, staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
 import { useProjects } from '@/features/projects/queries';
 import { useBusiness } from '@/features/settings/queries';
-import { useSubscription } from '@/features/subscription/queries';
+import { useStaffMembers } from '@/features/staff/queries';
+import { usePlanKey, useSubscription } from '@/features/subscription/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { daysLeftLabel, daysUntil, dueLabel, formatLongDate, formatNaira, formatShortDate } from '@/lib/date';
 import { todayInZone } from '@/lib/timeZone';
@@ -48,11 +52,19 @@ const BACKDROP_VARIANT: 'forest' | 'night' =
 export function HomePage() {
   const { session } = useAuth();
   const navigate = useNavigate();
+  const planKey = usePlanKey();
+  const staffRole = session?.staffRole;
+  const canSeeFinance = featureAllowed('income_tracker', planKey, staffRole);
+  const canSeeDebtors = featureAllowed('debtors', planKey, staffRole);
+  const canManageSubscription = staffRoleCanAccessSettingsArea('subscription', staffRole);
+  const isPremiumOwner = planKey === 'premium' && staffRoleCanAccessSettingsArea('staff', staffRole);
+
   const businessQuery = useBusiness();
   const subscriptionQuery = useSubscription();
   const customersQuery = useCustomers('');
   const projectsQuery = useProjects('all');
   const financeQuery = useFinanceEntries();
+  const staffQuery = useStaffMembers(isPremiumOwner);
   const [waItem, setWaItem] = useState<DueItem | null>(null);
 
   const business = businessQuery.data ?? null;
@@ -60,6 +72,7 @@ export function HomePage() {
   const customers = customersQuery.data ?? [];
   const projects = projectsQuery.data ?? [];
   const financeEntries = financeQuery.data ?? [];
+  const staffMembers = staffQuery.data ?? [];
 
   const loading =
     businessQuery.isLoading ||
@@ -142,15 +155,17 @@ export function HomePage() {
     [projects],
   );
 
+  const planTierLabel = `${PLAN_NAMES[planKey]} Plan`;
+
   const subscriptionTitle =
     subscription?.status === 'trialing'
-      ? 'Free trial'
+      ? `${planTierLabel} · Free trial`
       : subscription?.status === 'active'
-        ? 'Subscription active'
+        ? `${planTierLabel} · Active`
         : subscription?.status === 'expired'
-          ? 'Subscription expired'
+          ? `${planTierLabel} · Expired`
           : subscription?.status === 'cancelled'
-            ? 'Subscription cancelled'
+            ? `${planTierLabel} · Cancelled`
             : '';
 
   const subscriptionDetail =
@@ -232,7 +247,7 @@ export function HomePage() {
                     height: 8,
                     borderRadius: radius.full,
                     backgroundColor: colors.danger,
-                    border: '1.5px solid #16301B',
+                    border: '1.5px solid #102118',
                   }}
                 />
               ) : null}
@@ -277,7 +292,7 @@ export function HomePage() {
           </div>
         </div>
 
-        {subscription ? (
+        {subscription && canManageSubscription ? (
           <Card
             style={{ paddingTop: spacing.md, paddingBottom: spacing.md, backgroundColor: badgeTone.bg, borderColor: badgeTone.bg }}
             texture
@@ -346,7 +361,7 @@ export function HomePage() {
           </Card>
         ) : null}
 
-        {!loading && !error && customerDebtors.length > 0 ? (
+        {!loading && !error && canSeeDebtors && customerDebtors.length > 0 ? (
           <Card
             accent={deliveredDebtorPeople > 0 ? 'danger' : 'gold'}
             onPress={() => navigate('/debtors')}
@@ -460,107 +475,237 @@ export function HomePage() {
               ))}
             </div>
 
-            <Card
-              style={{ gap: spacing.sm }}
-              accent={monthFinance.verdict === 'loss' ? 'danger' : monthFinance.verdict === 'profit' ? 'primary' : undefined}
-              onPress={() => navigate('/income')}
-              accessibilityLabel={`Open income and expenses tracker for ${formatMonthHeading(thisMonthKey)}`}
-            >
-              <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
-                  <WalletIcon size={16} color={colors.primary} />
-                  <AppText variant="label">{formatMonthHeading(thisMonthKey)} cashbook</AppText>
+            {canSeeFinance ? (
+              <Card
+                style={{ gap: spacing.sm }}
+                accent={monthFinance.verdict === 'loss' ? 'danger' : monthFinance.verdict === 'profit' ? 'primary' : undefined}
+                onPress={() => navigate('/income')}
+                accessibilityLabel={`Open income and expenses tracker for ${formatMonthHeading(thisMonthKey)}`}
+              >
+                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <WalletIcon size={16} color={colors.primary} />
+                    <AppText variant="label">{formatMonthHeading(thisMonthKey)} cashbook</AppText>
+                  </div>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                      Income tracker
+                    </AppText>
+                    <ChevronRightIcon size={14} color={colors.primary} />
+                  </span>
                 </div>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
-                  <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                    Income tracker
-                  </AppText>
-                  <ChevronRightIcon size={14} color={colors.primary} />
-                </span>
-              </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: spacing.sm }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <AppText variant="caption" color={colors.inkMuted}>
-                    Income
-                  </AppText>
-                  <AppText variant="label" weight="bold" tabular color={colors.primary}>
-                    {formatNaira(monthFinance.totalIncome)}
-                  </AppText>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: spacing.sm }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <AppText variant="caption" color={colors.inkMuted}>
+                      Income
+                    </AppText>
+                    <AppText variant="label" weight="bold" tabular color={colors.primary}>
+                      {formatNaira(monthFinance.totalIncome)}
+                    </AppText>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <AppText variant="caption" color={colors.inkMuted}>
+                      Expenses
+                    </AppText>
+                    <AppText variant="label" weight="bold" tabular color={colors.danger}>
+                      {formatNaira(monthFinance.totalExpenses)}
+                    </AppText>
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                    <AppText variant="caption" color={colors.inkMuted}>
+                      {monthFinance.verdict === 'loss' ? 'Net loss' : 'Net profit'}
+                    </AppText>
+                    <AppText
+                      variant="label"
+                      weight="bold"
+                      tabular
+                      color={monthFinance.verdict === 'loss' ? colors.danger : colors.primary}
+                    >
+                      {monthFinance.netProfit > 0 ? '+' : monthFinance.netProfit < 0 ? '-' : ''}
+                      {formatNaira(Math.abs(monthFinance.netProfit))}
+                    </AppText>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <AppText variant="caption" color={colors.inkMuted}>
-                    Expenses
-                  </AppText>
-                  <AppText variant="label" weight="bold" tabular color={colors.danger}>
-                    {formatNaira(monthFinance.totalExpenses)}
-                  </AppText>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  <AppText variant="caption" color={colors.inkMuted}>
-                    {monthFinance.verdict === 'loss' ? 'Net loss' : 'Net profit'}
-                  </AppText>
-                  <AppText
-                    variant="label"
-                    weight="bold"
-                    tabular
-                    color={monthFinance.verdict === 'loss' ? colors.danger : colors.primary}
-                  >
-                    {monthFinance.netProfit > 0 ? '+' : monthFinance.netProfit < 0 ? '-' : ''}
-                    {formatNaira(Math.abs(monthFinance.netProfit))}
-                  </AppText>
-                </div>
-              </div>
 
-              {receivables.totalReceivable > 0 ? (
-                <AppText variant="caption" color={receivables.debtors.length > 0 ? colors.danger : colors.warning} tabular>
-                  {formatNaira(receivables.totalReceivable)} in unpaid customer balances across {receivables.items.length}{' '}
-                  {receivables.items.length === 1 ? 'job' : 'jobs'}
-                  {receivables.debtors.length > 0
-                    ? ` (${receivables.debtors.length} ${receivables.debtors.length === 1 ? 'debtor' : 'debtors'})`
-                    : ''}
+                {receivables.totalReceivable > 0 ? (
+                  <AppText variant="caption" color={receivables.debtors.length > 0 ? colors.danger : colors.warning} tabular>
+                    {formatNaira(receivables.totalReceivable)} in unpaid customer balances across {receivables.items.length}{' '}
+                    {receivables.items.length === 1 ? 'job' : 'jobs'}
+                    {receivables.debtors.length > 0
+                      ? ` (${receivables.debtors.length} ${receivables.debtors.length === 1 ? 'debtor' : 'debtors'})`
+                      : ''}
+                  </AppText>
+                ) : null}
+              </Card>
+            ) : staffRole !== 'tailor' ? (
+              <Card
+                tone="brand"
+                style={{ gap: spacing.xs }}
+                onPress={() => navigate('/settings/subscription')}
+                accessibilityLabel="Upgrade to Standard for studio income tracker and debtors overview"
+              >
+                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <WalletIcon size={16} color={colors.primary} />
+                    <AppText variant="label">Studio cashbook · Standard</AppText>
+                  </div>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                      Upgrade
+                    </AppText>
+                    <ChevronRightIcon size={14} color={colors.primary} />
+                  </span>
+                </div>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Record amount charged, payments, expenses &amp; profit inside each individual Job on Basic. Upgrade to Standard (₦5,000/yr) for monthly cashbook &amp; Debtors.
                 </AppText>
-              ) : null}
-            </Card>
+              </Card>
+            ) : null}
+
+            {isPremiumOwner ? (
+              <Card
+                style={{ gap: spacing.sm }}
+                onPress={() => navigate('/settings/staff')}
+                accessibilityLabel={`Studio team: ${staffMembers.length} staff accounts created`}
+              >
+                <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }}>
+                  <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
+                    <UserPlusIcon size={16} color={colors.primary} />
+                    <AppText variant="label">Studio team</AppText>
+                    <AppText variant="caption" tabular color={colors.inkMuted}>
+                      · {staffMembers.length}/5 seats
+                    </AppText>
+                  </div>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
+                    <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                      Manage
+                    </AppText>
+                    <ChevronRightIcon size={14} color={colors.primary} />
+                  </span>
+                </div>
+
+                {staffMembers.length === 0 ? (
+                  <AppText variant="caption" color={colors.inkMuted}>
+                    Create up to 5 staff accounts (Tailor or Secretary) and assign jobs from each project.
+                  </AppText>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+                    {staffMembers.map((member, index) => {
+                      const assignedCount = projects.filter(
+                        (p) => p.assignedStaffId === member.id && (p.status === 'pending' || p.status === 'in_progress'),
+                      ).length;
+                      const roleMeta = STAFF_ROLE_META[member.role];
+                      return (
+                        <div
+                          key={member.id}
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: spacing.sm,
+                            paddingTop: index > 0 ? spacing.xs : 0,
+                            borderTop: index > 0 ? `1px solid ${colors.hairline}` : 'none',
+                          }}
+                        >
+                          <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 }}>
+                            <Avatar name={member.fullName} size="sm" />
+                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                              <AppText variant="label" numberOfLines={1}>
+                                {member.fullName}
+                              </AppText>
+                              <AppText variant="caption" color={colors.inkMuted} numberOfLines={1}>
+                                {roleMeta.badge} · {member.email}
+                              </AppText>
+                            </div>
+                          </div>
+                          <AppText
+                            variant="caption"
+                            weight="semiBold"
+                            tabular
+                            color={!member.active ? colors.danger : assignedCount > 0 ? colors.primary : colors.inkMuted}
+                            style={{ flexShrink: 0 }}
+                          >
+                            {!member.active
+                              ? 'Paused'
+                              : assignedCount > 0
+                                ? `${assignedCount} ${assignedCount === 1 ? 'job' : 'jobs'}`
+                                : 'Active'}
+                          </AppText>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </Card>
+            ) : null}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
               <AppText variant="h3" color={onCanvas.strong}>
                 Quick actions
               </AppText>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: spacing.xs }}>
-                {[
-                  {
-                    label: 'Add customer',
-                    icon: <PlusIcon size={18} color={colors.primary} />,
-                    onPress: () => navigate('/customers/new'),
-                  },
-                  {
-                    label: customerDebtors.length > 0 ? `Debtors (${customerDebtors.length})` : 'Debtors',
-                    icon: (
-                      <AlertTriangleIcon
-                        size={18}
-                        color={
-                          deliveredDebtorPeople > 0
-                            ? colors.danger
-                            : customerDebtors.length > 0
-                              ? colors.warning
-                              : colors.primary
-                        }
-                      />
-                    ),
-                    onPress: () => navigate('/debtors'),
-                  },
-                  {
-                    label: 'Projects',
-                    icon: <ProjectsIcon size={18} color={colors.inkMuted} />,
-                    onPress: () => navigate('/projects'),
-                  },
-                  {
-                    label: 'Income',
-                    icon: <WalletIcon size={18} color={colors.primary} />,
-                    onPress: () => navigate('/income'),
-                  },
-                ].map((action) => (
+                {(staffRole === 'tailor'
+                  ? [
+                      {
+                        label: 'Add customer',
+                        icon: <PlusIcon size={18} color={colors.primary} />,
+                        onPress: () => navigate('/customers/new'),
+                      },
+                      {
+                        label: 'Projects',
+                        icon: <ProjectsIcon size={18} color={colors.inkMuted} />,
+                        onPress: () => navigate('/projects'),
+                      },
+                      {
+                        label: 'Due',
+                        icon: <DueIcon size={18} color={colors.primary} />,
+                        onPress: () => navigate('/due'),
+                      },
+                      {
+                        label: 'Community',
+                        icon: <CommunityIcon size={18} color={colors.primaryDeep} />,
+                        onPress: () => navigate('/community'),
+                      },
+                    ]
+                  : [
+                      {
+                        label: 'Add customer',
+                        icon: <PlusIcon size={18} color={colors.primary} />,
+                        onPress: () => navigate('/customers/new'),
+                      },
+                      {
+                        label:
+                          canSeeDebtors && customerDebtors.length > 0
+                            ? `Debtors (${customerDebtors.length})`
+                            : 'Debtors',
+                        icon: (
+                          <AlertTriangleIcon
+                            size={18}
+                            color={
+                              canSeeDebtors && deliveredDebtorPeople > 0
+                                ? colors.danger
+                                : canSeeDebtors && customerDebtors.length > 0
+                                  ? colors.warning
+                                  : colors.primary
+                            }
+                          />
+                        ),
+                        onPress: () => navigate('/debtors'),
+                      },
+                      {
+                        label: 'Projects',
+                        icon: <ProjectsIcon size={18} color={colors.inkMuted} />,
+                        onPress: () => navigate('/projects'),
+                      },
+                      {
+                        label: 'Income',
+                        icon: <WalletIcon size={18} color={colors.primary} />,
+                        onPress: () => navigate('/income'),
+                      },
+                    ]
+                ).map((action) => (
                   <button
                     key={action.label}
                     type="button"

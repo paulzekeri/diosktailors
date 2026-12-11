@@ -27,17 +27,46 @@ export const FIELD_GROUPS: ReadonlyArray<{ group: FieldGroup; label: string }> =
 ];
 
 export interface FieldSection {
-  group: FieldGroup;
+  group: string;
   label: string;
   fields: CategoryField[];
 }
 
-/** Groups in display order, field order respected, empty groups dropped. */
+/**
+ * Groups fields in display order. Standard Measurement Book categories define
+ * `field.section` (e.g. `A. Length Measurements`), preserving their exact A–G
+ * subsection order; custom garments without `section` fall back to `FIELD_GROUPS`.
+ */
 export function groupFields(fields: CategoryField[]): FieldSection[] {
+  if (fields.length === 0) return [];
+
+  const sorted = [...fields].sort((a, b) => a.order - b.order);
+  const hasExplicitSections = sorted.some((field) => Boolean(field.section));
+
+  if (hasExplicitSections) {
+    const sections: FieldSection[] = [];
+    const byKey = new Map<string, FieldSection>();
+
+    for (const field of sorted) {
+      const label =
+        field.section ??
+        FIELD_GROUPS.find((entry) => entry.group === field.group)?.label ??
+        'Other';
+      let bucket = byKey.get(label);
+      if (!bucket) {
+        bucket = { group: label, label, fields: [] };
+        byKey.set(label, bucket);
+        sections.push(bucket);
+      }
+      bucket.fields.push(field);
+    }
+    return sections;
+  }
+
   return FIELD_GROUPS.map(({ group, label }) => ({
     group,
     label,
-    fields: fields.filter((field) => field.group === group).sort((a, b) => a.order - b.order),
+    fields: sorted.filter((field) => field.group === group),
   })).filter((section) => section.fields.length > 0);
 }
 

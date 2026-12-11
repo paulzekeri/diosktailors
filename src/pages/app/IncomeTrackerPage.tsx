@@ -10,6 +10,7 @@ import { ReadOnlyBanner } from '@/components/ui/ReadOnlyBanner';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
+import { UpgradePromptCard } from '@/components/ui/UpgradePromptCard';
 import {
   ChevronRightIcon,
   DownloadIcon,
@@ -26,6 +27,7 @@ import {
   type FinanceEntryType,
   type FinanceSource,
 } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useCustomers } from '@/features/customers/queries';
 import { ExportStatementSheet } from '@/features/finance/ExportStatementSheet';
 import { FinanceEntrySheet } from '@/features/finance/FinanceEntrySheet';
@@ -41,9 +43,10 @@ import {
   summarizeMonthFinance,
   type ProjectReceivable,
 } from '@/features/finance/summary';
+import { featureAllowed } from '@/features/plans/entitlements';
 import { useProjects } from '@/features/projects/queries';
 import { useBusiness } from '@/features/settings/queries';
-import { useReadOnly } from '@/features/subscription/queries';
+import { usePlanKey, useReadOnly } from '@/features/subscription/queries';
 import { formatNaira, todayISO } from '@/lib/date';
 import { goBack } from '@/lib/navigation';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -52,7 +55,10 @@ type TabKey = 'all' | 'income' | 'expenses';
 
 export function IncomeTrackerPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const planKey = usePlanKey();
   const readOnly = useReadOnly();
+  const staffRole = session?.staffRole;
 
   const entriesQuery = useFinanceEntries();
   const projectsQuery = useProjects('all');
@@ -127,6 +133,29 @@ export function IncomeTrackerPage() {
 
   const error = entriesQuery.isError ? repositoryErrorCopy[toRepositoryError(entriesQuery.error).code] : null;
 
+  if (staffRole === 'tailor') {
+    return (
+      <UpgradePromptCard
+        roleRestricted
+        title="Studio cashbook is restricted"
+        description="Your Tailor staff role focuses on measurements, assigned jobs, and due dates. Contact the studio owner for financial totals."
+        backTo="/home"
+      />
+    );
+  }
+
+  if (!featureAllowed('income_tracker', planKey, staffRole)) {
+    return (
+      <UpgradePromptCard
+        requiredPlan="standard"
+        title="Studio Income Tracker unlocks on Standard"
+        description="See your monthly profit & loss cashbook, studio overhead expenses, and exportable PDF/CSV financial statements on Standard or Premium."
+        extraNote="On Basic, you can still record amount charged, customer payments, outside sewing/weaving expenses, and profit inside each individual Job."
+        backTo="/home"
+      />
+    );
+  }
+
   return (
     <div style={{ position: 'relative', flex: 1, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
       <Screen contentStyle={{ paddingTop: spacing.md, gap: spacing.lg }} bottomPadding={spacing.xxl}>
@@ -183,7 +212,7 @@ export function IncomeTrackerPage() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
-          <AppText variant="h1">Income & expenses</AppText>
+          <AppText variant="h1">Book keeping</AppText>
           <AppText variant="body" color={colors.inkMuted}>
             Daily cashbook, job balances & monthly profit or loss.
           </AppText>

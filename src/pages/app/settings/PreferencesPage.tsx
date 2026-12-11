@@ -10,7 +10,8 @@ import { SettingsSection, type SettingsRow } from '@/components/ui/SettingsSecti
 import { Sheet } from '@/components/ui/Sheet';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
-import { repositoryErrorCopy, toRepositoryError, type Unit } from '@/data';
+import { MoonIcon, SunIcon } from '@/components/ui/icons';
+import { repositoryErrorCopy, toRepositoryError, type ThemeMode, type Unit } from '@/data';
 import {
   useBusiness,
   useBusinessSettings,
@@ -20,11 +21,30 @@ import {
 import { useReadOnly } from '@/features/subscription/queries';
 import { goBack } from '@/lib/navigation';
 import { cancelScheduledReminders, requestNotificationPermission } from '@/lib/notifications';
-import { colors, layout, radius, spacing } from '@/theme';
+import { applyDocumentTheme, colors, layout, radius, resolveThemeMode, spacing } from '@/theme';
 
 const UNITS: ReadonlyArray<{ value: Unit; label: string }> = [
   { value: 'inches', label: 'Inches (in)' },
   { value: 'cm', label: 'Centimetres (cm)' },
+];
+
+const THEMES: ReadonlyArray<{ value: ThemeMode; label: string; caption: string; bg: string; card: string; fg: string }> = [
+  {
+    value: 'light',
+    label: 'Light',
+    caption: 'Warm tailoring ivory',
+    bg: '#F8F7F2',
+    card: '#FFFFFF',
+    fg: '#141A15',
+  },
+  {
+    value: 'dark',
+    label: 'Dark',
+    caption: 'Midnight slate',
+    bg: '#0E212B',
+    card: '#132B38',
+    fg: '#F3F7F9',
+  },
 ];
 
 const REMINDER_TIMES = ['07:00', '08:00', '12:00', '18:00', '20:00'] as const;
@@ -48,6 +68,25 @@ export function PreferencesPage() {
       tone: 'danger',
       duration: 6000,
     });
+  }
+
+  function handleThemeChange(next: ThemeMode) {
+    if (next === theme) return;
+    applyDocumentTheme(next);
+    saveSettings.mutate(
+      { theme: next },
+      {
+        onSuccess: () =>
+          toast.show({
+            message: next === 'dark' ? 'Dark mode turned on' : 'Light mode turned on',
+            tone: 'success',
+          }),
+        onError: (error) => {
+          applyDocumentTheme(theme);
+          report(error);
+        },
+      },
+    );
   }
 
   function setReminders(next: boolean) {
@@ -96,6 +135,7 @@ export function PreferencesPage() {
   if (readOnly) return <PaywallNotice backTo="/settings" />;
 
   const unit = business.data?.preferredUnit ?? 'inches';
+  const theme = resolveThemeMode(settings.data?.theme);
   const remindersOn = settings.data?.remindersEnabled ?? false;
   const reminderTime = settings.data?.reminderTime ?? '08:00';
 
@@ -107,13 +147,6 @@ export function PreferencesPage() {
       value: reminderTime,
       disabled: !remindersOn,
       onPress: () => setTimePicker(true),
-    },
-    {
-      key: 'theme',
-      label: 'Theme',
-      value: 'Light',
-      hint: 'Dark mode comes after launch',
-      disabled: true,
     },
   ];
 
@@ -143,14 +176,115 @@ export function PreferencesPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
           <AppText variant="h1">Preferences</AppText>
           <AppText variant="body" color={colors.inkMuted}>
-            How measurements are written and when DIOKS nudges you.
+            Appearance, measurement units, and when DIOKS nudges you.
           </AppText>
         </div>
 
         {business.isLoading || settings.isLoading ? (
-          <SkeletonList rows={2} />
+          <SkeletonList rows={3} />
         ) : (
           <>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+              <AppText variant="micro" color={colors.inkSubtle}>
+                Appearance
+              </AppText>
+              <div
+                role="radiogroup"
+                aria-label="App theme"
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  gap: spacing.sm,
+                }}
+              >
+                {THEMES.map((option) => {
+                  const active = option.value === theme;
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      aria-label={`${option.label} mode`}
+                      onClick={() => handleThemeChange(option.value)}
+                      className="dioks-pressable-card"
+                      style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: spacing.sm,
+                        padding: spacing.md,
+                        borderRadius: radius.lg,
+                        border: `${active ? 1.5 : 1}px solid ${active ? colors.primary : colors.border}`,
+                        backgroundColor: active ? colors.primaryTint : colors.surface,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div
+                        aria-hidden="true"
+                        style={{
+                          height: 44,
+                          borderRadius: radius.sm,
+                          backgroundColor: option.bg,
+                          border: `1px solid ${option.value === 'dark' ? '#214254' : '#DCDAD0'}`,
+                          padding: 6,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                          <span
+                            style={{
+                              width: 26,
+                              height: 5,
+                              borderRadius: 99,
+                              backgroundColor: option.fg,
+                              opacity: 0.85,
+                            }}
+                          />
+                          <span
+                            style={{
+                              width: 10,
+                              height: 10,
+                              borderRadius: 99,
+                              backgroundColor: option.value === 'dark' ? '#27B853' : '#0C7A1B',
+                            }}
+                          />
+                        </div>
+                        <div
+                          style={{
+                            height: 16,
+                            borderRadius: 5,
+                            backgroundColor: option.card,
+                            border: `1px solid ${option.value === 'dark' ? '#214254' : '#ECEBE4'}`,
+                          }}
+                        />
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs }}>
+                        {option.value === 'dark' ? (
+                          <MoonIcon size={16} color={active ? colors.primary : colors.inkMuted} />
+                        ) : (
+                          <SunIcon size={16} color={active ? colors.primary : colors.inkMuted} />
+                        )}
+                        <AppText
+                          variant="label"
+                          weight={active ? 'bold' : 'semiBold'}
+                          color={active ? colors.primaryDeep : colors.ink}
+                        >
+                          {option.label}
+                        </AppText>
+                      </div>
+                      <AppText variant="caption" color={colors.inkMuted}>
+                        {option.caption}
+                      </AppText>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
               <AppText variant="micro" color={colors.inkSubtle}>
                 Measurement unit
@@ -297,15 +431,15 @@ export function PreferencesPage() {
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: radius.full,
-                  border: `1px solid ${active ? colors.primary : colors.border}`,
-                  backgroundColor: active ? colors.primary : colors.surface,
+                  border: `1px solid ${active ? colors.primarySolid : colors.border}`,
+                  backgroundColor: active ? colors.primarySolid : colors.surface,
                   cursor: 'pointer',
                 }}
               >
                 <AppText
                   variant="label"
                   weight={active ? 'semiBold' : 'medium'}
-                  color={active ? colors.canvas : colors.ink}
+                  color={active ? colors.white : colors.ink}
                 >
                   {time}
                 </AppText>

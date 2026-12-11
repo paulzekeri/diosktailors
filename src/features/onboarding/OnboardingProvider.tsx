@@ -10,6 +10,9 @@ export interface OnboardingDraft {
   email: string;
   logoUrl?: string;
   address: string;
+  country: string;
+  state: string;
+  town: string;
   instagram: string;
   facebook: string;
   tiktok: string;
@@ -26,6 +29,9 @@ const EMPTY: OnboardingDraft = {
   email: '',
   logoUrl: undefined,
   address: '',
+  country: 'Nigeria',
+  state: 'Lagos',
+  town: '',
   instagram: '',
   facebook: '',
   tiktok: '',

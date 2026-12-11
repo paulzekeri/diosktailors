@@ -11,6 +11,8 @@ export function EntryPage() {
 
   if (status === 'loading') return null;
   if (status === 'signedIn' && session) {
+    if (session.isAdmin) return <Navigate to="/admin" replace />;
+    if (session.role === 'marketer') return <Navigate to="/marketer" replace />;
     return <Navigate to={session.hasProfile ? '/home' : '/onboarding/welcome'} replace />;
   }
   return <Navigate to="/about" replace />;

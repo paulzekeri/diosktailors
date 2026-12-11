@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { DemoAccountsSection } from '@/components/auth/DemoAccountsSection';
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { BrandMark } from '@/components/ui/BrandMark';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { TextField } from '@/components/ui/TextField';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { hasErrors, validateSignIn, type FieldErrors } from '@/features/auth/validation';
 import { goBack } from '@/lib/navigation';
@@ -27,16 +26,23 @@ export function LoginPage() {
     if (hasErrors(nextErrors)) return;
 
     try {
+      sessionStorage.removeItem('dioks.promo.sessionDismissed');
       const session = await signIn(email.trim(), password);
-      navigate(session.hasProfile ? '/home' : '/onboarding/welcome', { replace: true });
+      if (session.isAdmin) {
+        navigate('/admin', { replace: true });
+      } else if (session.role === 'marketer') {
+        navigate('/marketer', { replace: true });
+      } else {
+        navigate(session.hasProfile ? '/home' : '/onboarding/welcome', { replace: true });
+      }
     } catch {
       // Provider surfaces the message.
     }
   }
 
-  function fillDemo(demoEmail: string) {
+  function fillDemo(demoEmail: string, demoPassword: string) {
     setEmail(demoEmail);
-    setPassword(DEMO_PASSWORD);
+    setPassword(demoPassword);
     setErrors({});
     if (error) clearError();
   }
@@ -168,50 +174,7 @@ export function LoginPage() {
         <Button label="Sign in" onPress={() => void submit()} loading={busy} />
       </div>
 
-      <Card style={{ marginTop: spacing.xxl, backgroundColor: colors.surfaceMuted, gap: spacing.xs }}>
-        <AppText variant="label">Demo accounts</AppText>
-        <AppText variant="caption" color={colors.inkMuted}>
-          Tap to fill. Password: {DEMO_PASSWORD}
-        </AppText>
-        <div style={{ display: 'flex', flexDirection: 'column', marginTop: spacing.sm, gap: spacing.xs }}>
-          {DEMO_ACCOUNTS.map((account) => (
-            <button
-              key={account.key}
-              type="button"
-              className="dioks-row-btn"
-              aria-label={`Use the ${account.label} demo account`}
-              onClick={() => fillDemo(account.email)}
-              style={{
-                display: 'flex',
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: spacing.sm,
-                paddingTop: spacing.sm,
-                paddingBottom: spacing.sm,
-                paddingLeft: spacing.md,
-                paddingRight: spacing.md,
-                borderRadius: radius.sm,
-                backgroundColor: colors.surface,
-                minHeight: 52,
-                border: `1px solid ${colors.border}`,
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <AppText variant="label">{account.label}</AppText>
-                <AppText variant="caption" color={colors.inkMuted}>
-                  {account.email} · {account.hint}
-                </AppText>
-              </div>
-              <AppText variant="caption" color={colors.primary} weight="semiBold">
-                Use
-              </AppText>
-            </button>
-          ))}
-        </div>
-      </Card>
+      <DemoAccountsSection mode="prefill" onPrefill={fillDemo} marginTop={spacing.xxl} />
 
       <div style={{ marginTop: spacing.xxl, marginBottom: spacing.lg, display: 'flex', justifyContent: 'center' }}>
         <button

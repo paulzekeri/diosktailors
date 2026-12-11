@@ -3,6 +3,8 @@ import { addDaysISO, toISODate } from '@/lib/date';
 import { createStandardCategories } from '../categories';
 import { DEFAULT_WHATSAPP_TEMPLATES } from '../whatsappTemplates';
 import type {
+  AdminConfig,
+  AdminUser,
   BusinessProfile,
   BusinessSettings,
   Category,
@@ -13,19 +15,24 @@ import type {
   Customer,
   DiscoverableTailor,
   FinanceEntry,
+  MarketerProfile,
+  PayoutRequest,
   Project,
+  PromoSlide,
   Referral,
+  StaffMember,
+  StyleCatalogItem,
   Subscription,
+  UserRole,
   WhatsAppTemplate,
 } from '../types';
 
 /**
  * Bump when the seeded shape changes: `hydrate()` compares this with the stored
  * database and re-seeds rather than reading a row that no longer has the fields
- * a screen expects. v4 (R2.2c) removes templates and versioned measurements; the
- * demo's numbers now live per garment.
+ * a screen expects. v8 adds Admin and Support operator accounts.
  */
-export const MOCK_VERSION = 4;
+export const MOCK_VERSION = 8;
 
 
 export interface MockCredential {
@@ -33,6 +40,14 @@ export interface MockCredential {
   password: string;
   fullName: string;
   email: string;
+  role?: UserRole;
+  pendingLocation?: {
+    country?: string;
+    state?: string;
+    town?: string;
+    referralCode?: string;
+    phoneNumber?: string;
+  };
 }
 
 export interface MockDatabase {
@@ -54,15 +69,29 @@ export interface MockDatabase {
   communityDirectory: DiscoverableTailor[];
   communityInvites: CommunityInvite[];
   credentials: MockCredential[];
+  marketers?: MarketerProfile[];
+  payoutRequests?: PayoutRequest[];
+  staffMembers?: StaffMember[];
+  adminUsers?: AdminUser[];
+  adminConfig?: AdminConfig;
+  promoSlides?: PromoSlide[];
+  defaultWhatsAppTemplates?: Array<Pick<WhatsAppTemplate, 'key' | 'label' | 'body'>>;
+  styleCatalog?: StyleCatalogItem[];
 }
 
 
 export const DEMO_PASSWORD = 'demo1234';
 
 export const DEMO_ACCOUNTS = [
-  { key: 'trialing', email: 'adaeze@dioks.app', label: 'Active studio', hint: '9-day trial · full data' },
-  { key: 'expired', email: 'expired@dioks.app', label: 'Expired', hint: 'read-only paywall demo' },
-  { key: 'new', email: 'new@dioks.app', label: 'Brand new', hint: 'empty state demo' },
+  { key: 'trialing', email: 'adaeze@dioks.app', label: 'Premium studio', hint: '₦10k/yr · full team (Secretary & Tailor)' },
+  { key: 'marketer', email: 'marketer@dioks.app', label: 'Marketer', hint: '2,500 DOIK POINT · referrals & payouts' },
+  { key: 'basic', email: 'basic@dioks.app', label: 'Basic studio', hint: '₦3k/yr · measurements, jobs & per-job profit' },
+  { key: 'standard', email: 'standard@dioks.app', label: 'Standard studio', hint: '₦5k/yr · Income Tracker, Debtors & PDF/CSV' },
+  { key: 'secretary', email: 'secretary@dioks.app', label: 'Staff Secretary', hint: 'Premium team · front desk & books' },
+  { key: 'staff', email: 'tailor@dioks.app', label: 'Staff Tailor', hint: 'Premium team · assigned sewing jobs' },
+  { key: 'support', email: 'support@dioks.app', label: 'Support Staff', hint: 'Admin portal · assists tailors & views payouts' },
+  { key: 'expired', email: 'expired@dioks.app', label: 'Expired', hint: 'Read-only paywall demo' },
+  { key: 'new', email: 'new@dioks.app', label: 'Brand new', hint: 'Empty state demo' },
 ] as const;
 
 const now = () => new Date().toISOString();
@@ -227,25 +256,67 @@ const DEMO_GARMENT_MEASUREMENTS: ReadonlyArray<{
     customerId: 'cus_1',
     categoryId: 'cat_women_gown',
     data: {
+      full_length: 58,
+      three_quarter_length: 44,
+      knee_length: 39,
+      shoulder: 15.5,
+      short_sleeve_length: 9,
+      long_sleeve_length: 23,
       bust: 38,
-      under_bust: 32,
       waist: 32.5,
       hip: 41,
-      shoulder: 15.5,
-      sleeve_length: 23,
-      back_length: 16,
-      front_length: 17.5,
-      gown_length: 58,
+      shoulder_to_bust: 10.5,
+      shoulder_to_under_bust: 14,
+      shoulder_to_apex: 10,
+      apex_to_apex: 7.5,
     },
     daysAgo: 12,
   },
   {
     customerId: 'cus_2',
     categoryId: 'cat_women_blouse',
-    data: { bust: 36, waist: 30, shoulder: 15, sleeve_length: 22, neck: 14, top_length: 24 },
+    data: {
+      blouse_length: 24,
+      half_length: 16,
+      bust: 36,
+      waist: 30,
+      hip: 39,
+      shoulder: 15,
+      long_sleeve_length: 22,
+      under_bust: 30,
+    },
     daysAgo: 30,
   },
-  { customerId: 'cus_7', categoryId: 'cat_women_skirt', data: { waist: 31, hip: 40, skirt_length: 40 }, daysAgo: 18 },
+  {
+    customerId: 'cus_7',
+    categoryId: 'cat_women_skirt',
+    data: { waist: 31, hip: 40, full_skirt_length: 40 },
+    daysAgo: 18,
+  },
+  {
+    customerId: 'cus_11',
+    categoryId: 'cat_women_gown',
+    data: { full_length: 57, bust: 37, waist: 31, hip: 41, shoulder: 15 },
+    daysAgo: 9,
+  },
+  {
+    customerId: 'cus_12',
+    categoryId: 'cat_men_upper_body',
+    data: { chest: 42, waist: 36, shoulder: 18.5, long_sleeve_length: 25, shirt_length: 31 },
+    daysAgo: 14,
+  },
+  {
+    customerId: 'cus_14',
+    categoryId: 'cat_women_blouse',
+    data: { blouse_length: 23, bust: 36, waist: 29, shoulder: 14.5, short_sleeve_length: 8.5 },
+    daysAgo: 7,
+  },
+  {
+    customerId: 'cus_15',
+    categoryId: 'cat_men_lower_body',
+    data: { pant_length: 41, waist: 34, hip: 40, thigh: 23, ankle: 15 },
+    daysAgo: 11,
+  },
 ];
 
 /**
@@ -284,6 +355,11 @@ const SEEDED_PROJECT_FEES: Record<string, number> = {
   prj_8: 85_000,
   prj_9: 54_000,
   prj_10: 15_000,
+  prj_11: 48_000,
+  prj_12: 55_000,
+  prj_13: 70_000,
+  prj_14: 40_000,
+  prj_15: 28_000,
 };
 
 /**
@@ -415,6 +491,43 @@ export function seedFinanceData(database: MockDatabase): void {
       projectId: 'prj_9',
       customerId: 'cus_7',
     }),
+
+    // Zainab Atelier (Standard Annual demo)
+    entry('fin_27', 'biz_standard', 'income', 'job_payment', 'Part payment · Silk Boubou & Scarf', 30_000, currentMonthDayISO(2), {
+      projectId: 'prj_11',
+      customerId: 'cus_11',
+    }),
+    entry('fin_28', 'biz_standard', 'income', 'job_payment', 'Full payment · Senator 3-Piece Set', 55_000, currentMonthDayISO(4), {
+      projectId: 'prj_12',
+      customerId: 'cus_12',
+    }),
+    entry('fin_29', 'biz_standard', 'income', 'job_payment', 'Part payment · Bridal Shower Gown', 50_000, currentMonthDayISO(5), {
+      projectId: 'prj_13',
+      customerId: 'cus_13',
+      notes: '₦20,000 balance due on follow-up',
+    }),
+    entry('fin_30', 'biz_standard', 'expense', 'materials', 'Silk satin lining & crystals', 12_000, currentMonthDayISO(3), {
+      projectId: 'prj_11',
+      customerId: 'cus_11',
+    }),
+    entry('fin_31', 'biz_standard', 'expense', 'outside_work', 'Senator cuff embroidery', 6_000, currentMonthDayISO(4), {
+      projectId: 'prj_12',
+      customerId: 'cus_12',
+    }),
+
+    // Kemi Stitches (Basic Annual demo — per-job payments & expenses)
+    entry('fin_32', 'biz_basic', 'income', 'job_payment', 'Deposit · Choir Robe Set (Qty 5)', 25_000, currentMonthDayISO(2), {
+      projectId: 'prj_14',
+      customerId: 'cus_14',
+    }),
+    entry('fin_33', 'biz_basic', 'expense', 'materials', 'Satin trim & collar interfacing', 9_000, currentMonthDayISO(3), {
+      projectId: 'prj_14',
+      customerId: 'cus_14',
+    }),
+    entry('fin_34', 'biz_basic', 'expense', 'outside_work', 'Outside overlocking (5 robes)', 4_000, currentMonthDayISO(4), {
+      projectId: 'prj_14',
+      customerId: 'cus_14',
+    }),
   ];
 }
 
@@ -427,8 +540,12 @@ export function createSeedDatabase(): MockDatabase {
     phoneNumber: '+2348031234567',
     email: 'adaeze@dioks.app',
     address: 'Lekki Phase 1, Lagos',
+    country: 'Nigeria',
+    state: 'Lagos',
+    town: 'Lekki',
     socialMedia: { instagram: '@adaezecouture', tiktok: '@adaezecouture' },
     referralCode: 'DIOKS-ADAE',
+    doikCoins: 1500,
     discoverableInDirectory: true,
   });
 
@@ -438,7 +555,46 @@ export function createSeedDatabase(): MockDatabase {
     businessName: 'Bola Threads',
     whatsappNumber: '+2348059876543',
     email: 'expired@dioks.app',
+    address: 'Ring Road, Ibadan',
+    country: 'Nigeria',
+    state: 'Oyo',
+    town: 'Ibadan',
     referralCode: 'DIOKS-BOLA',
+    doikCoins: 0,
+  });
+
+  const b3: BusinessProfile = business({
+    id: 'biz_standard',
+    userId: 'usr_standard',
+    businessName: 'Zainab Atelier',
+    whatsappNumber: '+2348035512098',
+    phoneNumber: '+2348035512098',
+    email: 'standard@dioks.app',
+    address: 'Wuse II, Abuja',
+    country: 'Nigeria',
+    state: 'FCT Abuja',
+    town: 'Wuse II',
+    socialMedia: { instagram: '@zainabatelier' },
+    referralCode: 'DIOKS-STD1',
+    doikCoins: 1000,
+    discoverableInDirectory: true,
+  });
+
+  const b4: BusinessProfile = business({
+    id: 'biz_basic',
+    userId: 'usr_basic',
+    businessName: 'Kemi Stitches',
+    whatsappNumber: '+2348024411890',
+    phoneNumber: '+2348024411890',
+    email: 'basic@dioks.app',
+    address: 'Ikorodu, Lagos',
+    country: 'Nigeria',
+    state: 'Lagos',
+    town: 'Ikorodu',
+    socialMedia: { instagram: '@kemistitches' },
+    referralCode: 'DIOKS-BAS1',
+    doikCoins: 500,
+    discoverableInDirectory: true,
   });
 
   const customers: Customer[] = [
@@ -461,6 +617,83 @@ export function createSeedDatabase(): MockDatabase {
     // Trash demo (P7): one row inside its final week, one freshly deleted.
     customer(9, b1.id, 'Ifeoma Nwosu', '+2348012345678', { gender: 'female', deletedAt: stamp(-23) }),
     customer(10, b1.id, 'Amaka Obi', '+2348098765432', { gender: 'female', deletedAt: stamp(-2) }),
+    // Standard demo studio (Zainab Atelier)
+    customer(11, b3.id, 'Amina Yusuf', '+2348034455667', { gender: 'female' }),
+    customer(12, b3.id, 'Sadiq Bello', '+2348056677889', { gender: 'male' }),
+    customer(13, b3.id, 'Hauwa Musa', '+2348078899001', { gender: 'female', birthday: mmdd(5) }),
+    // Basic demo studio (Kemi Stitches)
+    customer(14, b4.id, 'Tolu Adebayo', '+2348023344556', { gender: 'female', birthday: mmdd(4) }),
+    customer(15, b4.id, 'Segun Ogunleye', '+2348095566778', { gender: 'male' }),
+  ];
+
+  const marketers: MarketerProfile[] = [
+    {
+      id: 'mkt_amaka',
+      userId: 'usr_marketer',
+      fullName: 'Amaka Nwosu',
+      email: 'marketer@dioks.app',
+      phoneNumber: '+2348065543210',
+      country: 'Nigeria',
+      state: 'Lagos',
+      town: 'Yaba',
+      referralCode: 'DIOKS-MKT1',
+      doikPoints: 2500,
+      bankName: 'Guaranty Trust Bank (GTBank)',
+      accountNumber: '0123456789',
+      accountName: 'Amaka Nwosu',
+      createdAt: stamp(-45),
+      updatedAt: stamp(-2),
+    },
+    {
+      id: 'mkt_kwame',
+      userId: 'usr_kwame',
+      fullName: 'Kwame Mensah',
+      email: 'kwame.mkt@dioks.app',
+      phoneNumber: '+233244112233',
+      country: 'Ghana',
+      state: 'Greater Accra',
+      town: 'Accra',
+      referralCode: 'DIOKS-GH01',
+      doikPoints: 1000,
+      bankName: 'Ecobank Ghana',
+      accountNumber: '1441002298',
+      accountName: 'Kwame Mensah',
+      createdAt: stamp(-20),
+      updatedAt: stamp(-3),
+    },
+  ];
+
+  const payoutRequests: PayoutRequest[] = [
+    {
+      id: 'pay_1',
+      marketerId: 'mkt_amaka',
+      marketerName: 'Amaka Nwosu',
+      marketerEmail: 'marketer@dioks.app',
+      pointsRequested: 1500,
+      amountNgn: 1500,
+      bankName: 'Guaranty Trust Bank (GTBank)',
+      accountNumber: '0123456789',
+      accountName: 'Amaka Nwosu',
+      status: 'paid',
+      paystackReference: 'PSK-TRF-882410',
+      note: 'First batch settlement',
+      requestedAt: stamp(-14),
+      processedAt: stamp(-13),
+    },
+    {
+      id: 'pay_2',
+      marketerId: 'mkt_amaka',
+      marketerName: 'Amaka Nwosu',
+      marketerEmail: 'marketer@dioks.app',
+      pointsRequested: 2000,
+      amountNgn: 2000,
+      bankName: 'Guaranty Trust Bank (GTBank)',
+      accountNumber: '0123456789',
+      accountName: 'Amaka Nwosu',
+      status: 'pending',
+      note: 'Yaba & Surulere field activations',
+      requestedAt: stamp(-1),
+    },
   ];
 
   const referrals: Referral[] = [
@@ -468,6 +701,7 @@ export function createSeedDatabase(): MockDatabase {
       id: 'ref_1',
       referrerBusinessId: b1.id,
       inviteeBusinessName: 'Nneka Stitches',
+      inviteeLocation: 'Surulere, Lagos',
       joinedAt: stamp(-24),
       status: 'subscribed',
     },
@@ -475,78 +709,254 @@ export function createSeedDatabase(): MockDatabase {
       id: 'ref_2',
       referrerBusinessId: b1.id,
       inviteeBusinessName: 'Tola Bridals',
+      inviteeLocation: 'Yaba, Lagos',
       joinedAt: stamp(-6),
       status: 'trial',
     },
+    {
+      id: 'ref_3',
+      referrerBusinessId: 'mkt_amaka',
+      referrerMarketerId: 'mkt_amaka',
+      inviteeBusinessName: 'Kemi Stitches & Bridals',
+      inviteeLocation: 'Ikorodu, Lagos',
+      joinedAt: stamp(-18),
+      status: 'subscribed',
+    },
+    {
+      id: 'ref_4',
+      referrerBusinessId: 'mkt_amaka',
+      referrerMarketerId: 'mkt_amaka',
+      inviteeBusinessName: 'Tunde Bespoke',
+      inviteeLocation: 'Ikeja, Lagos',
+      joinedAt: stamp(-10),
+      status: 'subscribed',
+    },
+    {
+      id: 'ref_5',
+      referrerBusinessId: 'mkt_amaka',
+      referrerMarketerId: 'mkt_amaka',
+      inviteeBusinessName: 'Zainab Modest Wear',
+      inviteeLocation: 'Wuse II, FCT Abuja',
+      joinedAt: stamp(-3),
+      status: 'trial',
+    },
+    {
+      id: 'ref_6',
+      referrerBusinessId: 'mkt_kwame',
+      referrerMarketerId: 'mkt_kwame',
+      inviteeBusinessName: 'Osu Kente Atelier',
+      inviteeLocation: 'Accra, Greater Accra · Ghana',
+      joinedAt: stamp(-11),
+      status: 'subscribed',
+    },
   ];
 
+  const staffMembers: StaffMember[] = [
+    {
+      id: 'stf_tunde',
+      businessId: b1.id,
+      userId: 'usr_staff_tailor',
+      fullName: 'Tunde Bello',
+      email: 'tailor@dioks.app',
+      phoneNumber: '+2348081112233',
+      role: 'tailor',
+      active: true,
+      createdAt: stamp(-20),
+      updatedAt: stamp(-20),
+    },
+    {
+      id: 'stf_chisom',
+      businessId: b1.id,
+      userId: 'usr_staff_sec',
+      fullName: 'Chisom Eze',
+      email: 'secretary@dioks.app',
+      phoneNumber: '+2348092223344',
+      role: 'secretary',
+      active: true,
+      createdAt: stamp(-15),
+      updatedAt: stamp(-15),
+    },
+  ];
 
   const projects: Project[] = [
     project(1, b1.id, 'cus_1', 'Wedding gown', 'in_progress', 5, {
       categoryId: 'cat_women_gown',
       description: 'Ivory duchess satin, corset bodice, cathedral train.',
       instructions: 'Beading on the bodice only. Pick-up 4pm Saturday.',
+      quantity: 1,
+      unitPrice: 120_000,
       amountCharged: 120_000,
+      assignedStaffId: 'stf_tunde',
+      assignedStaffName: 'Tunde Bello',
     }),
     project(2, b1.id, 'cus_2', 'Aso-ebi set (6 yards)', 'pending', 12, {
       categoryId: 'cat_women_blouse',
       proposedStartAt: iso(4),
       description: 'Coral lace with matching gele.',
+      quantity: 1,
+      unitPrice: 45_000,
       amountCharged: 45_000,
+      assignedStaffId: 'stf_tunde',
+      assignedStaffName: 'Tunde Bello',
     }),
     project(3, b1.id, 'cus_3', 'Kaftan', 'completed', -2, {
       instructions: 'Awaiting customer pick-up.',
+      quantity: 1,
+      unitPrice: 35_000,
       amountCharged: 35_000,
     }),
     project(4, b1.id, 'cus_4', 'Two-piece suit', 'delivered', -10, {
       collectedAt: iso(-9),
+      quantity: 1,
+      unitPrice: 65_000,
       amountCharged: 65_000,
     }),
     project(5, b1.id, 'cus_5', 'Bridesmaid dress', 'archived', -40, {
       collectedAt: iso(-38),
+      quantity: 1,
+      unitPrice: 40_000,
       amountCharged: 40_000,
     }),
     project(6, b1.id, 'cus_6', 'Corporate shirt', 'pending', -1, {
       notes: 'Fabric delivered late.',
+      quantity: 2,
+      unitPrice: 9_000,
       amountCharged: 18_000,
     }),
     project(7, b1.id, 'cus_1', 'Ankara jumpsuit', 'in_progress', 2, {
+      quantity: 1,
+      unitPrice: 32_000,
       amountCharged: 32_000,
+      assignedStaffId: 'stf_tunde',
+      assignedStaffName: 'Tunde Bello',
     }),
     project(8, b1.id, 'cus_2', 'Agbada set', 'completed', 1, {
+      quantity: 1,
+      unitPrice: 85_000,
       amountCharged: 85_000,
     }),
     project(9, b2.id, 'cus_7', 'School uniform batch', 'in_progress', 4, {
+      quantity: 10,
+      unitPrice: 5_400,
       amountCharged: 54_000,
     }),
     project(10, b2.id, 'cus_8', 'Blouse', 'pending', 9, {
+      quantity: 1,
+      unitPrice: 15_000,
       amountCharged: 15_000,
+    }),
+    // Standard demo studio jobs
+    project(11, b3.id, 'cus_11', 'Silk Boubou & Scarf', 'in_progress', 4, {
+      categoryId: 'cat_women_gown',
+      quantity: 1,
+      unitPrice: 48_000,
+      amountCharged: 48_000,
+    }),
+    project(12, b3.id, 'cus_12', 'Senator 3-Piece Set', 'completed', -1, {
+      categoryId: 'cat_men_upper_body',
+      quantity: 1,
+      unitPrice: 55_000,
+      amountCharged: 55_000,
+    }),
+    project(13, b3.id, 'cus_13', 'Bridal Shower Gown', 'delivered', -7, {
+      categoryId: 'cat_women_gown',
+      collectedAt: iso(-6),
+      quantity: 1,
+      unitPrice: 70_000,
+      amountCharged: 70_000,
+    }),
+    // Basic demo studio jobs
+    project(14, b4.id, 'cus_14', 'Choir Robe Set', 'in_progress', 6, {
+      categoryId: 'cat_women_blouse',
+      description: '5 identical choir robes with gold collar trim.',
+      quantity: 5,
+      unitPrice: 8_000,
+      amountCharged: 40_000,
+    }),
+    project(15, b4.id, 'cus_15', 'Native Trouser & Top', 'pending', 10, {
+      categoryId: 'cat_men_lower_body',
+      quantity: 1,
+      unitPrice: 28_000,
+      amountCharged: 28_000,
     }),
   ];
 
   const subscriptions: Subscription[] = [
-    { businessId: b1.id, status: 'trialing', planName: 'MVP Regular', trialEndsAt: stamp(9) },
+    { businessId: b1.id, status: 'trialing', planName: 'Premium Annual', planKey: 'premium', trialEndsAt: stamp(9) },
     {
       businessId: b2.id,
       status: 'expired',
-      planName: 'MVP Regular',
+      planName: 'Basic Annual',
+      planKey: 'basic',
       trialEndsAt: stamp(-30),
       currentPeriodEnd: stamp(-5),
+    },
+    {
+      businessId: b3.id,
+      status: 'active',
+      planName: 'Standard Annual',
+      planKey: 'standard',
+      trialEndsAt: stamp(-40),
+      currentPeriodEnd: stamp(340),
+    },
+    {
+      businessId: b4.id,
+      status: 'active',
+      planName: 'Basic Annual',
+      planKey: 'basic',
+      trialEndsAt: stamp(-25),
+      currentPeriodEnd: stamp(350),
     },
   ];
 
   const credentials: MockCredential[] = [
-    { userId: 'usr_adaeze', email: 'adaeze@dioks.app', password: DEMO_PASSWORD, fullName: 'Adaeze Okafor' },
-    { userId: 'usr_expired', email: 'expired@dioks.app', password: DEMO_PASSWORD, fullName: 'Bola Adeyemi' },
-    { userId: 'usr_new', email: 'new@dioks.app', password: DEMO_PASSWORD, fullName: 'New Tailor' },
+    { userId: 'usr_adaeze', email: 'adaeze@dioks.app', password: DEMO_PASSWORD, fullName: 'Adaeze Okafor', role: 'tailor' },
+    { userId: 'usr_standard', email: 'standard@dioks.app', password: DEMO_PASSWORD, fullName: 'Zainab Abdullahi', role: 'tailor' },
+    { userId: 'usr_basic', email: 'basic@dioks.app', password: DEMO_PASSWORD, fullName: 'Kemi Adebayo', role: 'tailor' },
+    { userId: 'usr_expired', email: 'expired@dioks.app', password: DEMO_PASSWORD, fullName: 'Bola Adeyemi', role: 'tailor' },
+    { userId: 'usr_new', email: 'new@dioks.app', password: DEMO_PASSWORD, fullName: 'New Tailor', role: 'tailor' },
+    { userId: 'usr_marketer', email: 'marketer@dioks.app', password: DEMO_PASSWORD, fullName: 'Amaka Nwosu', role: 'marketer' },
+    { userId: 'usr_kwame', email: 'kwame.mkt@dioks.app', password: DEMO_PASSWORD, fullName: 'Kwame Mensah', role: 'marketer' },
+    { userId: 'usr_staff_tailor', email: 'tailor@dioks.app', password: DEMO_PASSWORD, fullName: 'Tunde Bello', role: 'staff' },
+    { userId: 'usr_staff_sec', email: 'secretary@dioks.app', password: DEMO_PASSWORD, fullName: 'Chisom Eze', role: 'staff' },
+    { userId: 'usr_support', email: 'support@dioks.app', password: DEMO_PASSWORD, fullName: 'Ngozi Support', role: 'support' },
+  ];
+
+  const adminUsers: AdminUser[] = [
+    {
+      id: 'adm_primary',
+      userId: 'usr_admin',
+      fullName: 'DIOKS System Admin',
+      email: 'admin@dioks.app',
+      role: 'admin',
+      active: true,
+      isPrimary: true,
+      createdAt: stamp(-60),
+      updatedAt: stamp(-60),
+    },
+    {
+      id: 'adm_support_1',
+      userId: 'usr_support',
+      fullName: 'Ngozi Support',
+      email: 'support@dioks.app',
+      role: 'support',
+      active: true,
+      createdAt: stamp(-10),
+      updatedAt: stamp(-10),
+    },
   ];
 
   const database: MockDatabase = {
     version: MOCK_VERSION,
-    businesses: [b1, b2],
+    businesses: [b1, b2, b3, b4],
     subscriptions,
-    settings: [settingsFor(b1.id), settingsFor(b2.id)],
-    whatsappTemplates: [...whatsappTemplatesFor(b1.id), ...whatsappTemplatesFor(b2.id)],
+    settings: [settingsFor(b1.id), settingsFor(b2.id), settingsFor(b3.id), settingsFor(b4.id)],
+    whatsappTemplates: [
+      ...whatsappTemplatesFor(b1.id),
+      ...whatsappTemplatesFor(b2.id),
+      ...whatsappTemplatesFor(b3.id),
+      ...whatsappTemplatesFor(b4.id),
+    ],
     referrals,
     customers,
     categories: createStandardCategories(),
@@ -558,6 +968,10 @@ export function createSeedDatabase(): MockDatabase {
     communityDirectory: [],
     communityInvites: [],
     credentials,
+    marketers,
+    payoutRequests,
+    staffMembers,
+    adminUsers,
   };
 
   // One code path for the per-garment demo data, finance cashbook, and tailor communities.

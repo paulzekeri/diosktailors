@@ -15,18 +15,23 @@ describe('seeded demo dataset', () => {
   const adaeze = 'biz_adaeze';
   const bola = 'biz_expired';
 
+  const standard = 'biz_standard';
+  const basic = 'biz_basic';
+
   it('is versioned so stored databases re-seed when the shape changes', () => {
-    expect(MOCK_VERSION).toBe(4);
+    expect(MOCK_VERSION).toBe(8);
     expect(db.version).toBe(MOCK_VERSION);
   });
 
-  it('has two studios and the three documented demo logins', () => {
-    expect(db.businesses.map((business) => business.id)).toEqual([adaeze, bola]);
-    expect(db.credentials).toHaveLength(3);
+  it('has four studios (Premium, Expired, Standard, Basic) and all documented demo logins', () => {
+    expect(db.businesses.map((business) => business.id)).toEqual([adaeze, bola, standard, basic]);
+    expect(db.credentials).toHaveLength(10);
     expect(db.credentials.every((credential) => credential.password === DEMO_PASSWORD)).toBe(true);
-    expect(db.credentials.map((credential) => credential.email).sort()).toEqual(
-      DEMO_ACCOUNTS.map((account) => account.email).sort(),
-    );
+    const seededEmails = new Set(db.credentials.map((credential) => credential.email));
+    for (const account of DEMO_ACCOUNTS) {
+      expect(seededEmails.has(account.email)).toBe(true);
+    }
+    expect((db.adminUsers ?? []).map((u) => u.role).sort()).toEqual(['admin', 'support']);
   });
 
   it('gives Adaeze six live customers and two in the bin', () => {
@@ -40,8 +45,8 @@ describe('seeded demo dataset', () => {
     expect(db.customers.filter((customer) => customer.businessId === bola)).toHaveLength(2);
   });
 
-  it('seeds the fourteen standard categories as platform-owned rows', () => {
-    expect(db.categories).toHaveLength(14);
+  it('seeds the ten standard categories (3 male, 6 female, 1 unisex) as platform-owned rows', () => {
+    expect(db.categories).toHaveLength(10);
     expect(db.categories.every((category) => category.businessId === null)).toBe(true);
     expect(db.categories.map((category) => category.id)).toContain('cat_unisex_custom');
     expect(db.categories.every((category) => category.fields.every((field) => field.order > 0))).toBe(
@@ -88,10 +93,10 @@ describe('seeded demo dataset', () => {
     expect(new Set(pairs).size).toBe(pairs.length);
   });
 
-  it('gives both studios a settings row and the seven WhatsApp messages', () => {
-    expect(db.settings).toHaveLength(2);
+  it('gives every studio a settings row and the seven WhatsApp messages', () => {
+    expect(db.settings).toHaveLength(4);
     expect(db.settings.every((row) => row.remindersEnabled && row.reminderTime === '08:00')).toBe(true);
-    for (const businessId of [adaeze, bola]) {
+    for (const businessId of [adaeze, bola, standard, basic]) {
       const templates = db.whatsappTemplates.filter((template) => template.businessId === businessId);
       expect(templates.map((template) => template.key).sort()).toEqual(
         [
@@ -108,14 +113,24 @@ describe('seeded demo dataset', () => {
     expect(db.referrals.filter((referral) => referral.referrerBusinessId === adaeze)).toHaveLength(2);
   });
 
-  it('keeps one studio on a live trial and the other expired', () => {
+  it('keeps Premium trial live, Basic and Standard active, and one studio expired, with two Premium staff', () => {
     const trial = db.subscriptions.find((subscription) => subscription.businessId === adaeze);
     const expired = db.subscriptions.find((subscription) => subscription.businessId === bola);
+    const stdSub = db.subscriptions.find((subscription) => subscription.businessId === standard);
+    const basicSub = db.subscriptions.find((subscription) => subscription.businessId === basic);
 
     expect(trial?.status).toBe('trialing');
+    expect(trial?.planKey).toBe('premium');
     expect(daysUntil(trial?.trialEndsAt ?? '')).toBeGreaterThan(0);
     expect(expired?.status).toBe('expired');
     expect(daysUntil(expired?.currentPeriodEnd ?? '')).toBeLessThan(0);
+    expect(stdSub?.status).toBe('active');
+    expect(stdSub?.planKey).toBe('standard');
+    expect(basicSub?.status).toBe('active');
+    expect(basicSub?.planKey).toBe('basic');
+
+    const adaezeStaff = (db.staffMembers ?? []).filter((m) => m.businessId === adaeze);
+    expect(adaezeStaff.map((m) => m.role).sort()).toEqual(['secretary', 'tailor']);
   });
 
   it('has no dangling references or duplicate ids', () => {

@@ -38,9 +38,9 @@ export function useToast(): ToastApi {
 }
 
 const TONES: Record<ToastTone, string> = {
-  default: colors.ink,
-  success: colors.success,
-  danger: colors.danger,
+  default: colors.toastBg,
+  success: colors.toastSuccess,
+  danger: colors.dangerSolid,
 };
 
 const FADE_MS = 180;

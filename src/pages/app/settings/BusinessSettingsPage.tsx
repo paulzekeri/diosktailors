@@ -6,9 +6,12 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { PaywallNotice } from '@/components/ui/PaywallNotice';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
+import { UpgradePromptCard } from '@/components/ui/UpgradePromptCard';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { BusinessProfileForm } from '@/features/business/BusinessProfileForm';
 import { toBusinessFormValues, toBusinessProfilePatch } from '@/features/business/validation';
+import { staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
 import { useBusiness, useSaveBusiness } from '@/features/settings/queries';
 import { useReadOnly } from '@/features/subscription/queries';
 import { goBack } from '@/lib/navigation';
@@ -17,10 +20,23 @@ import { colors, layout, spacing } from '@/theme';
 export function BusinessSettingsPage() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { session } = useAuth();
 
   const readOnly = useReadOnly();
   const business = useBusiness();
   const save = useSaveBusiness();
+
+  if (!staffRoleCanAccessSettingsArea('business', session?.staffRole)) {
+    return (
+      <UpgradePromptCard
+        roleRestricted
+        title="Studio profile is restricted"
+        description="Your Tailor staff account cannot edit studio business details or WhatsApp contact numbers."
+        backTo="/settings"
+        backLabel="← Settings"
+      />
+    );
+  }
 
   if (readOnly) return <PaywallNotice backTo="/settings" />;
 

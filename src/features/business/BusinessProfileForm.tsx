@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { LocationPicker } from '@/components/ui/LocationPicker';
 import { TextField } from '@/components/ui/TextField';
 import { imageErrorCopy, pickImage } from '@/lib/image';
 import { formatPhoneDisplay, toE164 } from '@/lib/phone';
@@ -31,6 +32,9 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
 
   const [showMore, setShowMore] = useState(false);
   const [address, setAddress] = useState(initial.address ?? '');
+  const [country, setCountry] = useState(initial.country ?? 'Nigeria');
+  const [state, setState] = useState(initial.state ?? 'Lagos');
+  const [town, setTown] = useState(initial.town ?? '');
   const [instagram, setInstagram] = useState(initial.instagram ?? '');
   const [facebook, setFacebook] = useState(initial.facebook ?? '');
   const [tiktok, setTiktok] = useState(initial.tiktok ?? '');
@@ -70,6 +74,9 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
       email,
       logoUrl,
       address,
+      country,
+      state,
+      town,
       instagram,
       facebook,
       tiktok,
@@ -228,6 +235,16 @@ export function BusinessProfileForm({ initial, submitLabel, busy = false, onSubm
         autoComplete="email"
         keyboardType="email-address"
         error={errors.email}
+      />
+
+      <LocationPicker
+        country={country}
+        state={state}
+        town={town}
+        onChangeCountry={setCountry}
+        onChangeState={setState}
+        onChangeTown={setTown}
+        compact
       />
 
       <button

@@ -8,12 +8,18 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { repo } from '@/data';
+import { repo, type PlanKey } from '@/data';
 import { businessKeys, settingsKeys, subscriptionKeys } from '@/data/queryKeys';
+import { resolvePlanKey } from '@/features/plans/entitlements';
 import { subscriptionPhase, subscriptionReadOnly, type SubscriptionPhase } from '@/lib/subscription';
 
 export function useSubscription() {
   return useQuery({ queryKey: subscriptionKeys.all, queryFn: () => repo.subscription.get() });
+}
+
+export function usePlanKey(): PlanKey {
+  const subscription = useSubscription();
+  return resolvePlanKey(subscription.data);
 }
 
 /** What is true now (a lapsed trial reads as `expired`), or `null` while loading. */
@@ -30,13 +36,15 @@ export function useReadOnly(): boolean {
 export function useRenewSubscription() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => repo.subscription.renew(),
+    mutationFn: (options?: { useDoikCoins?: boolean; planKey?: PlanKey }) =>
+      repo.subscription.renew(options),
     onSuccess: (renewed) => {
       client.setQueryData(subscriptionKeys.all, renewed);
       void client.invalidateQueries({ queryKey: subscriptionKeys.all });
-      // The business card and preferences show plan-dependent copy.
+      // The business card and preferences show plan-dependent copy & updated points.
       void client.invalidateQueries({ queryKey: businessKeys.all });
       void client.invalidateQueries({ queryKey: settingsKeys.all });
     },
   });
 }
+

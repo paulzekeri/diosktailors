@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { AppText } from '@/components/ui/AppText';
 import { Card } from '@/components/ui/Card';
@@ -23,6 +23,7 @@ import { colors, layout, radius, spacing } from '@/theme';
  */
 export function NewProjectPage() {
   const { id: customerId } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -38,6 +39,12 @@ export function NewProjectPage() {
 
   if (readOnly) return <PaywallNotice backTo={`/customers/${customerId ?? ''}`} />;
 
+  const prefillTitle = searchParams.get('styleTitle') ?? '';
+  const prefillPrice = searchParams.get('amountCharged') ?? '';
+  const prefillNotes = searchParams.get('notes') ?? '';
+  const parsedDays = Number(searchParams.get('days'));
+  const turnaroundDays = Number.isFinite(parsedDays) && parsedDays > 0 ? Math.round(parsedDays) : 14;
+
   const linkedLabel =
     primary && primaryCategory
       ? `${primaryCategory.name} · ${Object.values(primary.data).filter((value) => value !== null && value !== '').length} fields · ${formatShortDate(primary.updatedAt)}`
@@ -46,12 +53,15 @@ export function NewProjectPage() {
   return (
     <ProjectForm
       title="New Job (Project)"
-      subtitle={`${customer.data ? `For ${customer.data.fullName}` : 'For this customer'} · starts pending, due in two weeks`}
+      subtitle={`${customer.data ? `For ${customer.data.fullName}` : 'For this customer'} · starts pending, due in ${turnaroundDays} days`}
       submitLabel="Save job"
       initialValues={{
         ...EMPTY_PROJECT_FORM,
+        name: prefillTitle,
+        amountCharged: prefillPrice,
+        notes: prefillNotes,
         orderReceivedAt: todayISO(),
-        expectedDeliveryAt: addDaysISO(14),
+        expectedDeliveryAt: addDaysISO(turnaroundDays),
       }}
       busy={create.isPending}
       onClose={() => goBack(navigate, `/customers/${customerId}`)}

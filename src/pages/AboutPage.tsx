@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { DemoAccountsSection } from '@/components/auth/DemoAccountsSection';
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { BrandMark } from '@/components/ui/BrandMark';
@@ -90,6 +91,15 @@ export function AboutPage() {
       onPress: () => {
         setMenuOpen(false);
         startFree();
+      },
+    },
+    {
+      key: 'demo-accounts',
+      label: 'Test & demo accounts',
+      hint: 'Basic, Standard, Premium, Marketer & Admin',
+      onPress: () => {
+        setMenuOpen(false);
+        document.getElementById('test-accounts')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       },
     },
   ];
@@ -401,6 +411,10 @@ export function AboutPage() {
             ))}
           </div>
         </Card>
+      </div>
+
+      <div id="test-accounts" style={{ paddingLeft: 20, paddingRight: 20 }}>
+        <DemoAccountsSection mode="signIn" marginTop={spacing.lg} />
       </div>
 
       <div style={{ paddingLeft: 20, paddingRight: 20, paddingTop: 16 }}>

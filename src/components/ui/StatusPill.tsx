@@ -29,7 +29,7 @@ export function StatusPill({ status }: { status: ProjectStatus }) {
           left: spacing.md,
           right: spacing.md,
           height: 1,
-          backgroundColor: 'rgba(255,255,255,0.55)',
+          backgroundColor: 'var(--dioks-pill-sheen)',
           pointerEvents: 'none',
         }}
       />

@@ -8,6 +8,11 @@ export type ProjectStatus = 'pending' | 'in_progress' | 'completed' | 'delivered
 export type FieldGroup = 'upper' | 'lower' | 'length' | 'custom';
 export type SubscriptionStatus = 'trialing' | 'active' | 'expired' | 'cancelled';
 export type Gender = 'female' | 'male' | 'other';
+export type PlanKey = 'basic' | 'standard' | 'premium';
+export type UserRole = 'tailor' | 'marketer' | 'staff' | 'admin' | 'support';
+export type AdminRole = 'admin' | 'support';
+export type StaffRole = 'owner' | 'secretary' | 'tailor';
+export type PayoutStatus = 'pending' | 'approved' | 'paid' | 'rejected';
 
 export interface SocialLinks {
   instagram?: string;
@@ -24,10 +29,15 @@ export interface BusinessProfile {
   whatsappNumber: string;
   email?: string;
   address?: string;
+  country?: string;
+  state?: string;
+  town?: string;
   socialMedia: SocialLinks;
   registrationInfo?: string;
   preferredUnit: Unit;
   referralCode: string;
+  /** Internal point balance. Tailors earn DOIK POINT per subscribed invitee and can redeem points for a free annual renewal. */
+  doikCoins?: number;
   timezone: string;
   /** Opt-in: lets other tailors find this studio in the Tailor Directory for community invites. */
   discoverableInDirectory?: boolean;
@@ -65,6 +75,8 @@ export interface CategoryField {
   id: string;
   label: string;
   group: FieldGroup;
+  /** Optional measurement-book subsection (e.g. 'A. Length Measurements'). */
+  section?: string;
   type: 'number' | 'text';
   unit?: Unit;
   required?: boolean;
@@ -137,8 +149,15 @@ export interface Project {
   description?: string;
   instructions?: string;
   notes?: string;
+  /** Number of outfits/pieces in this job (e.g. 10 school uniform shirts). Defaults to 1. */
+  quantity?: number;
+  /** Price per piece in Naira. When set, quantity × unitPrice suggests amountCharged. */
+  unitPrice?: number;
   /** Agreed tailoring fee in Naira. Part payments and balances live in `FinanceEntry`. */
   amountCharged?: number;
+  /** Staff account assigned to sew/manage this job (Premium multi-user). */
+  assignedStaffId?: string;
+  assignedStaffName?: string;
   attachments: Attachment[];
   createdAt: string;
   updatedAt: string;
@@ -148,6 +167,7 @@ export interface Subscription {
   businessId: string;
   status: SubscriptionStatus;
   planName: string;
+  planKey?: PlanKey;
   trialEndsAt: string;
   currentPeriodEnd?: string;
 }
@@ -172,6 +192,12 @@ export interface AuthSession {
   fullName: string;
   businessId: string | null;
   hasProfile: boolean;
+  isAdmin?: boolean;
+  adminRole?: AdminRole;
+  role?: UserRole;
+  staffRole?: StaffRole;
+  staffMemberId?: string;
+  marketerId?: string;
 }
 
 export interface NewBusinessProfile {
@@ -182,10 +208,13 @@ export interface NewBusinessProfile {
   email?: string;
   logoUrl?: string;
   address?: string;
+  country?: string;
+  state?: string;
+  town?: string;
   socialMedia: SocialLinks;
   registrationInfo?: string;
   preferredUnit: Unit;
-  /** Code of the business that invited this one (optional). */
+  /** Code of the business or marketer that invited this one (optional). */
   referrerCode?: string;
   discoverableInDirectory?: boolean;
 }
@@ -194,6 +223,11 @@ export interface SignUpInput {
   fullName: string;
   email: string;
   password: string;
+  role?: 'tailor' | 'marketer';
+  phoneNumber?: string;
+  country?: string;
+  state?: string;
+  town?: string;
   referralCode?: string;
   acceptedTerms: boolean;
 }
@@ -252,6 +286,8 @@ export interface WhatsAppTemplate {
   updatedAt: string;
 }
 
+export type ThemeMode = 'light' | 'dark';
+
 /**
  * Per-business preferences (screen 34). Units live on `BusinessProfile` and the
  * default template on `Template.isDefault`, so they are not duplicated here.
@@ -261,8 +297,8 @@ export interface BusinessSettings {
   remindersEnabled: boolean;
   /** Local wall-clock time for due reminders, `HH:MM` (24-hour). */
   reminderTime: string;
-  /** Light only in V1; modelled so a dark theme is a data change, not a migration. */
-  theme: 'light';
+  /** Visual appearance mode persisted per studio. */
+  theme: ThemeMode;
   /** Set by the danger zone: account deletion is scheduled, never instant (P15 purges). */
   deletionRequestedAt?: string;
   updatedAt: string;
@@ -270,11 +306,14 @@ export interface BusinessSettings {
 
 export type ReferralStatus = 'trial' | 'subscribed';
 
-/** A business that joined with this business's code (screen 37, credits descoped). */
+/** A business that joined with a tailor or marketer referral code. */
 export interface Referral {
   id: string;
   referrerBusinessId: string;
+  referrerMarketerId?: string;
+  inviteeBusinessId?: string;
   inviteeBusinessName: string;
+  inviteeLocation?: string;
   joinedAt: string;
   status: ReferralStatus;
 }
@@ -383,4 +422,147 @@ export interface CommunityInvite {
   invitedByStudioName: string;
   status: 'pending' | 'accepted';
   createdAt: string;
+}
+
+export interface AdminConfig {
+  subscriptionPriceNgn: number;
+  basicPriceNgn: number;
+  standardPriceNgn: number;
+  premiumPriceNgn: number;
+  subscriptionDays: number;
+  trialDays: number;
+  referralBonusCoins: number;
+  coinRedemptionThreshold: number;
+  minPayoutPoints: number;
+  maxStaffSeats: number;
+  defaultAdminReferralCode: string;
+  promoEnabled: boolean;
+  promoCampaignVersion: string;
+  styleCatalogEnabled: boolean;
+  supportWhatsAppNumber?: string;
+  updatedAt: string;
+}
+
+export interface PromoSlide {
+  id: string;
+  badge: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  gradient: string;
+  active: boolean;
+  order: number;
+}
+
+export interface StyleCatalogItem {
+  id: string;
+  businessId: string;
+  title: string;
+  categoryId?: string;
+  categoryName?: string;
+  gender: CategoryGender;
+  imageUrl: string;
+  basePriceNgn?: number;
+  turnaroundDays?: number;
+  fabricNotes?: string;
+  featured?: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type NewStyleCatalogItem = Omit<
+  StyleCatalogItem,
+  'id' | 'businessId' | 'createdAt' | 'updatedAt'
+>;
+
+export interface MarketerProfile {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber: string;
+  country: string;
+  state: string;
+  town: string;
+  referralCode: string;
+  doikPoints: number;
+  bankName?: string;
+  accountNumber?: string;
+  accountName?: string;
+  cryptoWalletAddress?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PayoutRequest {
+  id: string;
+  marketerId: string;
+  marketerName: string;
+  marketerEmail: string;
+  pointsRequested: number;
+  amountNgn: number;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  cryptoWalletAddress?: string;
+  status: PayoutStatus;
+  paystackReference?: string;
+  note?: string;
+  requestedAt: string;
+  processedAt?: string;
+}
+
+export interface NewPayoutRequest {
+  pointsRequested: number;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  cryptoWalletAddress?: string;
+  note?: string;
+}
+
+export interface StaffMember {
+  id: string;
+  businessId: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  phoneNumber?: string;
+  role: StaffRole;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewStaffMember {
+  fullName: string;
+  email: string;
+  password: string;
+  phoneNumber?: string;
+  role: StaffRole;
+}
+
+export interface AdminUser {
+  id: string;
+  userId: string;
+  fullName: string;
+  email: string;
+  role: AdminRole;
+  active: boolean;
+  isPrimary?: boolean;
+  whatsappNumber?: string;
+  showOnSupport?: boolean;
+  roleTitle?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewAdminUser {
+  fullName: string;
+  email: string;
+  password: string;
+  role: AdminRole;
+  whatsappNumber?: string;
+  showOnSupport?: boolean;
+  roleTitle?: string;
 }

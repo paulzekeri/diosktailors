@@ -3,8 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { hasErrors, passwordStrength, validateEmail, validateSignUp, type SignUpValues } from '../validation';
 
 const valid: SignUpValues = {
+  role: 'tailor',
   fullName: 'Adaeze Okafor',
   email: 'adaeze@dioks.app',
+  phoneNumber: '',
+  country: 'Nigeria',
+  state: 'Lagos',
+  town: 'Lekki',
   password: 'Sewing2026!',
   confirmPassword: 'Sewing2026!',
   referralCode: '',
@@ -26,6 +31,15 @@ describe('validateEmail', () => {
 describe('validateSignUp', () => {
   it('passes a complete form', () => {
     expect(hasErrors(validateSignUp(valid))).toBe(false);
+  });
+
+  it('requires WhatsApp/phone when registering as a marketer', () => {
+    expect(validateSignUp({ ...valid, role: 'marketer', phoneNumber: '' }).phoneNumber).toBe(
+      'Enter your WhatsApp / phone number',
+    );
+    expect(hasErrors(validateSignUp({ ...valid, role: 'marketer', phoneNumber: '08031234567' }))).toBe(
+      false,
+    );
   });
 
   it('requires a full name of at least two characters', () => {

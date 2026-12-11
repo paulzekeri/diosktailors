@@ -22,8 +22,12 @@ export function useSaveBusiness() {
   });
 }
 
-export function useBusinessSettings() {
-  return useQuery({ queryKey: settingsKeys.detail(), queryFn: () => repo.settings.get() });
+export function useBusinessSettings(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: settingsKeys.detail(),
+    queryFn: () => repo.settings.get(),
+    enabled: options?.enabled ?? true,
+  });
 }
 
 export function useSaveBusinessSettings() {

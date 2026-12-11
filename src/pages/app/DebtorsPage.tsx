@@ -11,8 +11,10 @@ import { ReadOnlyBanner } from '@/components/ui/ReadOnlyBanner';
 import { SegmentedTabs } from '@/components/ui/SegmentedTabs';
 import { Skeleton, SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
+import { UpgradePromptCard } from '@/components/ui/UpgradePromptCard';
 import { CheckIcon, ChevronRightIcon, MessageCircleIcon, WalletIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useCustomers } from '@/features/customers/queries';
 import { RecordPaymentSheet } from '@/features/finance/RecordPaymentSheet';
 import { useFinanceEntries } from '@/features/finance/queries';
@@ -23,9 +25,10 @@ import {
   type CustomerReceivableGroup,
   type ProjectReceivable,
 } from '@/features/finance/summary';
+import { featureAllowed } from '@/features/plans/entitlements';
 import { useProjects } from '@/features/projects/queries';
 import { useBusiness } from '@/features/settings/queries';
-import { useReadOnly } from '@/features/subscription/queries';
+import { usePlanKey, useReadOnly } from '@/features/subscription/queries';
 import { formatNaira } from '@/lib/date';
 import { goBack, openExternalUrl } from '@/lib/navigation';
 import { whatsappUrl } from '@/lib/phone';
@@ -36,7 +39,10 @@ type FilterTab = 'all' | 'delivered';
 export function DebtorsPage() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { session } = useAuth();
+  const planKey = usePlanKey();
   const readOnly = useReadOnly();
+  const staffRole = session?.staffRole;
 
   const entriesQuery = useFinanceEntries();
   const projectsQuery = useProjects('all');
@@ -87,6 +93,29 @@ export function DebtorsPage() {
       return;
     }
     openExternalUrl(url);
+  }
+
+  if (staffRole === 'tailor') {
+    return (
+      <UpgradePromptCard
+        roleRestricted
+        title="Debtors overview is restricted"
+        description="Your Tailor staff role focuses on measurements, assigned jobs, and due dates. Contact the studio owner for customer balances."
+        backTo="/home"
+      />
+    );
+  }
+
+  if (!featureAllowed('debtors', planKey, staffRole)) {
+    return (
+      <UpgradePromptCard
+        requiredPlan="standard"
+        title="Studio Debtors overview unlocks on Standard"
+        description="Track every customer owing across all delivered and active jobs in one place and send WhatsApp reminders on Standard or Premium."
+        extraNote="Per-job balances remain visible inside each individual Job on Basic."
+        backTo="/home"
+      />
+    );
   }
 
   return (

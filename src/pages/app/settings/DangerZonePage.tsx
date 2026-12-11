@@ -11,9 +11,11 @@ import { SettingsSection } from '@/components/ui/SettingsSection';
 import { Sheet } from '@/components/ui/Sheet';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
+import { UpgradePromptCard } from '@/components/ui/UpgradePromptCard';
 import { repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useDeletedCustomers, usePurgeCustomer } from '@/features/customers/queries';
+import { staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
 import {
   useBusiness,
   useBusinessSettings,
@@ -31,7 +33,7 @@ type Confirm = 'signout' | 'purge';
 export function DangerZonePage() {
   const navigate = useNavigate();
   const toast = useToast();
-  const { signOut } = useAuth();
+  const { session, signOut } = useAuth();
 
   const readOnly = useReadOnly();
   const business = useBusiness();
@@ -81,6 +83,18 @@ export function DangerZonePage() {
     } finally {
       setPurging(false);
     }
+  }
+
+  if (!staffRoleCanAccessSettingsArea('danger', session?.staffRole)) {
+    return (
+      <UpgradePromptCard
+        roleRestricted
+        title="Owner access required"
+        description="Only the studio owner can purge deleted records or schedule studio account deletion."
+        backTo="/settings"
+        backLabel="← Settings"
+      />
+    );
   }
 
   return (

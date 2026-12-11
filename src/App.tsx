@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AppFrame } from '@/components/layout/AppFrame';
 import { ToastProvider } from '@/components/ui/Toast';
-import { AuthProvider } from '@/features/auth/AuthProvider';
+import { AuthProvider, useAuth } from '@/features/auth/AuthProvider';
+import { useBusinessSettings } from '@/features/settings/queries';
+import { applyDocumentTheme, resolveThemeMode } from '@/theme';
 import { AboutPage } from '@/pages/AboutPage';
 import { DevGalleryPage } from '@/pages/DevGalleryPage';
 import { EntryPage } from '@/pages/EntryPage';
@@ -16,6 +18,7 @@ import { DebtorsPage } from '@/pages/app/DebtorsPage';
 import { IncomeTrackerPage } from '@/pages/app/IncomeTrackerPage';
 import { NotificationsPage } from '@/pages/app/NotificationsPage';
 import { PaywallPage } from '@/pages/app/PaywallPage';
+import { StyleCatalogPage } from '@/pages/app/StyleCatalogPage';
 import { SupportPage } from '@/pages/app/SupportPage';
 import { TabsLayout } from '@/pages/app/TabsLayout';
 import { TrashPage } from '@/pages/app/TrashPage';
@@ -35,6 +38,7 @@ import { ExportDataPage } from '@/pages/app/settings/ExportDataPage';
 import { PreferencesPage } from '@/pages/app/settings/PreferencesPage';
 import { ReferralSettingsPage } from '@/pages/app/settings/ReferralSettingsPage';
 import { SettingsPage } from '@/pages/app/settings/SettingsPage';
+import { StaffAccountsPage } from '@/pages/app/settings/StaffAccountsPage';
 import { SubscriptionPage } from '@/pages/app/settings/SubscriptionPage';
 import { WhatsAppTemplatesPage } from '@/pages/app/settings/WhatsAppTemplatesPage';
 import { CustomersPage } from '@/pages/app/tabs/CustomersPage';
@@ -52,6 +56,41 @@ import { OnboardingLayout } from '@/pages/onboarding/OnboardingLayout';
 import { ReferralOnboardingPage } from '@/pages/onboarding/ReferralOnboardingPage';
 import { UnitsOnboardingPage } from '@/pages/onboarding/UnitsOnboardingPage';
 import { WelcomePage } from '@/pages/onboarding/WelcomePage';
+import { AdminLayout } from '@/pages/admin/AdminLayout';
+import { AdminDashboardPage } from '@/pages/admin/AdminDashboardPage';
+import { AdminTailorsPage } from '@/pages/admin/AdminTailorsPage';
+import { AdminMarketersPage } from '@/pages/admin/AdminMarketersPage';
+import { AdminCategoriesPage } from '@/pages/admin/AdminCategoriesPage';
+import { AdminAdvertsPage } from '@/pages/admin/AdminAdvertsPage';
+import { AdminSettingsPage } from '@/pages/admin/AdminSettingsPage';
+import { AdminTeamPage } from '@/pages/admin/AdminTeamPage';
+import { MarketerGuardLayout } from '@/pages/marketer/MarketerGuardLayout';
+import { MarketerDashboardPage } from '@/pages/marketer/MarketerDashboardPage';
+
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { session } = useAuth();
+  if (session?.adminRole !== 'admin') {
+    return <Navigate to="/admin" replace />;
+  }
+  return <>{children}</>;
+}
+
+function ThemeSync() {
+  const { status, session } = useAuth();
+  const enabled =
+    status === 'signedIn' &&
+    Boolean(session?.hasProfile) &&
+    !session?.isAdmin &&
+    session?.role !== 'marketer';
+  const settings = useBusinessSettings({ enabled });
+
+  useEffect(() => {
+    if (!enabled || !settings.data) return;
+    applyDocumentTheme(resolveThemeMode(settings.data.theme));
+  }, [enabled, settings.data]);
+
+  return null;
+}
 
 export function App() {
   const [queryClient] = useState(
@@ -66,6 +105,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
+        <ThemeSync />
         <BrowserRouter>
           <AppFrame>
             <ToastProvider>
@@ -77,6 +117,20 @@ export function App() {
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
                 <Route path="/dev/gallery" element={<DevGalleryPage />} />
+
+                <Route path="/admin" element={<AdminLayout />}>
+                  <Route index element={<AdminDashboardPage />} />
+                  <Route path="tailors" element={<AdminTailorsPage />} />
+                  <Route path="marketers" element={<AdminMarketersPage />} />
+                  <Route path="categories" element={<AdminOnly><AdminCategoriesPage /></AdminOnly>} />
+                  <Route path="adverts" element={<AdminOnly><AdminAdvertsPage /></AdminOnly>} />
+                  <Route path="team" element={<AdminOnly><AdminTeamPage /></AdminOnly>} />
+                  <Route path="settings" element={<AdminOnly><AdminSettingsPage /></AdminOnly>} />
+                </Route>
+
+                <Route path="/marketer" element={<MarketerGuardLayout />}>
+                  <Route index element={<MarketerDashboardPage />} />
+                </Route>
 
                 <Route path="/onboarding" element={<OnboardingLayout />}>
                   <Route index element={<Navigate to="/onboarding/welcome" replace />} />
@@ -108,6 +162,7 @@ export function App() {
                   <Route path="/projects/:id/attachments" element={<AttachmentsPage />} />
 
                   <Route path="/archived" element={<ArchivedPage />} />
+                  <Route path="/catalog" element={<StyleCatalogPage />} />
                   <Route path="/community" element={<CommunityPage />} />
                   <Route path="/community/:id" element={<CommunityDetailPage />} />
                   <Route path="/debtors" element={<DebtorsPage />} />
@@ -124,6 +179,7 @@ export function App() {
                   <Route path="/settings/whatsapp-templates" element={<WhatsAppTemplatesPage />} />
                   <Route path="/settings/preferences" element={<PreferencesPage />} />
                   <Route path="/settings/subscription" element={<SubscriptionPage />} />
+                  <Route path="/settings/staff" element={<StaffAccountsPage />} />
                   <Route path="/settings/referral" element={<ReferralSettingsPage />} />
                   <Route path="/settings/export" element={<ExportDataPage />} />
                   <Route path="/settings/danger" element={<DangerZonePage />} />

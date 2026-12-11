@@ -1,7 +1,242 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Light Theme Tokens */
+  --dioks-canvas: #F8F7F2;
+  --dioks-canvas-rgb: 248, 247, 242;
+  --dioks-backdrop: #E7E6DF;
+  --dioks-backdrop-rgb: 231, 230, 223;
+  --dioks-surface: #FFFFFF;
+  --dioks-surface-rgb: 255, 255, 255;
+  --dioks-surface-muted: #F4F2EA;
+  --dioks-surface-muted-rgb: 244, 242, 234;
+  --dioks-border: #ECEBE4;
+  --dioks-border-rgb: 236, 235, 228;
+  --dioks-border-strong: #DCDAD0;
+  --dioks-border-strong-rgb: 220, 218, 208;
+  --dioks-frame-border: #E2E0D5;
+  --dioks-frame-border-rgb: 226, 224, 213;
+  --dioks-hairline: #F0EFE8;
+  --dioks-hairline-rgb: 240, 239, 232;
+  --dioks-highlight: #FFFFFF;
+  --dioks-highlight-rgb: 255, 255, 255;
+  --dioks-canvas-deep: #F1EFE6;
+  --dioks-canvas-deep-rgb: 241, 239, 230;
+  --dioks-surface-raised: #FAF9F5;
+  --dioks-surface-raised-rgb: 250, 249, 245;
+  --dioks-surface-well: #FBFBF6;
+  --dioks-surface-well-rgb: 251, 251, 246;
+  --dioks-sage: #E6ECE4;
+  --dioks-sage-rgb: 230, 236, 228;
+
+  --dioks-ink: #141A15;
+  --dioks-ink-rgb: 20, 26, 21;
+  --dioks-ink-muted: #4A554C;
+  --dioks-ink-muted-rgb: 74, 85, 76;
+  --dioks-ink-subtle: #5F6A60;
+  --dioks-ink-subtle-rgb: 95, 106, 96;
+  --dioks-white: #FFFFFF;
+  --dioks-white-rgb: 255, 255, 255;
+
+  --dioks-primary: #0C7A1B;
+  --dioks-primary-rgb: 12, 122, 27;
+  --dioks-primary-solid: #0C7A1B;
+  --dioks-primary-solid-rgb: 12, 122, 27;
+  --dioks-primary-pressed: #096315;
+  --dioks-primary-pressed-rgb: 9, 99, 21;
+  --dioks-primary-deep: #16301B;
+  --dioks-primary-deep-rgb: 22, 48, 27;
+  --dioks-primary-soft: #E5F3E6;
+  --dioks-primary-soft-rgb: 229, 243, 230;
+  --dioks-primary-tint: #F1F8F1;
+  --dioks-primary-tint-rgb: 241, 248, 241;
+  --dioks-gold: #C8A15A;
+  --dioks-gold-rgb: 200, 161, 90;
+  --dioks-gold-soft: #FBF5E8;
+  --dioks-gold-soft-rgb: 251, 245, 232;
+
+  --dioks-success: #1F7A5C;
+  --dioks-success-rgb: 31, 122, 92;
+  --dioks-success-soft: #E8F3EE;
+  --dioks-success-soft-rgb: 232, 243, 238;
+  --dioks-warning: #8F540B;
+  --dioks-warning-rgb: 143, 84, 11;
+  --dioks-warning-soft: #FBF0E2;
+  --dioks-warning-soft-rgb: 251, 240, 226;
+  --dioks-danger: #B3261E;
+  --dioks-danger-rgb: 179, 38, 30;
+  --dioks-danger-solid: #B3261E;
+  --dioks-danger-solid-rgb: 179, 38, 30;
+  --dioks-danger-soft: #FCECEA;
+  --dioks-danger-soft-rgb: 252, 236, 234;
+  --dioks-info: #2F5DA8;
+  --dioks-info-rgb: 47, 93, 168;
+  --dioks-info-soft: #EAF0FA;
+  --dioks-info-soft-rgb: 234, 240, 250;
+  --dioks-violet: #4B3FA0;
+  --dioks-violet-rgb: 75, 63, 160;
+  --dioks-violet-soft: #EFEDFA;
+  --dioks-violet-soft-rgb: 239, 237, 250;
+
+  --dioks-whatsapp: #25D366;
+  --dioks-whatsapp-rgb: 37, 211, 102;
+  --dioks-whatsapp-deep: #128C7E;
+  --dioks-whatsapp-deep-rgb: 18, 140, 126;
+
+  --dioks-skeleton: #EDEAE1;
+  --dioks-skeleton-rgb: 237, 234, 225;
+  --dioks-skeleton-highlight: #F7F5EE;
+  --dioks-skeleton-highlight-rgb: 247, 245, 238;
+
+  --dioks-online: #32D74B;
+  --dioks-online-rgb: 50, 215, 75;
+  --dioks-toast-bg: #141A15;
+  --dioks-toast-bg-rgb: 20, 26, 21;
+  --dioks-toast-success: #1F7A5C;
+  --dioks-toast-success-rgb: 31, 122, 92;
+
+  /* Tab bar, sheen, shadows & interactions */
+  --dioks-tab-bar-bg: #16301B;
+  --dioks-tab-active-tint: #F8F7F2;
+  --dioks-tab-inactive-tint: rgba(248, 247, 242, 0.66);
+  --dioks-tab-bar-border: transparent;
+  --dioks-pill-sheen: rgba(255, 255, 255, 0.55);
+
+  --dioks-shadow-e1: 0 2px 12px rgba(20, 17, 15, 0.06);
+  --dioks-shadow-e2: 0 8px 20px rgba(20, 17, 15, 0.10);
+  --dioks-shadow-e3: 0 -4px 28px rgba(20, 17, 15, 0.18);
+  --dioks-shadow-ambient: 0 10px 24px rgba(22, 48, 27, 0.08);
+  --dioks-shadow-brand: 0 10px 18px rgba(12, 122, 27, 0.30);
+  --dioks-shadow-brand-soft: 0 4px 12px rgba(12, 122, 27, 0.16);
+  --dioks-shadow-focus: 0 0 0 3px rgba(12, 122, 27, 0.14);
+  --dioks-shadow-top: 0 -4px 18px rgba(22, 48, 27, 0.10);
+
+  --dioks-row-hover: #FAF9F5;
+  --dioks-row-active: #F4F2EA;
+  --dioks-card-hover-border: #DCDAD0;
+  --dioks-card-hover-shadow: 0 12px 26px rgba(22, 48, 27, 0.11);
+}
+
+.dark {
+  color-scheme: dark;
+
+  /* Dark Theme Tokens — Midnight Oceanic Slate-Teal (#0E212B) */
+  --dioks-canvas: #0E212B;
+  --dioks-canvas-rgb: 14, 33, 43;
+  --dioks-backdrop: #08141B;
+  --dioks-backdrop-rgb: 8, 20, 27;
+  --dioks-surface: #132B38;
+  --dioks-surface-rgb: 19, 43, 56;
+  --dioks-surface-muted: #163140;
+  --dioks-surface-muted-rgb: 22, 49, 64;
+  --dioks-border: #214254;
+  --dioks-border-rgb: 33, 66, 84;
+  --dioks-border-strong: #2E586E;
+  --dioks-border-strong-rgb: 46, 88, 110;
+  --dioks-frame-border: #254A5E;
+  --dioks-frame-border-rgb: 37, 74, 94;
+  --dioks-hairline: #1B3746;
+  --dioks-hairline-rgb: 27, 55, 70;
+  --dioks-highlight: #24495C;
+  --dioks-highlight-rgb: 36, 73, 92;
+  --dioks-canvas-deep: #0A1921;
+  --dioks-canvas-deep-rgb: 10, 25, 33;
+  --dioks-surface-raised: #183544;
+  --dioks-surface-raised-rgb: 24, 53, 68;
+  --dioks-surface-well: #0B1B24;
+  --dioks-surface-well-rgb: 11, 27, 36;
+  --dioks-sage: #143331;
+  --dioks-sage-rgb: 20, 51, 49;
+
+  --dioks-ink: #F3F7F9;
+  --dioks-ink-rgb: 243, 247, 249;
+  --dioks-ink-muted: #A3B7C3;
+  --dioks-ink-muted-rgb: 163, 183, 195;
+  --dioks-ink-subtle: #8299A6;
+  --dioks-ink-subtle-rgb: 130, 153, 166;
+  --dioks-white: #FFFFFF;
+  --dioks-white-rgb: 255, 255, 255;
+
+  --dioks-primary: #27B853;
+  --dioks-primary-rgb: 39, 184, 83;
+  --dioks-primary-solid: #138234;
+  --dioks-primary-solid-rgb: 19, 130, 52;
+  --dioks-primary-pressed: #0F6D2B;
+  --dioks-primary-pressed-rgb: 15, 109, 43;
+  --dioks-primary-deep: #9AE8B0;
+  --dioks-primary-deep-rgb: 154, 232, 176;
+  --dioks-primary-soft: #163F36;
+  --dioks-primary-soft-rgb: 22, 63, 54;
+  --dioks-primary-tint: #12322F;
+  --dioks-primary-tint-rgb: 18, 50, 47;
+  --dioks-gold: #E0BA6D;
+  --dioks-gold-rgb: 224, 186, 109;
+  --dioks-gold-soft: #2D291E;
+  --dioks-gold-soft-rgb: 45, 41, 30;
+
+  --dioks-success: #45C897;
+  --dioks-success-rgb: 69, 200, 151;
+  --dioks-success-soft: #123833;
+  --dioks-success-soft-rgb: 18, 56, 51;
+  --dioks-warning: #EBAE4D;
+  --dioks-warning-rgb: 235, 174, 77;
+  --dioks-warning-soft: #31271A;
+  --dioks-warning-soft-rgb: 49, 39, 26;
+  --dioks-danger: #F2766F;
+  --dioks-danger-rgb: 242, 118, 111;
+  --dioks-danger-solid: #C6332A;
+  --dioks-danger-solid-rgb: 198, 51, 42;
+  --dioks-danger-soft: #3A1E24;
+  --dioks-danger-soft-rgb: 58, 30, 36;
+  --dioks-info: #73ABFA;
+  --dioks-info-rgb: 115, 171, 250;
+  --dioks-info-soft: #162E4A;
+  --dioks-info-soft-rgb: 22, 46, 74;
+  --dioks-violet: #A89CF7;
+  --dioks-violet-rgb: 168, 156, 247;
+  --dioks-violet-soft: #232347;
+  --dioks-violet-soft-rgb: 35, 35, 71;
+
+  --dioks-whatsapp: #25D366;
+  --dioks-whatsapp-rgb: 37, 211, 102;
+  --dioks-whatsapp-deep: #148F7E;
+  --dioks-whatsapp-deep-rgb: 20, 143, 126;
+
+  --dioks-skeleton: #173240;
+  --dioks-skeleton-rgb: 23, 50, 64;
+  --dioks-skeleton-highlight: #204354;
+  --dioks-skeleton-highlight-rgb: 32, 67, 84;
+
+  --dioks-online: #32D74B;
+  --dioks-online-rgb: 50, 215, 75;
+  --dioks-toast-bg: #1B3C4E;
+  --dioks-toast-bg-rgb: 27, 60, 78;
+  --dioks-toast-success: #187556;
+  --dioks-toast-success-rgb: 24, 117, 86;
+
+  --dioks-tab-bar-bg: #091820;
+  --dioks-tab-active-tint: #FFFFFF;
+  --dioks-tab-inactive-tint: rgba(243, 247, 249, 0.62);
+  --dioks-tab-bar-border: #1C3847;
+  --dioks-pill-sheen: rgba(255, 255, 255, 0.14);
+
+  --dioks-shadow-e1: 0 2px 12px rgba(2, 9, 13, 0.35);
+  --dioks-shadow-e2: 0 8px 24px rgba(2, 9, 13, 0.48);
+  --dioks-shadow-e3: 0 -4px 28px rgba(2, 9, 13, 0.56);
+  --dioks-shadow-ambient: 0 10px 24px rgba(2, 9, 13, 0.32);
+  --dioks-shadow-brand: 0 10px 18px rgba(19, 130, 52, 0.34);
+  --dioks-shadow-brand-soft: 0 4px 12px rgba(19, 130, 52, 0.22);
+  --dioks-shadow-focus: 0 0 0 3px rgba(39, 184, 83, 0.24);
+  --dioks-shadow-top: 0 -4px 20px rgba(2, 9, 13, 0.42);
+
+  --dioks-row-hover: #173444;
+  --dioks-row-active: #1C3E51;
+  --dioks-card-hover-border: #2E586E;
+  --dioks-card-hover-shadow: 0 12px 26px rgba(2, 9, 13, 0.44);
 }
 
 html,
@@ -9,8 +244,8 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #e7e6df;
-  color: #141a15;
+  background-color: var(--dioks-backdrop);
+  color: var(--dioks-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -65,7 +300,7 @@ select {
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
-  outline: 2px solid #0c7a1b;
+  outline: 2px solid var(--dioks-primary);
   outline-offset: 2px;
 }
 
@@ -75,11 +310,11 @@ a:focus-visible,
 }
 @media (hover: hover) {
   .dioks-row-btn:hover {
-    background-color: #faf9f5 !important;
+    background-color: var(--dioks-row-hover) !important;
   }
 }
 .dioks-row-btn:active {
-  background-color: #f4f2ea !important;
+  background-color: var(--dioks-row-active) !important;
 }
 
 /* Interactive card hover & press feedback */
@@ -92,8 +327,8 @@ a:focus-visible,
 }
 @media (hover: hover) {
   .dioks-pressable-card:hover {
-    border-color: #dcdad0 !important;
-    box-shadow: 0 12px 26px rgba(22, 48, 27, 0.11) !important;
+    border-color: var(--dioks-card-hover-border) !important;
+    box-shadow: var(--dioks-card-hover-shadow) !important;
   }
 }
 .dioks-pressable-card:active {
@@ -139,4 +374,3 @@ a:focus-visible,
     transition: none !important;
   }
 }
-

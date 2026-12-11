@@ -1,4 +1,5 @@
 import type { Subscription } from '@/data/types';
+import { PLAN_NAMES, resolvePlanKey } from '@/features/plans/entitlements';
 import { subscriptionSummary } from '@/lib/subscription';
 
 /**
@@ -14,5 +15,6 @@ export const READ_ONLY_COPY = {
 
 /** One line for the settings hub's subscription row. */
 export function subscriptionRowValue(sub: Subscription): string {
-  return subscriptionSummary(sub);
+  const tier = PLAN_NAMES[resolvePlanKey(sub)];
+  return `${tier} · ${subscriptionSummary(sub)}`;
 }

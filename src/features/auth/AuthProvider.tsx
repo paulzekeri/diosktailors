@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { repo, repositoryErrorCopy, toRepositoryError, type AuthSession, type SignUpInput } from '@/data';
@@ -20,6 +21,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
   const [status, setStatus] = useState<Status>('loading');
   const [session, setSession] = useState<AuthSession | null>(null);
   const [busy, setBusy] = useState(false);
@@ -45,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       const next = await repo.auth.signIn({ email, password });
+      queryClient.clear();
       setSession(next);
       setStatus('signedIn');
       return next;
@@ -55,13 +58,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [queryClient]);
 
   const signUp = useCallback(async (input: SignUpInput) => {
     setBusy(true);
     setError(null);
     try {
       const next = await repo.auth.signUp(input);
+      queryClient.clear();
       setSession(next);
       setStatus('signedIn');
       return next;
@@ -72,19 +76,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [queryClient]);
 
   const signOut = useCallback(async () => {
     setBusy(true);
     try {
       await repo.auth.signOut();
     } finally {
+      queryClient.clear();
       setSession(null);
       setStatus('signedOut');
       setBusy(false);
       setError(null);
     }
-  }, []);
+  }, [queryClient]);
 
   const requestReset = useCallback(async (email: string) => {
     setBusy(true);

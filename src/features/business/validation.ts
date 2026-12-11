@@ -45,6 +45,9 @@ export const businessFormSchema = z.object({
   email: optionalEmail,
   logoUrl: z.string().trim().optional(),
   address: z.string().trim().max(LINE_MAX, `Keep the address under ${LINE_MAX} characters`),
+  country: z.string().trim().optional().default('Nigeria'),
+  state: z.string().trim().optional().default(''),
+  town: z.string().trim().optional().default(''),
   instagram: optionalHandle,
   facebook: optionalHandle,
   tiktok: optionalHandle,
@@ -65,6 +68,9 @@ export const EMPTY_BUSINESS_FORM: BusinessFormValues = {
   email: '',
   logoUrl: undefined,
   address: '',
+  country: 'Nigeria',
+  state: 'Lagos',
+  town: '',
   instagram: '',
   facebook: '',
   tiktok: '',
@@ -88,6 +94,9 @@ export type BusinessProfilePatch = Pick<
   | 'phoneNumber'
   | 'email'
   | 'address'
+  | 'country'
+  | 'state'
+  | 'town'
   | 'logoUrl'
   | 'registrationInfo'
   | 'discoverableInDirectory'
@@ -110,6 +119,9 @@ export function toBusinessProfilePatch(values: ValidBusinessForm): BusinessProfi
     phoneNumber: phone ?? undefined,
     email: values.email || undefined,
     address: values.address || undefined,
+    country: values.country || undefined,
+    state: values.state || undefined,
+    town: values.town || undefined,
     logoUrl: values.logoUrl || undefined,
     registrationInfo: values.registrationInfo || undefined,
     discoverableInDirectory: values.discoverableInDirectory ?? false,
@@ -131,6 +143,9 @@ export function toBusinessFormValues(
     | 'email'
     | 'logoUrl'
     | 'address'
+    | 'country'
+    | 'state'
+    | 'town'
     | 'socialMedia'
     | 'registrationInfo'
     | 'discoverableInDirectory'
@@ -144,6 +159,9 @@ export function toBusinessFormValues(
     email: business.email ?? '',
     logoUrl: business.logoUrl,
     address: business.address ?? '',
+    country: business.country ?? 'Nigeria',
+    state: business.state ?? '',
+    town: business.town ?? '',
     instagram: business.socialMedia.instagram ?? '',
     facebook: business.socialMedia.facebook ?? '',
     tiktok: business.socialMedia.tiktok ?? '',

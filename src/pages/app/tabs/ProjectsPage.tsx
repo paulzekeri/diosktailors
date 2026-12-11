@@ -13,6 +13,7 @@ import { SkeletonList } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { ChevronRightIcon, PlusIcon, ProjectsIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError, type ProjectFilter } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useCustomers } from '@/features/customers/queries';
 import { useFinanceEntries } from '@/features/finance/queries';
 import { projectPaymentSummary } from '@/features/finance/summary';
@@ -75,9 +76,13 @@ function isValidFilter(value: string | null): value is ProjectFilter {
 
 export function ProjectsPage() {
   const navigate = useNavigate();
+  const { session } = useAuth();
+  const isTailorStaff = session?.staffRole === 'tailor';
+  const myStaffId = session?.staffMemberId;
   const [searchParams, setSearchParams] = useSearchParams();
   const paramFilter = searchParams.get('filter');
   const [filter, setFilter] = useState<ProjectFilter>(isValidFilter(paramFilter) ? paramFilter : 'active');
+  const [assignedToMe, setAssignedToMe] = useState<boolean>(Boolean(isTailorStaff && myStaffId));
   const [term, setTerm] = useState('');
   const debouncedTerm = useDebouncedValue(term, 150);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -113,10 +118,13 @@ export function ProjectsPage() {
   }, [customers.data, customerSearch]);
 
   const allRows = projects.data ?? [];
-  const rows = useMemo(
-    () => filterProjectsByTerm(allRows, names, debouncedTerm),
-    [allRows, names, debouncedTerm],
-  );
+  const rows = useMemo(() => {
+    const scoped =
+      assignedToMe && myStaffId
+        ? allRows.filter((project) => project.assignedStaffId === myStaffId)
+        : allRows;
+    return filterProjectsByTerm(scoped, names, debouncedTerm);
+  }, [allRows, assignedToMe, myStaffId, names, debouncedTerm]);
   const searching = debouncedTerm.trim().length > 0;
   const openCount = rows.filter((project) => !['delivered', 'archived'].includes(project.status)).length;
   const filterLabel = FILTERS.find((option) => option.value === filter)?.label.toLowerCase() ?? '';
@@ -211,6 +219,39 @@ export function ProjectsPage() {
             );
           })}
         </div>
+
+        {myStaffId ? (
+          <div style={{ display: 'flex', flexDirection: 'row', gap: spacing.xs }}>
+            {[
+              { id: 'mine', label: 'Assigned to me', active: assignedToMe, onPress: () => setAssignedToMe(true) },
+              { id: 'all', label: 'All studio jobs', active: !assignedToMe, onPress: () => setAssignedToMe(false) },
+            ].map((chip) => (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={chip.onPress}
+                style={{
+                  minHeight: 38,
+                  paddingLeft: spacing.md,
+                  paddingRight: spacing.md,
+                  borderRadius: radius.full,
+                  border: `1px solid ${chip.active ? colors.primary : colors.border}`,
+                  backgroundColor: chip.active ? colors.primaryTint : colors.surface,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <AppText
+                  variant="caption"
+                  weight="semiBold"
+                  color={chip.active ? colors.primaryDeep : colors.inkMuted}
+                >
+                  {chip.label}
+                </AppText>
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       {projects.isLoading ? (
@@ -253,7 +294,7 @@ export function ProjectsPage() {
             const pay = projectPaymentSummary(project, entries);
             const isDebtor = project.status === 'delivered' && pay.balance > 0;
             const payLabel =
-              pay.charged > 0
+              !isTailorStaff && pay.charged > 0
                 ? pay.balance === 0
                   ? 'Paid'
                   : isDebtor
@@ -283,9 +324,11 @@ export function ProjectsPage() {
                 <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
                   <AppText variant="label" numberOfLines={1}>
                     {project.name}
+                    {project.quantity && project.quantity > 1 ? ` × ${project.quantity}` : ''}
                   </AppText>
                   <AppText variant="caption" color={colors.inkMuted} numberOfLines={1}>
                     {names[project.customerId] ?? 'Customer'}
+                    {project.assignedStaffName ? ` · ${project.assignedStaffName}` : ''}
                     {filter !== 'scheduled' && hasScheduledStart && project.proposedStartAt
                       ? ` · starts ${formatShortDate(project.proposedStartAt)}`
                       : ''}

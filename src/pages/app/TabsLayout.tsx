@@ -76,6 +76,7 @@ export function TabsLayout() {
           paddingTop: 4,
           paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 6px)',
           backgroundColor: tabBarTheme.background,
+          borderTop: `1px solid ${tabBarTheme.border}`,
           display: 'flex',
           flexDirection: 'row',
           alignItems: 'center',

@@ -1,10 +1,13 @@
 import { useNavigate } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 
 import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
 import { SettingsSection, type SettingsRow } from '@/components/ui/SettingsSection';
 import { MessageCircleIcon, SparklesIcon } from '@/components/ui/icons';
+import { repo } from '@/data';
 import { useBusiness } from '@/features/settings/queries';
 import { goBack, openExternalUrl } from '@/lib/navigation';
 import { whatsappUrl } from '@/lib/phone';
@@ -31,20 +34,30 @@ const FAQ: ReadonlyArray<{ q: string; a: string }> = [
 
 export function SupportPage() {
   const navigate = useNavigate();
-  const business = useBusiness();
+  const configQuery = useQuery({
+    queryKey: ['system-config'],
+    queryFn: () => repo.system.getConfig(),
+  });
+  const supportQuery = useQuery({
+    queryKey: ['support-contacts'],
+    queryFn: () => repo.system.listSupportContacts(),
+  });
 
-  function chatOnWhatsApp() {
-    const url = whatsappUrl(business.data?.whatsappNumber, 'Hello DIOKS support,');
+  const supportContacts = supportQuery.data ?? [];
+  const defaultWhatsapp = configQuery.data?.supportWhatsAppNumber || '+2348031234567';
+
+  function chatWith(number?: string) {
+    const url = whatsappUrl(number || defaultWhatsapp, 'Hello DIOKS support,');
     if (url) openExternalUrl(url);
   }
 
   const rows: SettingsRow[] = [
     {
       key: 'whatsapp',
-      label: 'Chat on WhatsApp',
-      hint: 'A person replies during working hours',
+      label: 'Chat on WhatsApp (DIOKS Desk)',
+      hint: 'A support person replies during working hours',
       icon: <MessageCircleIcon size={20} color={colors.whatsappDeep} />,
-      onPress: chatOnWhatsApp,
+      onPress: () => chatWith(defaultWhatsapp),
     },
     {
       key: 'chat',
@@ -85,8 +98,36 @@ export function SupportPage() {
         </AppText>
       </div>
 
-      <Button label="Chat on WhatsApp" variant="whatsapp" onPress={chatOnWhatsApp} />
-      <SettingsSection title="Chat" rows={rows} />
+      {supportContacts.length > 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+          <AppText variant="h3">Chat with Support Team</AppText>
+          {supportContacts.map((contact) => (
+            <Card key={contact.id} style={{ gap: spacing.sm }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <AppText variant="h3">{contact.fullName}</AppText>
+                  <AppText variant="caption" color={colors.primaryDeep} weight="semiBold">
+                    {contact.roleTitle || 'Support Specialist'}
+                  </AppText>
+                  <AppText variant="caption" color={colors.inkMuted}>
+                    {contact.whatsappNumber || defaultWhatsapp}
+                  </AppText>
+                </div>
+                <Button
+                  label="Chat on WhatsApp"
+                  variant="whatsapp"
+                  fullWidth={false}
+                  onPress={() => chatWith(contact.whatsappNumber)}
+                />
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Button label="Chat on WhatsApp" variant="whatsapp" onPress={() => chatWith(defaultWhatsapp)} />
+      )}
+
+      <SettingsSection title="Support Channels" rows={rows} />
 
       <SettingsSection
         title="Common questions"

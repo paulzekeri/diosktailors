@@ -1,10 +1,11 @@
 import type { CSSProperties } from 'react';
 
 /**
- * DIOKS FashionSuite design tokens — light theme (V1).
- * Source of truth: DIOKS_FashionSuite_Design_and_Dev_Plan.md §4.2–4.4
+ * DIOKS FashionSuite design tokens — dual-theme (Light ivory & Dark #0E212B midnight slate-teal).
+ * `colors.*` resolves to CSS custom properties declared in `src/index.css` so every
+ * component, chart, SVG schematic, and surface responds immediately to `.dark` on `<html>`.
  */
-export const colors = {
+export const LIGHT_COLORS = {
   // surfaces — warm tailoring ivory
   canvas: '#F8F7F2',
   backdrop: '#E7E6DF',
@@ -28,6 +29,7 @@ export const colors = {
 
   // brand — DIOKS logo green + forest ink
   primary: '#0C7A1B',
+  primarySolid: '#0C7A1B',
   primaryPressed: '#096315',
   primaryDeep: '#16301B',
   primarySoft: '#E5F3E6',
@@ -41,6 +43,7 @@ export const colors = {
   warning: '#8F540B',
   warningSoft: '#FBF0E2',
   danger: '#B3261E',
+  dangerSolid: '#B3261E',
   dangerSoft: '#FCECEA',
   info: '#2F5DA8',
   infoSoft: '#EAF0FA',
@@ -55,17 +58,131 @@ export const colors = {
   skeleton: '#EDEAE1',
   skeletonHighlight: '#F7F5EE',
 
-  // presence
+  // presence & feedback
   online: '#32D74B',
+  toastBg: '#141A15',
+  toastSuccess: '#1F7A5C',
+} as const;
+
+export const DARK_COLORS: Record<keyof typeof LIGHT_COLORS, string> = {
+  // surfaces — midnight oceanic slate-teal (#0E212B), never pure black
+  canvas: '#0E212B',
+  backdrop: '#08141B',
+  surface: '#132B38',
+  surfaceMuted: '#163140',
+  border: '#214254',
+  borderStrong: '#2E586E',
+  frameBorder: '#254A5E',
+  hairline: '#1B3746',
+  highlight: '#24495C',
+  canvasDeep: '#0A1921',
+  surfaceRaised: '#183544',
+  surfaceWell: '#0B1B24',
+  sage: '#143331',
+
+  // text
+  ink: '#F3F7F9',
+  inkMuted: '#A3B7C3',
+  inkSubtle: '#8299A6',
+  white: '#FFFFFF',
+
+  // brand — accessible emerald on #0E212B + deep green on solid CTAs
+  primary: '#27B853',
+  primarySolid: '#138234',
+  primaryPressed: '#0F6D2B',
+  primaryDeep: '#9AE8B0',
+  primarySoft: '#163F36',
+  primaryTint: '#12322F',
+  gold: '#E0BA6D',
+  goldSoft: '#2D291E',
+
+  // semantic
+  success: '#45C897',
+  successSoft: '#123833',
+  warning: '#EBAE4D',
+  warningSoft: '#31271A',
+  danger: '#F2766F',
+  dangerSolid: '#C6332A',
+  dangerSoft: '#3A1E24',
+  info: '#73ABFA',
+  infoSoft: '#162E4A',
+  violet: '#A89CF7',
+  violetSoft: '#232347',
+
+  // third party brand use only
+  whatsapp: '#25D366',
+  whatsappDeep: '#148F7E',
+
+  // skeleton shimmer
+  skeleton: '#173240',
+  skeletonHighlight: '#204354',
+
+  // presence & feedback
+  online: '#32D74B',
+  toastBg: '#1B3C4E',
+  toastSuccess: '#187556',
+};
+
+export const colors = {
+  canvas: 'var(--dioks-canvas)',
+  backdrop: 'var(--dioks-backdrop)',
+  surface: 'var(--dioks-surface)',
+  surfaceMuted: 'var(--dioks-surface-muted)',
+  border: 'var(--dioks-border)',
+  borderStrong: 'var(--dioks-border-strong)',
+  frameBorder: 'var(--dioks-frame-border)',
+  hairline: 'var(--dioks-hairline)',
+  highlight: 'var(--dioks-highlight)',
+  canvasDeep: 'var(--dioks-canvas-deep)',
+  surfaceRaised: 'var(--dioks-surface-raised)',
+  surfaceWell: 'var(--dioks-surface-well)',
+  sage: 'var(--dioks-sage)',
+
+  ink: 'var(--dioks-ink)',
+  inkMuted: 'var(--dioks-ink-muted)',
+  inkSubtle: 'var(--dioks-ink-subtle)',
+  white: 'var(--dioks-white)',
+
+  primary: 'var(--dioks-primary)',
+  primarySolid: 'var(--dioks-primary-solid)',
+  primaryPressed: 'var(--dioks-primary-pressed)',
+  primaryDeep: 'var(--dioks-primary-deep)',
+  primarySoft: 'var(--dioks-primary-soft)',
+  primaryTint: 'var(--dioks-primary-tint)',
+  gold: 'var(--dioks-gold)',
+  goldSoft: 'var(--dioks-gold-soft)',
+
+  success: 'var(--dioks-success)',
+  successSoft: 'var(--dioks-success-soft)',
+  warning: 'var(--dioks-warning)',
+  warningSoft: 'var(--dioks-warning-soft)',
+  danger: 'var(--dioks-danger)',
+  dangerSolid: 'var(--dioks-danger-solid)',
+  dangerSoft: 'var(--dioks-danger-soft)',
+  info: 'var(--dioks-info)',
+  infoSoft: 'var(--dioks-info-soft)',
+  violet: 'var(--dioks-violet)',
+  violetSoft: 'var(--dioks-violet-soft)',
+
+  whatsapp: 'var(--dioks-whatsapp)',
+  whatsappDeep: 'var(--dioks-whatsapp-deep)',
+
+  skeleton: 'var(--dioks-skeleton)',
+  skeletonHighlight: 'var(--dioks-skeleton-highlight)',
+
+  online: 'var(--dioks-online)',
+  toastBg: 'var(--dioks-toast-bg)',
+  toastSuccess: 'var(--dioks-toast-success)',
 } as const;
 
 export type ColorToken = keyof typeof colors;
 
 export const tabBarTheme = {
-  background: colors.primaryDeep,
-  activePill: colors.primary,
-  activeTint: colors.canvas,
-  inactiveTint: 'rgba(248, 247, 242, 0.66)',
+  background: 'var(--dioks-tab-bar-bg)',
+  activePill: colors.primarySolid,
+  activeTint: 'var(--dioks-tab-active-tint)',
+  inactiveTint: 'var(--dioks-tab-inactive-tint)',
+  border: 'var(--dioks-tab-bar-border)',
 } as const;
 
 export const texture = {
@@ -156,19 +273,23 @@ export const shadows: Record<
   CSSProperties
 > = {
   e0: {},
-  e1: { boxShadow: '0 2px 12px rgba(20, 17, 15, 0.06)' },
-  e2: { boxShadow: '0 8px 20px rgba(20, 17, 15, 0.10)' },
-  e3: { boxShadow: '0 -4px 28px rgba(20, 17, 15, 0.18)' },
-  ambient: { boxShadow: '0 10px 24px rgba(22, 48, 27, 0.08)' },
-  brand: { boxShadow: '0 10px 18px rgba(12, 122, 27, 0.30)' },
-  brandSoft: { boxShadow: '0 4px 12px rgba(12, 122, 27, 0.16)' },
-  focus: { boxShadow: '0 0 0 3px rgba(12, 122, 27, 0.14)' },
-  top: { boxShadow: '0 -4px 18px rgba(22, 48, 27, 0.10)' },
+  e1: { boxShadow: 'var(--dioks-shadow-e1)' },
+  e2: { boxShadow: 'var(--dioks-shadow-e2)' },
+  e3: { boxShadow: 'var(--dioks-shadow-e3)' },
+  ambient: { boxShadow: 'var(--dioks-shadow-ambient)' },
+  brand: { boxShadow: 'var(--dioks-shadow-brand)' },
+  brandSoft: { boxShadow: 'var(--dioks-shadow-brand-soft)' },
+  focus: { boxShadow: 'var(--dioks-shadow-focus)' },
+  top: { boxShadow: 'var(--dioks-shadow-top)' },
 };
 
-/** Derive a translucent colour from any hex token. */
-export function alpha(hex: string, opacity: number) {
-  const value = hex.replace('#', '');
+/** Derive a translucent colour from any CSS token variable or hex string. */
+export function alpha(color: string, opacity: number) {
+  const varMatch = /^var\((--dioks-[a-z0-9-]+)(?:,\s*([^)]+))?\)$/i.exec(color.trim());
+  if (varMatch) {
+    return `rgba(var(${varMatch[1]}-rgb), ${opacity})`;
+  }
+  const value = color.replace('#', '');
   const full = value.length === 3 ? value.split('').map((part) => part + part).join('') : value;
   const r = parseInt(full.slice(0, 2), 16);
   const g = parseInt(full.slice(2, 4), 16);

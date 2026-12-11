@@ -429,7 +429,7 @@ export function NewMeasurementPage() {
             }}
           >
             <AppText variant="caption" weight="semiBold" color={colors.primary}>
-              Where to measure (Body sketch) →
+              Where to measure · {category.name} diagram →
             </AppText>
           </button>
 

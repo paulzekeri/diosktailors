@@ -32,6 +32,9 @@ export function DoneOnboardingPage() {
         email: draft.email || undefined,
         logoUrl: draft.logoUrl,
         address: draft.address || undefined,
+        country: draft.country || undefined,
+        state: draft.state || undefined,
+        town: draft.town || undefined,
         socialMedia: {
           instagram: draft.instagram || undefined,
           facebook: draft.facebook || undefined,
@@ -66,9 +69,11 @@ export function DoneOnboardingPage() {
     );
   }
 
+  const locationText = [draft.town, draft.state, draft.country].filter(Boolean).join(', ');
   const summaryRows = [
     { label: 'Business', value: draft.businessName },
     { label: 'WhatsApp', value: formatPhoneDisplay(whatsapp) || '—' },
+    ...(locationText ? [{ label: 'Location', value: locationText }] : []),
     { label: 'Measurement unit', value: draft.unit === 'inches' ? 'Inches' : 'Centimetres' },
     ...(draft.referrerCode ? [{ label: 'Referral', value: draft.referrerCode }] : []),
   ];

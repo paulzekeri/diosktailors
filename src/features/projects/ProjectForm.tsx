@@ -6,7 +6,9 @@ import { Card } from '@/components/ui/Card';
 import { TextField } from '@/components/ui/TextField';
 import { Wash } from '@/components/ui/Wash';
 import { PlusIcon, TrashIcon } from '@/components/ui/icons';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { parseCurrencyInput } from '@/features/finance/validation';
+import { featureAllowed } from '@/features/plans/entitlements';
 import {
   EMPTY_PROJECT_FORM,
   validateProjectForm,
@@ -14,6 +16,8 @@ import {
   type ProjectPaymentDraft,
   type ValidProjectForm,
 } from '@/features/projects/validation';
+import { useStaffMembers } from '@/features/staff/queries';
+import { usePlanKey } from '@/features/subscription/queries';
 import {
   addDaysISO,
   daysUntil,
@@ -25,7 +29,7 @@ import {
   todayISO,
 } from '@/lib/date';
 import type { FieldErrors } from '@/lib/forms';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, fontFamily, layout, radius, spacing } from '@/theme';
 
 type Props = {
   title: string;
@@ -61,6 +65,14 @@ export function ProjectForm({
   onClose,
   children,
 }: Props) {
+  const { session } = useAuth();
+  const planKey = usePlanKey();
+  const staffRole = session?.staffRole;
+  const isTailorStaff = staffRole === 'tailor';
+  const canAssignStaff = featureAllowed('job_assignment', planKey, staffRole);
+  const staffQuery = useStaffMembers(canAssignStaff);
+  const activeStaff = (staffQuery.data ?? []).filter((member) => member.active);
+
   const [values, setValues] = useState<ProjectFormValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [dueShiftedNote, setDueShiftedNote] = useState<string | null>(null);
@@ -70,6 +82,31 @@ export function ProjectForm({
     if (errors[key] || errors.partPaymentsTotal) {
       setErrors((previous) => ({ ...previous, [key]: undefined, partPaymentsTotal: undefined }));
     }
+  }
+
+  function handleQtyOrUnitChange(nextQtyRaw: string, nextUnitRaw: string) {
+    const qtyNum = Number(nextQtyRaw.trim() || '1');
+    const unitNum = parseCurrencyInput(nextUnitRaw);
+    const shouldSyncTotal =
+      !isTailorStaff &&
+      Number.isInteger(qtyNum) &&
+      qtyNum >= 1 &&
+      unitNum !== null &&
+      !Number.isNaN(unitNum) &&
+      unitNum > 0;
+
+    setValues((previous) => ({
+      ...previous,
+      quantity: nextQtyRaw,
+      unitPrice: nextUnitRaw,
+      ...(shouldSyncTotal ? { amountCharged: String(Math.round(qtyNum * unitNum)) } : {}),
+    }));
+    setErrors((previous) => ({
+      ...previous,
+      quantity: undefined,
+      unitPrice: undefined,
+      ...(shouldSyncTotal ? { amountCharged: undefined } : {}),
+    }));
   }
 
   function handleProposedStartChange(nextStart: string) {
@@ -240,28 +277,65 @@ export function ProjectForm({
           autoCapitalize="sentences"
         />
 
-        <Card tone="muted" style={{ gap: spacing.md }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <AppText variant="label" weight="semiBold">
-              Pricing & payment
-            </AppText>
-            <AppText variant="caption" color={colors.inkMuted}>
-              {showDepositField
-                ? 'Log one or more part payments received — each saves straight to your Income Tracker.'
-                : 'Update the job price or log part payments anytime.'}
-            </AppText>
-          </div>
-
+        {isTailorStaff ? (
           <TextField
-            label="Amount charged (₦)"
-            value={values.amountCharged}
-            onChangeText={(text) => setField('amountCharged', text)}
-            onBlur={() => validateField('amountCharged')}
-            error={errors.amountCharged}
-            placeholder="e.g. 85000"
+            label="Quantity (outfits)"
+            value={values.quantity}
+            onChangeText={(text) => setField('quantity', text)}
+            onBlur={() => validateField('quantity')}
+            error={errors.quantity}
+            placeholder="1"
             keyboardType="numeric"
-            helper="Total agreed fee for this job (optional)"
+            helper="Number of pieces with these measurements (e.g. 10 school uniform shirts)"
           />
+        ) : (
+          <Card tone="muted" style={{ gap: spacing.md }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <AppText variant="label" weight="semiBold">
+                Quantity, pricing &amp; payment
+              </AppText>
+              <AppText variant="caption" color={colors.inkMuted}>
+                {showDepositField
+                  ? 'Enter quantity & unit price (or total fee). Part payments save straight to this job.'
+                  : 'Update quantity, job price, or log part payments anytime.'}
+              </AppText>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.4fr', gap: spacing.sm }}>
+              <TextField
+                label="Quantity"
+                value={values.quantity}
+                onChangeText={(text) => handleQtyOrUnitChange(text, values.unitPrice)}
+                onBlur={() => validateField('quantity')}
+                error={errors.quantity}
+                placeholder="1"
+                keyboardType="numeric"
+              />
+              <TextField
+                label="Price per outfit (₦)"
+                value={values.unitPrice}
+                onChangeText={(text) => handleQtyOrUnitChange(values.quantity, text)}
+                onBlur={() => validateField('unitPrice')}
+                error={errors.unitPrice}
+                placeholder="Optional"
+                keyboardType="numeric"
+              />
+            </div>
+
+            <TextField
+              label="Total amount charged (₦)"
+              value={values.amountCharged}
+              onChangeText={(text) => setField('amountCharged', text)}
+              onBlur={() => validateField('amountCharged')}
+              error={errors.amountCharged}
+              placeholder="e.g. 85000"
+              keyboardType="numeric"
+              helper={
+                Number(values.quantity || '1') > 1 && values.unitPrice
+                  ? `Calculated from ${values.quantity} × ₦${values.unitPrice} (editable)`
+                  : 'Total agreed fee for this job (optional)'
+              }
+            />
 
           {showDepositField ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
@@ -416,7 +490,56 @@ export function ProjectForm({
           ) : null}
 
           {paymentSection}
-        </Card>
+          </Card>
+        )}
+
+        {canAssignStaff ? (
+          <Card tone="muted" style={{ gap: spacing.xs }}>
+            <AppText variant="label" weight="semiBold">
+              Assign to staff (Premium)
+            </AppText>
+            <select
+              aria-label="Assign job to staff member"
+              value={values.assignedStaffId ?? ''}
+              onChange={(e) => {
+                const staffId = e.target.value;
+                const found = activeStaff.find((m) => m.id === staffId);
+                setValues((previous) => ({
+                  ...previous,
+                  assignedStaffId: staffId,
+                  assignedStaffName: found?.fullName ?? '',
+                }));
+              }}
+              style={{
+                minHeight: layout.touchTarget,
+                borderRadius: radius.sm,
+                border: `1px solid ${colors.borderStrong}`,
+                backgroundColor: colors.surface,
+                color: colors.ink,
+                fontFamily: fontFamily.regular,
+                fontSize: 15,
+                paddingLeft: spacing.sm + 2,
+                paddingRight: spacing.sm + 2,
+              }}
+            >
+              <option value="">Unassigned (Studio owner handles)</option>
+              {activeStaff.map((member) => (
+                <option key={member.id} value={member.id}>
+                  {member.fullName} ({member.role})
+                </option>
+              ))}
+            </select>
+            <AppText variant="caption" color={colors.inkMuted}>
+              {activeStaff.length === 0
+                ? 'No active staff yet. Add team members under Settings → Staff & team.'
+                : 'Assigned staff will see this job under Assigned to me.'}
+            </AppText>
+          </Card>
+        ) : !isTailorStaff ? (
+          <AppText variant="caption" color={colors.inkMuted}>
+            Need to pass this job to another tailor? After saving, use Share job brief to tailor (WhatsApp) — or upgrade to Premium to assign in-app.
+          </AppText>
+        ) : null}
 
         <TextField
           label="Date received"

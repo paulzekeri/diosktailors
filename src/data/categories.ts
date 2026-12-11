@@ -1,87 +1,50 @@
 import type { Category, CategoryField, CategoryGender, FieldGroup, Gender } from './types';
 
 /**
- * The standard garment catalogue (R2.2a): what every tailor sees before adding
- * anything of their own. These rows are **platform-owned** — `businessId: null` — so
- * the admin maintains the list once and every business reads it. In P10 that becomes
- * `categories.business_id is null`, and RLS gives tailors the read and no write
- * (R2 plan §8.3).
+ * Standard Nigerian tailoring Measurement Book catalogue:
+ * - Men's Measurement Chart: 3 categories (Upper Body, Head Gear, Lower Body)
+ * - Female Measurement Chart: 6 categories (Headgear, Gown, Upper Body – Blouse,
+ *   Upper Body – English Shirt, Lower Body – Skirt, Lower Body – Pant)
+ * - Unisex catch-all: Custom / Other
  *
- * Two rules this file exists to protect, both inherited from `templates.ts`:
- *  1. a field's `id` is **permanent** — it is the key inside `CategoryMeasurement.data`,
- *     so relabelling "Chest" can never re-point a saved number;
- *  2. a garment is **data, not a screen** — the form renders whatever fields the
- *     repository returns, which is what lets the admin change the list without a build.
- *
- * Approved 5 December 2026: the four new ids marked ★ in `R2_2_MEASUREMENTS_SPEC.md`
- * (`ankle`, `danshiki_length`, `shorts_length`, `kaftan_length`) plus `crotch_rise`.
- * Children's garments are deferred to P14, when the admin manages the list; until then
- * school uniforms are measured under **Custom / Other**.
+ * Rules:
+ *  1. A field's `id` is permanent — it is the key inside `CategoryMeasurement.data`.
+ *  2. Each garment category carries a dedicated `bodyAnchor` per field aligned to
+ *     the 3 Men's and 6 Women's schematics in `BodyDiagram.tsx`.
  */
 
-type FieldDef = readonly [id: string, label: string, group: FieldGroup, bodyAnchor: string];
+interface FieldSpec {
+  id: string;
+  label: string;
+  group: FieldGroup;
+  section: string;
+  bodyAnchor: string;
+  required?: boolean;
+}
 
-/**
- * One definition per measurement, shared by every garment that uses it, so "Waist"
- * cannot mean two different things on two categories. `bodyAnchor` is the hotspot the
- * R2.2f body diagram draws; length fields anchor to the line they describe.
- */
-const FIELD_LIBRARY: ReadonlyArray<FieldDef> = [
-  // Upper body
-  ['neck', 'Neck', 'upper', 'neck'],
-  ['shoulder', 'Shoulder', 'upper', 'shoulder'],
-  ['chest', 'Chest', 'upper', 'chest'],
-  ['bust', 'Bust', 'upper', 'bust'],
-  ['under_bust', 'Under bust', 'upper', 'under_bust'],
-  ['bicep', 'Bicep', 'upper', 'bicep'],
-  ['wrist', 'Wrist', 'upper', 'wrist'],
-  ['waist', 'Waist', 'upper', 'waist'],
-  ['hip', 'Hip', 'upper', 'hip'],
-  // Lower body
-  ['crotch_rise', 'Crotch / rise', 'lower', 'crotch'],
-  ['thigh', 'Thigh', 'lower', 'thigh'],
-  ['knee', 'Knee', 'lower', 'knee'],
-  ['ankle', 'Ankle', 'lower', 'ankle'],
-  ['inseam', 'Inseam', 'lower', 'inseam'],
-  // Lengths
-  ['sleeve_length', 'Sleeve length', 'length', 'sleeve'],
-  ['shirt_length', 'Shirt length', 'length', 'torso_length'],
-  ['top_length', 'Top length', 'length', 'torso_length'],
-  ['jacket_length', 'Jacket length', 'length', 'torso_length'],
-  ['danshiki_length', 'Danshiki length', 'length', 'torso_length'],
-  ['gown_length', 'Gown length', 'length', 'full_length'],
-  ['kaftan_length', 'Kaftan length', 'length', 'full_length'],
-  ['skirt_length', 'Skirt length', 'length', 'skirt_length'],
-  ['shorts_length', 'Shorts length', 'length', 'leg_length'],
-  ['trouser_length', 'Trouser length', 'length', 'leg_length'],
-  ['back_length', 'Back length', 'length', 'back_length'],
-  ['front_length', 'Front length', 'length', 'front_length'],
-];
+function f(
+  id: string,
+  label: string,
+  group: FieldGroup,
+  section: string,
+  bodyAnchor: string,
+  required = false,
+): FieldSpec {
+  return { id, label, group, section, bodyAnchor, required };
+}
 
-const FIELD_BY_ID = new Map<string, FieldDef>(FIELD_LIBRARY.map((def) => [def[0], def]));
-
-/**
- * A garment's fields in the order they are measured. Every category requires its
- * first six fields and leaves the rest optional (the behaviour P6 shipped); where a
- * suit also carries lower-body fields they sit at the end, so the upper-body
- * essentials stay inside the required six.
- */
-function fieldsFor(fieldIds: ReadonlyArray<string>): CategoryField[] {
-  return fieldIds.map((id, index) => {
-    const def = FIELD_BY_ID.get(id);
-    if (!def) throw new Error(`Unknown measurement field "${id}" in the category catalogue`);
-    const [fieldId, label, group, bodyAnchor] = def;
-    return {
-      id: fieldId,
-      label,
-      group,
-      type: 'number',
-      unit: 'inches',
-      required: index < 6,
-      order: index + 1,
-      bodyAnchor,
-    };
-  });
+function buildFields(specs: ReadonlyArray<FieldSpec>): CategoryField[] {
+  return specs.map((spec, index) => ({
+    id: spec.id,
+    label: spec.label,
+    group: spec.group,
+    section: spec.section,
+    type: 'number',
+    unit: 'inches',
+    required: spec.required ?? false,
+    order: index + 1,
+    bodyAnchor: spec.bodyAnchor,
+  }));
 }
 
 /** Platform rows share one timestamp: the catalogue is a migration, not a user action. */
@@ -92,141 +55,165 @@ function category(
   name: string,
   gender: CategoryGender,
   order: number,
-  fieldIds: ReadonlyArray<string> = [],
+  specs: ReadonlyArray<FieldSpec> = [],
 ): Category {
   return {
     id,
     businessId: null,
     name,
     gender,
-    fields: fieldsFor(fieldIds),
+    fields: buildFields(specs),
     order,
     createdAt: CATALOGUE_CREATED_AT,
   };
 }
 
-/** 14 garments: 7 menswear, 6 womenswear, 1 unisex catch-all. */
+/**
+ * 10 standard rows: 3 Men's Measurement Book categories, 6 Female Measurement Chart
+ * categories, and 1 unisex Custom / Other catch-all.
+ */
 export const STANDARD_CATEGORIES: ReadonlyArray<Category> = [
-  category('cat_men_tee_long', 'Long-sleeve tee', 'male', 1, [
-    'neck',
-    'shoulder',
-    'chest',
-    'sleeve_length',
-    'bicep',
-    'wrist',
-    'shirt_length',
+  // =========================================================================
+  // MEN'S MEASUREMENT BOOK (3 Categories)
+  // =========================================================================
+  category('cat_men_upper_body', 'Upper Body Measurements', 'male', 1, [
+    f('shoulder_to_waist_length', 'Shoulder to Waist Length', 'length', 'Lengths & Body Proportions', 'shoulder_to_waist'),
+    f('shoulder_to_middle_finger_length', 'Shoulder to Middle Finger Length', 'length', 'Lengths & Body Proportions', 'shoulder_to_middle_finger'),
+    f('shoulder_to_knee_length', 'Shoulder to Knee Length', 'length', 'Lengths & Body Proportions', 'shoulder_to_knee'),
+    f('shoulder_to_shin_length', 'Shoulder to Shin Length (Three-Quarter Length)', 'length', 'Lengths & Body Proportions', 'shoulder_to_shin'),
+    f('full_length', 'Full Length', 'length', 'Lengths & Body Proportions', 'full_length'),
+    f('suit_length', 'Suit Length', 'length', 'Lengths & Body Proportions', 'suit_length'),
+    f('shoulder', 'Shoulder to Shoulder (Back)', 'upper', 'Lengths & Body Proportions', 'shoulder', true),
+    f('across_back', 'Across Back', 'upper', 'Lengths & Body Proportions', 'across_back'),
+    f('across_chest', 'Across Chest', 'upper', 'Lengths & Body Proportions', 'across_chest'),
+    f('chest', 'Round Chest', 'upper', 'Lengths & Body Proportions', 'chest', true),
+    f('tummy', 'Round Tummy', 'upper', 'Lengths & Body Proportions', 'tummy'),
+    f('shoulder_to_waist_navel', 'Shoulder to Waist (Navel)', 'length', 'Lengths & Body Proportions', 'shoulder_to_navel'),
+    f('waist', 'Round Waist', 'upper', 'Lengths & Body Proportions', 'waist', true),
+    f('shirt_length', 'Shirt Length', 'length', 'Lengths & Body Proportions', 'shirt_length'),
+    f('short_sleeve_length', 'Short Sleeve Length', 'length', 'Sleeves & Wrist', 'short_sleeve_length'),
+    f('three_quarter_sleeve_length', 'Three-Quarter Sleeve Length', 'length', 'Sleeves & Wrist', 'three_quarter_sleeve_length'),
+    f('long_sleeve_length', 'Long Sleeve Length', 'length', 'Sleeves & Wrist', 'long_sleeve_length'),
+    f('short_sleeve_circumference', 'Short Sleeve Circumference', 'upper', 'Sleeves & Wrist', 'short_sleeve_circ'),
+    f('three_quarter_sleeve_circumference', 'Three-Quarter Sleeve Circumference', 'upper', 'Sleeves & Wrist', 'three_quarter_sleeve_circ'),
+    f('wrist', 'Wrist Circumference', 'upper', 'Sleeves & Wrist', 'wrist'),
+    f('shirt_neck_circumference', 'Shirt Neck Circumference', 'upper', 'Neck & Traditional Styles', 'shirt_neck'),
+    f('traditional_neck_circumference', 'Traditional Neck Circumference', 'upper', 'Neck & Traditional Styles', 'traditional_neck'),
+    f('full_agbada_sleeve_length', 'Full Agbada Sleeve Length', 'length', 'Neck & Traditional Styles', 'agbada_sleeve_length'),
+    f('waistcoat_length', 'Waistcoat Length', 'length', 'Neck & Traditional Styles', 'waistcoat_length'),
+    f('across_chest_length', 'Across Chest Length', 'length', 'Neck & Traditional Styles', 'across_chest_length'),
   ]),
-  category('cat_men_tee_short', 'Short-sleeve tee', 'male', 2, [
-    'neck',
-    'shoulder',
-    'chest',
-    'sleeve_length',
-    'shirt_length',
+
+  category('cat_men_headgear', 'Head Gear Measurements', 'male', 2, [
+    f('head_circumference', 'Head Circumference', 'upper', 'Head Gear Measurements', 'head_circumference', true),
   ]),
-  category('cat_men_polo', 'Polo', 'male', 3, [
-    'neck',
-    'shoulder',
-    'chest',
-    'waist',
-    'sleeve_length',
-    'shirt_length',
+
+  category('cat_men_lower_body', 'Lower Body Measurements', 'male', 3, [
+    f('pant_length', 'Pant Length', 'length', 'Trouser & Knicker Lengths', 'pant_length'),
+    f('knicker_length', 'Knicker Length', 'length', 'Trouser & Knicker Lengths', 'knicker_length'),
+    f('three_quarter_trouser_length', 'Three-Quarter Trouser Length', 'length', 'Trouser & Knicker Lengths', 'three_quarter_trouser_length'),
+    f('crotch_rise', 'Crotch Length', 'lower', 'Body & Leg Circumference', 'crotch'),
+    f('waist', 'Waist Circumference', 'lower', 'Body & Leg Circumference', 'waist', true),
+    f('hip', 'Hip Circumference', 'lower', 'Body & Leg Circumference', 'hip', true),
+    f('thigh', 'Thigh Circumference', 'lower', 'Body & Leg Circumference', 'thigh'),
+    f('knee', 'Knee Circumference', 'lower', 'Body & Leg Circumference', 'knee'),
+    f('ankle', 'Ankle Circumference', 'lower', 'Body & Leg Circumference', 'ankle'),
   ]),
-  category('cat_men_trouser', 'Trouser', 'male', 4, [
-    'waist',
-    'hip',
-    'crotch_rise',
-    'thigh',
-    'knee',
-    'trouser_length',
-    'inseam',
-    'ankle',
+
+  // =========================================================================
+  // FEMALE MEASUREMENT CHART (6 Categories)
+  // =========================================================================
+  category('cat_women_headgear', 'Headgear', 'female', 4, [
+    f('head_circumference', 'Head circumference', 'upper', 'Headgear', 'head_circumference', true),
   ]),
-  category('cat_men_danshiki', 'Danshiki', 'male', 5, [
-    'neck',
-    'shoulder',
-    'chest',
-    'sleeve_length',
-    'waist',
-    'hip',
-    'danshiki_length',
+
+  category('cat_women_gown', 'Gown', 'female', 5, [
+    f('full_length', 'Full length', 'length', 'A. Length Measurements', 'full_length'),
+    f('three_quarter_length', 'Three-quarter length', 'length', 'A. Length Measurements', 'three_quarter_length'),
+    f('knee_length', 'Knee length', 'length', 'A. Length Measurements', 'knee_length'),
+    f('shoulder', 'Shoulder to shoulder (back)', 'upper', 'B. Shoulder Measurement', 'shoulder', true),
+    f('short_sleeve_length', 'Short sleeve length', 'length', 'C. Sleeve Length', 'short_sleeve_length'),
+    f('three_quarter_sleeve_length', 'Three-quarter sleeve length', 'length', 'C. Sleeve Length', 'three_quarter_sleeve_length'),
+    f('long_sleeve_length', 'Long sleeve length', 'length', 'C. Sleeve Length', 'long_sleeve_length'),
+    f('short_sleeve_circumference', 'Short sleeve circumference', 'upper', 'D. Sleeve Circumference', 'short_sleeve_circ'),
+    f('three_quarter_sleeve_circumference', 'Three-quarter sleeve circumference', 'upper', 'D. Sleeve Circumference', 'three_quarter_sleeve_circ'),
+    f('wrist', 'Wrist circumference', 'upper', 'D. Sleeve Circumference', 'wrist'),
+    f('bust', 'Bust circumference', 'upper', 'E. Body Circumference', 'bust', true),
+    f('waist', 'Waist circumference', 'upper', 'E. Body Circumference', 'waist', true),
+    f('hip', 'Hip circumference', 'upper', 'E. Body Circumference', 'hip', true),
+    f('shoulder_to_bust', 'Shoulder to bust', 'length', 'F. Bust and Body Position Measurements', 'shoulder_to_bust'),
+    f('shoulder_to_under_bust', 'Shoulder to under bust', 'length', 'F. Bust and Body Position Measurements', 'shoulder_to_under_bust'),
+    f('shoulder_to_apex', 'Shoulder to apex', 'length', 'F. Bust and Body Position Measurements', 'shoulder_to_apex'),
+    f('apex_to_apex', 'Apex to apex', 'upper', 'F. Bust and Body Position Measurements', 'apex_to_apex'),
+    f('neck_depth', 'Neck depth', 'upper', 'G. Neck Measurements', 'neck_depth'),
+    f('neck_width', 'Neck width', 'upper', 'G. Neck Measurements', 'neck_width'),
+    f('bishop_neck_circumference', 'Bishop neck circumference', 'upper', 'G. Neck Measurements', 'bishop_neck'),
+    f('off_shoulder_neck_circumference', 'Off-shoulder neck circumference', 'upper', 'G. Neck Measurements', 'off_shoulder_neck'),
   ]),
-  category('cat_men_suit', 'Suit (two-piece)', 'male', 6, [
-    'neck',
-    'shoulder',
-    'chest',
-    'waist',
-    'hip',
-    'sleeve_length',
-    'bicep',
-    'wrist',
-    'jacket_length',
-    'thigh',
-    'knee',
-    'trouser_length',
-    'inseam',
-    'crotch_rise',
+
+  category('cat_women_blouse', 'Upper Body – Blouse', 'female', 6, [
+    f('blouse_length', 'Blouse length', 'length', 'A. Length Measurements', 'blouse_length', true),
+    f('half_length', 'Half length', 'length', 'A. Length Measurements', 'half_length'),
+    f('bust', 'Bust circumference', 'upper', 'B. Body Circumference', 'bust', true),
+    f('waist', 'Waist circumference', 'upper', 'B. Body Circumference', 'waist', true),
+    f('hip', 'Hip circumference', 'upper', 'B. Body Circumference', 'hip'),
+    f('shoulder', 'Shoulder to shoulder', 'upper', 'C. Shoulder Measurement', 'shoulder', true),
+    f('short_sleeve_length', 'Short sleeve length', 'length', 'D. Sleeve Length', 'short_sleeve_length'),
+    f('three_quarter_sleeve_length', 'Three-quarter sleeve length', 'length', 'D. Sleeve Length', 'three_quarter_sleeve_length'),
+    f('long_sleeve_length', 'Long sleeve length', 'length', 'D. Sleeve Length', 'long_sleeve_length'),
+    f('short_sleeve_circumference', 'Short sleeve circumference', 'upper', 'E. Sleeve Circumference', 'short_sleeve_circ'),
+    f('three_quarter_sleeve_circumference', 'Three-quarter sleeve circumference', 'upper', 'E. Sleeve Circumference', 'three_quarter_sleeve_circ'),
+    f('long_sleeve_circumference', 'Long sleeve circumference', 'upper', 'E. Sleeve Circumference', 'wrist'),
+    f('shoulder_to_under_bust', 'Shoulder to under bust', 'length', 'F. Bust and Body Position Measurements', 'shoulder_to_under_bust'),
+    f('under_bust', 'Under bust circumference', 'upper', 'F. Bust and Body Position Measurements', 'under_bust'),
+    f('shoulder_to_apex', 'Shoulder to apex', 'length', 'F. Bust and Body Position Measurements', 'shoulder_to_apex'),
+    f('apex_to_apex', 'Apex to apex', 'upper', 'F. Bust and Body Position Measurements', 'apex_to_apex'),
+    f('bishop_neck_circumference', 'Bishop neck circumference', 'upper', 'G. Neck Measurements', 'bishop_neck'),
+    f('off_shoulder_circumference', 'Off-shoulder circumference', 'upper', 'G. Neck Measurements', 'off_shoulder_neck'),
+    f('round_neck_depth', 'Round neck depth', 'upper', 'G. Neck Measurements', 'neck_depth'),
+    f('round_neck_width', 'Round neck width', 'upper', 'G. Neck Measurements', 'neck_width'),
   ]),
-  category('cat_men_shorts', 'Shorts', 'male', 7, [
-    'waist',
-    'hip',
-    'thigh',
-    'inseam',
-    'shorts_length',
+
+  category('cat_women_english_shirt', 'Upper Body – English Shirt', 'female', 7, [
+    f('full_length', 'Full length', 'length', 'A. Length Measurements', 'shirt_full_length'),
+    f('half_length', 'Half length', 'length', 'A. Length Measurements', 'half_length'),
+    f('shoulder', 'Shoulder to shoulder (back)', 'upper', 'B. Shoulder Measurement', 'shoulder', true),
+    f('neck', 'Neck circumference', 'upper', 'C. Neck Measurement', 'neck', true),
+    f('short_sleeve_length', 'Short sleeve length', 'length', 'D. Sleeve Length', 'short_sleeve_length'),
+    f('three_quarter_sleeve_length', 'Three-quarter sleeve length', 'length', 'D. Sleeve Length', 'three_quarter_sleeve_length'),
+    f('long_sleeve_length', 'Long sleeve length', 'length', 'D. Sleeve Length', 'long_sleeve_length'),
+    f('short_sleeve_circumference', 'Short sleeve circumference', 'upper', 'E. Sleeve Circumference', 'short_sleeve_circ'),
+    f('three_quarter_sleeve_circumference', 'Three-quarter sleeve circumference', 'upper', 'E. Sleeve Circumference', 'three_quarter_sleeve_circ'),
+    f('long_sleeve_circumference', 'Long sleeve circumference', 'upper', 'E. Sleeve Circumference', 'wrist'),
+    f('waist', 'Waist circumference', 'upper', 'F. Body Circumference', 'waist', true),
+    f('hip', 'Hip circumference', 'upper', 'F. Body Circumference', 'hip', true),
   ]),
-  category('cat_women_gown', 'Gown / dress', 'female', 8, [
-    'bust',
-    'under_bust',
-    'waist',
-    'hip',
-    'shoulder',
-    'sleeve_length',
-    'back_length',
-    'front_length',
-    'gown_length',
+
+  category('cat_women_skirt', 'Lower Body – Skirt', 'female', 8, [
+    f('full_skirt_length', 'Full skirt length', 'length', 'A. Length Measurements', 'full_skirt_length'),
+    f('three_quarter_skirt_length', 'Three-quarter skirt length', 'length', 'A. Length Measurements', 'three_quarter_skirt_length'),
+    f('knee_length_skirt', 'Knee-length skirt', 'length', 'A. Length Measurements', 'knee_skirt_length'),
+    f('mini_skirt_length', 'Mini skirt length', 'length', 'A. Length Measurements', 'mini_skirt_length'),
+    f('waist', 'Waist circumference', 'lower', 'B. Body Circumference', 'waist', true),
+    f('hip', 'Hip circumference', 'lower', 'B. Body Circumference', 'hip', true),
   ]),
-  category('cat_women_blouse', 'Blouse / top', 'female', 9, [
-    'bust',
-    'waist',
-    'shoulder',
-    'sleeve_length',
-    'neck',
-    'top_length',
+
+  category('cat_women_pant', 'Lower Body – Pant', 'female', 9, [
+    f('full_pant_length', 'Full pant length', 'length', 'A. Length Measurements', 'pant_length'),
+    f('knicker_length', 'Knicker length', 'length', 'A. Length Measurements', 'knicker_length'),
+    f('three_quarter_pant_length', 'Three-quarter pant length', 'length', 'A. Length Measurements', 'three_quarter_trouser_length'),
+    f('waist', 'Waist circumference', 'lower', 'B. Body Circumference', 'waist', true),
+    f('hip', 'Hip circumference', 'lower', 'B. Body Circumference', 'hip', true),
+    f('thigh', 'Thigh circumference', 'lower', 'B. Body Circumference', 'thigh'),
+    f('knee', 'Knee circumference', 'lower', 'B. Body Circumference', 'knee'),
+    f('ankle', 'Ankle circumference', 'lower', 'B. Body Circumference', 'ankle'),
   ]),
-  category('cat_women_skirt', 'Skirt', 'female', 10, ['waist', 'hip', 'skirt_length']),
-  category('cat_women_trouser', 'Trouser', 'female', 11, [
-    'waist',
-    'hip',
-    'crotch_rise',
-    'thigh',
-    'knee',
-    'trouser_length',
-    'inseam',
-    'ankle',
-  ]),
-  category('cat_women_kaftan', 'Kaftan / abaya', 'female', 12, [
-    'bust',
-    'waist',
-    'hip',
-    'shoulder',
-    'sleeve_length',
-    'kaftan_length',
-  ]),
-  category('cat_women_suit', 'Two-piece suit', 'female', 13, [
-    'bust',
-    'waist',
-    'hip',
-    'shoulder',
-    'sleeve_length',
-    'jacket_length',
-    'skirt_length',
-    'trouser_length',
-    'crotch_rise',
-  ]),
+
   /**
-   * Empty on purpose: the tailor adds the fields they need, and it is where the old
-   * versioned demo measurement is filed (spec §5) so nothing in the demo looks empty.
+   * Unisex catch-all: empty on purpose so tailors can add custom measurements,
+   * and where archived legacy book numbers live cleanly.
    */
-  category('cat_unisex_custom', 'Custom / Other', 'unisex', 14),
+  category('cat_unisex_custom', 'Custom / Other', 'unisex', 10),
 ];
 
 /** Catalogue order; archived garments last so a live one always comes first. */
@@ -237,9 +224,8 @@ export function orderedCategories(categories: ReadonlyArray<Category>): Category
 }
 
 /**
- * Gender routing (spec §1): a customer is offered their own gender's garments plus
- * every `unisex` one. No gender on file — or `other` — sees the full list, because
- * hiding garments behind a field the tailor never filled in would look like a bug.
+ * Gender routing: a customer is offered their own gender's categories plus every `unisex`
+ * category (Custom / Other). Customers without a gender on file (or `other`) see everything.
  */
 export function categoriesForGender(
   categories: ReadonlyArray<Category>,
@@ -253,8 +239,8 @@ export function categoriesForGender(
 }
 
 /**
- * Fresh copies for the mock database. The constants above are frozen in practice: a
- * tailor renaming a field must never rewrite the platform catalogue in memory.
+ * Fresh copies for the mock database so editing or renaming a copy never mutates
+ * the frozen standard catalogue in memory.
  */
 export function createStandardCategories(): Category[] {
   return STANDARD_CATEGORIES.map((standard) => ({
@@ -262,4 +248,3 @@ export function createStandardCategories(): Category[] {
     fields: standard.fields.map((field) => ({ ...field })),
   }));
 }
-

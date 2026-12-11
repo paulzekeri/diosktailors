@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -21,27 +22,40 @@ import {
   ScissorsIcon,
   SettingsIcon,
   SparklesIcon,
+  TemplatesIcon,
   TrashIcon,
+  UserPlusIcon,
   WalletIcon,
 } from '@/components/ui/icons';
+import { repo } from '@/data';
+import { systemKeys } from '@/data/queryKeys';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { useStyleCatalog } from '@/features/catalog/queries';
 import { useCommunities, useCommunityInvites } from '@/features/community/queries';
 import { useDeletedCustomers } from '@/features/customers/queries';
 import { useFinanceEntries } from '@/features/finance/queries';
 import { currentMonthKey, summarizeMonthFinance } from '@/features/finance/summary';
-import { COMING_SOON, type FeatureKey } from '@/features/plans/entitlements';
+import {
+  COMING_SOON,
+  PLAN_NAMES,
+  STAFF_ROLE_META,
+  featureAllowed,
+  staffRoleCanAccessSettingsArea,
+  type FeatureKey,
+} from '@/features/plans/entitlements';
 import { useBusiness } from '@/features/settings/queries';
 import { subscriptionRowValue } from '@/features/subscription/copy';
-import { useSubscription } from '@/features/subscription/queries';
+import { usePlanKey, useSubscription } from '@/features/subscription/queries';
 import { useWhatsAppTemplates } from '@/features/whatsapp/queries';
 import { formatNaira } from '@/lib/date';
 import { formatPhoneDisplay } from '@/lib/phone';
+import { subscriptionStatusLabel } from '@/lib/subscription';
 import { colors, fontFamily, fontWeights, layout, radius, spacing } from '@/theme';
 
-const ROADMAP_COPY: Record<Extract<FeatureKey, 'catalog' | 'bulk_entry'>, { title: string; detail: string }> = {
+const ROADMAP_COPY: Partial<Record<FeatureKey, { title: string; detail: string }>> = {
   catalog: {
     title: 'Style catalog',
-    detail: 'Save photos of finished outfits to show customers during consultations.',
+    detail: 'Save photos of finished outfits to show customers during consultations (Pro rollout).',
   },
   bulk_entry: {
     title: 'Bulk measurement entry',
@@ -123,12 +137,25 @@ function StudioPolyBanner() {
 
 export function MorePage() {
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const { session, signOut } = useAuth();
+  const planKey = usePlanKey();
+  const staffRole = session?.staffRole;
+  const canSeeFinance = featureAllowed('income_tracker', planKey, staffRole);
+  const canManageSubscription = staffRoleCanAccessSettingsArea('subscription', staffRole);
+  const canManageStaff = staffRoleCanAccessSettingsArea('staff', staffRole);
+  const canEditBusiness = staffRoleCanAccessSettingsArea('business', staffRole);
+
   const business = useBusiness();
   const subscription = useSubscription();
   const whatsapp = useWhatsAppTemplates();
   const deleted = useDeletedCustomers();
   const finance = useFinanceEntries();
+  const systemConfig = useQuery({
+    queryKey: systemKeys.config(),
+    queryFn: () => repo.system.getConfig(),
+  });
+  const catalogEnabled = Boolean(systemConfig.data?.styleCatalogEnabled);
+  const catalog = useStyleCatalog();
   const communities = useCommunities();
   const communityInvites = useCommunityInvites();
 
@@ -138,13 +165,23 @@ export function MorePage() {
 
   const studioName = business.data?.businessName ?? 'Your studio';
   const phoneDisplay = business.data ? formatPhoneDisplay(business.data.whatsappNumber) : undefined;
+  const planTierLabel = `${PLAN_NAMES[planKey]} Plan`;
+  const planStatusText = subscription.data ? subscriptionStatusLabel(subscription.data) : undefined;
   const planValue = subscription.data ? subscriptionRowValue(subscription.data) : undefined;
+  const roleLabel =
+    staffRole && staffRole !== 'owner' ? `${STAFF_ROLE_META[staffRole].badge} seat` : undefined;
   const deletedCount = deleted.data?.length ?? 0;
+  const catalogCount = catalog.data?.length;
+  const plannedFeatures: ReadonlyArray<FeatureKey> = catalogEnabled
+    ? COMING_SOON
+    : (['catalog', ...COMING_SOON] as const);
   const monthSummary = finance.data ? summarizeMonthFinance(finance.data, currentMonthKey()) : null;
   const netValue =
-    monthSummary && monthSummary.entryCount > 0
+    canSeeFinance && monthSummary && monthSummary.entryCount > 0
       ? `${monthSummary.netProfit >= 0 ? '+' : '-'}${formatNaira(Math.abs(monthSummary.netProfit))}`
-      : undefined;
+      : !canSeeFinance
+        ? 'Standard'
+        : undefined;
   const myBizId = business.data?.id ?? '';
   const joinedCommunitiesCount =
     communities.data?.filter((c) => c.members.some((m) => m.businessId === myBizId)).length ?? 0;
@@ -158,14 +195,30 @@ export function MorePage() {
         : undefined;
 
   const studioRows: SettingsRow[] = [
-    {
-      key: 'income',
-      label: 'Income & expenses',
-      hint: 'Daily cashbook, job balances & monthly profit',
-      value: netValue,
-      icon: <WalletIcon size={22} color={colors.primary} />,
-      onPress: () => navigate('/income'),
-    },
+    ...(catalogEnabled
+      ? [
+          {
+            key: 'catalog',
+            label: 'Style catalog',
+            hint: 'Finished outfits to show during consultations',
+            value: catalogCount !== undefined ? `${catalogCount} styles` : undefined,
+            icon: <TemplatesIcon size={22} color={colors.primaryDeep} />,
+            onPress: () => navigate('/catalog'),
+          },
+        ]
+      : []),
+    ...(staffRole !== 'tailor'
+      ? [
+          {
+            key: 'income',
+            label: 'Book keeping',
+            hint: 'Daily cashbook, job balances & monthly profit',
+            value: netValue,
+            icon: <WalletIcon size={22} color={colors.primary} />,
+            onPress: () => navigate('/income'),
+          },
+        ]
+      : []),
     {
       key: 'community',
       label: 'Tailor community',
@@ -174,6 +227,18 @@ export function MorePage() {
       icon: <CommunityIcon size={22} color={colors.primaryDeep} />,
       onPress: () => navigate('/community'),
     },
+    ...(canManageStaff
+      ? [
+          {
+            key: 'staff',
+            label: 'Staff & team',
+            hint: 'Add tailors or secretaries and assign jobs',
+            value: planKey === 'premium' ? 'Team' : 'Premium',
+            icon: <UserPlusIcon size={22} color={colors.primaryDeep} />,
+            onPress: () => navigate('/settings/staff'),
+          },
+        ]
+      : []),
     {
       key: 'settings',
       label: 'Studio settings',
@@ -196,14 +261,18 @@ export function MorePage() {
       icon: <MessageCircleIcon size={22} color={colors.whatsappDeep} />,
       onPress: () => navigate('/settings/whatsapp-templates'),
     },
-    {
-      key: 'subscription',
-      label: 'Subscription & billing',
-      hint: 'Plan status, renewal, and trial',
-      value: planValue,
-      icon: <CreditCardIcon size={22} color={colors.warning} />,
-      onPress: () => navigate('/settings/subscription'),
-    },
+    ...(canManageSubscription
+      ? [
+          {
+            key: 'subscription',
+            label: 'Subscription & billing',
+            hint: 'Plan status, renewal, and trial',
+            value: planValue,
+            icon: <CreditCardIcon size={22} color={colors.warning} />,
+            onPress: () => navigate('/settings/subscription'),
+          },
+        ]
+      : []),
     {
       key: 'archived',
       label: 'Archived jobs',
@@ -247,8 +316,8 @@ export function MorePage() {
     {
       key: 'roadmap',
       label: 'Coming next to DIOKS',
-      hint: 'Style catalog & bulk measurement entry',
-      value: `${COMING_SOON.length} planned`,
+      hint: catalogEnabled ? 'Bulk measurement entry for groups & teams' : 'Style catalog & bulk measurement entry',
+      value: `${plannedFeatures.length} planned`,
       icon: <SparklesIcon size={22} color={colors.warning} />,
       onPress: () => setRoadmapOpen(true),
     },
@@ -298,7 +367,7 @@ export function MorePage() {
       >
         <StudioPolyBanner />
 
-        {/* Subtle top action bar */}
+        {/* Top bar: visible plan tier + studio edit */}
         <div
           style={{
             position: 'relative',
@@ -307,59 +376,140 @@ export function MorePage() {
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: spacing.sm,
           }}
         >
-          <span
-            style={{
-              fontFamily: fontFamily.semiBold,
-              fontWeight: fontWeights.semiBold,
-              fontSize: 12,
-              lineHeight: '16px',
-              letterSpacing: 0.4,
-              color: 'rgba(255, 255, 255, 0.85)',
-              textTransform: 'uppercase',
-            }}
-          >
-            Studio menu
-          </span>
-
-          <button
-            type="button"
-            aria-label="Edit business profile"
-            onClick={() => navigate('/settings/business')}
-            style={{
-              minHeight: layout.touchTarget,
-              paddingLeft: spacing.sm,
-              paddingRight: spacing.xs,
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              background: 'none',
-              border: 'none',
-              color: colors.white,
-              cursor: 'pointer',
-            }}
-          >
-            <EditIcon size={15} color={colors.white} />
-            <span
+          {canManageSubscription ? (
+            <button
+              type="button"
+              aria-label={`Current plan: ${planTierLabel}${planStatusText ? `, ${planStatusText}` : ''}. Manage subscription`}
+              onClick={() => navigate('/settings/subscription')}
               style={{
-                fontFamily: fontFamily.semiBold,
-                fontWeight: fontWeights.semiBold,
-                fontSize: 13,
-                lineHeight: '16px',
-                color: colors.white,
+                minHeight: layout.touchTarget,
+                paddingLeft: spacing.md,
+                paddingRight: spacing.md,
+                borderRadius: radius.md,
+                backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                border: '1px solid rgba(255, 255, 255, 0.34)',
+                backdropFilter: 'blur(8px)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: spacing.xs,
+                cursor: 'pointer',
               }}
             >
-              Edit studio
-            </span>
-          </button>
+              <span
+                style={{
+                  fontFamily: fontFamily.bold,
+                  fontWeight: fontWeights.bold,
+                  fontSize: 13,
+                  lineHeight: '16px',
+                  color: colors.white,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {planTierLabel}
+              </span>
+              {planStatusText ? (
+                <span
+                  style={{
+                    fontFamily: fontFamily.medium,
+                    fontWeight: fontWeights.medium,
+                    fontSize: 12,
+                    lineHeight: '16px',
+                    color: 'rgba(255, 255, 255, 0.86)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  · {planStatusText}
+                </span>
+              ) : null}
+            </button>
+          ) : (
+            <div
+              aria-label={`Current plan: ${planTierLabel}${roleLabel ? `, ${roleLabel}` : ''}`}
+              style={{
+                minHeight: 36,
+                paddingLeft: spacing.md,
+                paddingRight: spacing.md,
+                borderRadius: radius.md,
+                backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: spacing.xs,
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: fontFamily.bold,
+                  fontWeight: fontWeights.bold,
+                  fontSize: 13,
+                  lineHeight: '16px',
+                  color: colors.white,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {planTierLabel}
+              </span>
+              {roleLabel ? (
+                <span
+                  style={{
+                    fontFamily: fontFamily.medium,
+                    fontWeight: fontWeights.medium,
+                    fontSize: 12,
+                    lineHeight: '16px',
+                    color: 'rgba(255, 255, 255, 0.86)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  · {roleLabel}
+                </span>
+              ) : null}
+            </div>
+          )}
+
+          {canEditBusiness ? (
+            <button
+              type="button"
+              aria-label="Edit business profile"
+              onClick={() => navigate('/settings/business')}
+              style={{
+                minHeight: layout.touchTarget,
+                paddingLeft: spacing.sm,
+                paddingRight: spacing.xs,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                background: 'none',
+                border: 'none',
+                color: colors.white,
+                cursor: 'pointer',
+              }}
+            >
+              <EditIcon size={15} color={colors.white} />
+              <span
+                style={{
+                  fontFamily: fontFamily.semiBold,
+                  fontWeight: fontWeights.semiBold,
+                  fontSize: 13,
+                  lineHeight: '16px',
+                  color: colors.white,
+                }}
+              >
+                Edit studio
+              </span>
+            </button>
+          ) : null}
         </div>
 
         {/* Centered studio avatar & identity */}
         <button
           type="button"
-          aria-label={`Open business profile for ${studioName}`}
-          onClick={() => navigate('/settings/business')}
+          aria-label={canEditBusiness ? `Open business profile for ${studioName}` : studioName}
+          onClick={() => {
+            if (canEditBusiness) navigate('/settings/business');
+          }}
           style={{
             position: 'relative',
             zIndex: 2,
@@ -370,7 +520,7 @@ export function MorePage() {
             background: 'none',
             border: 'none',
             padding: spacing.xs,
-            cursor: 'pointer',
+            cursor: canEditBusiness ? 'pointer' : 'default',
             alignSelf: 'center',
             maxWidth: '100%',
           }}
@@ -430,7 +580,7 @@ export function MorePage() {
               numberOfLines={1}
               style={{ textShadow: '0 1px 3px rgba(0, 0, 0, 0.25)' }}
             >
-              {[phoneDisplay, planValue].filter(Boolean).join(' · ') || 'Manage your studio & settings'}
+              {[planValue ?? planTierLabel, phoneDisplay, roleLabel].filter(Boolean).join(' · ') || 'Manage your studio & settings'}
             </AppText>
           </div>
         </button>
@@ -447,11 +597,11 @@ export function MorePage() {
         visible={roadmapOpen}
         onClose={() => setRoadmapOpen(false)}
         title="Coming next to DIOKS"
-        subtitle={`${COMING_SOON.length} upcoming tools — nothing here is half-built or locked behind fake buttons.`}
+        subtitle={`${plannedFeatures.length} upcoming tools — nothing here is half-built or locked behind fake buttons.`}
         footer={<Button label="Got it" variant="secondary" onPress={() => setRoadmapOpen(false)} />}
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-          {COMING_SOON.map((key) => {
+          {plannedFeatures.map((key) => {
             const item = ROADMAP_COPY[key as keyof typeof ROADMAP_COPY];
             if (!item) return null;
             return (

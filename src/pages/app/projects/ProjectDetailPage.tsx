@@ -9,11 +9,13 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ReadOnlyBanner } from '@/components/ui/ReadOnlyBanner';
+import { Sheet } from '@/components/ui/Sheet';
 import { Skeleton, SkeletonText } from '@/components/ui/Skeleton';
 import { StatusPill } from '@/components/ui/StatusPill';
 import { useToast } from '@/components/ui/Toast';
-import { ChevronRightIcon, MessageCircleIcon, PlusIcon, WalletIcon } from '@/components/ui/icons';
+import { ChevronRightIcon, MessageCircleIcon, PlusIcon, ShareIcon, WalletIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError, type FinanceEntry } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
 import { useLiveCategories } from '@/features/categories/queries';
 import { useCustomer, useCustomers } from '@/features/customers/queries';
 import type { DueItem } from '@/features/due/engine';
@@ -22,15 +24,19 @@ import { RecordPaymentSheet } from '@/features/finance/RecordPaymentSheet';
 import { useFinanceEntries } from '@/features/finance/queries';
 import { projectPaymentSummary } from '@/features/finance/summary';
 import { useCustomerMeasurements } from '@/features/measurements/queries';
+import { featureAllowed } from '@/features/plans/entitlements';
 import { attachmentCountLabel } from '@/features/projects/attachments';
-import { useProject, useSetProjectStatus } from '@/features/projects/queries';
-import { useReadOnly } from '@/features/subscription/queries';
+import { useProject, useSetProjectStatus, useUpdateProject } from '@/features/projects/queries';
+import { buildTailorBriefMessage } from '@/features/projects/tailorBrief';
+import { useBusiness } from '@/features/settings/queries';
+import { useStaffMembers } from '@/features/staff/queries';
+import { usePlanKey, useReadOnly } from '@/features/subscription/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { daysUntil, dueLabel, formatLongDate, formatNaira, formatShortDate } from '@/lib/date';
-import { goBack } from '@/lib/navigation';
-import { formatPhoneDisplay } from '@/lib/phone';
+import { goBack, openExternalUrl } from '@/lib/navigation';
+import { formatPhoneDisplay, whatsappUrl } from '@/lib/phone';
 import { actionsFor, daysLate, isClosed, isOverdue, pillStatus, type StatusAction } from '@/lib/projectStatus';
-import { colors, layout, radius, spacing } from '@/theme';
+import { colors, fontFamily, layout, radius, spacing } from '@/theme';
 
 /**
  * Project detail with the status machine as its primary action.
@@ -39,11 +45,19 @@ export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const toast = useToast();
+  const { session } = useAuth();
+  const planKey = usePlanKey();
+  const staffRole = session?.staffRole;
+  const isTailorStaff = staffRole === 'tailor';
+  const canAssignStaff = featureAllowed('job_assignment', planKey, staffRole);
 
   const project = useProject(id);
   const customer = useCustomer(project.data?.customerId);
   const measureRows = useCustomerMeasurements(project.data?.customerId);
   const categories = useLiveCategories();
+  const businessQuery = useBusiness();
+  const staffQuery = useStaffMembers(canAssignStaff);
+  const activeStaff = (staffQuery.data ?? []).filter((member) => member.active);
 
   const linkedGarment = (() => {
     const row = project.data?.categoryId
@@ -54,12 +68,14 @@ export function ProjectDetailPage() {
     if (!category) return null;
     return {
       category,
+      row,
       updatedAt: row.updatedAt,
       fields: Object.values(row.data).filter((value) => value !== null && value !== '').length,
     };
   })();
 
   const setStatus = useSetProjectStatus();
+  const updateProject = useUpdateProject(id ?? '');
   const readOnly = useReadOnly();
   const financeEntries = useFinanceEntries();
   const allCustomers = useCustomers('');
@@ -67,6 +83,7 @@ export function ProjectDetailPage() {
 
   const [pending, setPending] = useState<StatusAction | null>(null);
   const [waItem, setWaItem] = useState<DueItem | null>(null);
+  const [briefOpen, setBriefOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [expenseSheet, setExpenseSheet] = useState<{ open: boolean; editing: FinanceEntry | null }>({
@@ -213,10 +230,29 @@ export function ProjectDetailPage() {
           <>
             <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md }}>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
-                <AppText variant="h1">{project.data.name}</AppText>
+                <AppText variant="h1">
+                  {project.data.name}
+                  {project.data.quantity && project.data.quantity > 1 ? ` × ${project.data.quantity}` : ''}
+                </AppText>
                 <AppText variant="body" color={colors.inkMuted}>
                   {customer.data?.fullName ?? 'Customer'} · received {formatLongDate(project.data.orderReceivedAt)}
                 </AppText>
+                {(project.data.quantity && project.data.quantity > 1) || project.data.assignedStaffName ? (
+                  <AppText variant="caption" color={colors.inkMuted} tabular>
+                    {[
+                      project.data.quantity && project.data.quantity > 1
+                        ? `Qty: ${project.data.quantity}${
+                            !isTailorStaff && project.data.unitPrice
+                              ? ` @ ${formatNaira(project.data.unitPrice)} each`
+                              : ''
+                          }`
+                        : null,
+                      project.data.assignedStaffName ? `Assigned to ${project.data.assignedStaffName}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </AppText>
+                ) : null}
               </div>
               <StatusPill status={pillStatus(project.data)} />
             </div>
@@ -247,7 +283,7 @@ export function ProjectDetailPage() {
               </AppText>
             </Card>
 
-            {paymentSummary ? (
+            {!isTailorStaff && paymentSummary ? (
               <Card
                 style={{ gap: spacing.md }}
                 accent={paymentSummary.balance > 0 ? 'gold' : undefined}
@@ -561,6 +597,63 @@ export function ProjectDetailPage() {
               <ChevronRightIcon size={16} color={colors.inkSubtle} />
             </Card>
 
+            {canAssignStaff && !readOnly ? (
+              <Card tone="muted" style={{ gap: spacing.xs }}>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Assigned tailor / staff (Premium)
+                </AppText>
+                <select
+                  aria-label="Assign job to staff"
+                  value={project.data.assignedStaffId ?? ''}
+                  disabled={updateProject.isPending}
+                  onChange={(e) => {
+                    const staffId = e.target.value;
+                    const found = activeStaff.find((m) => m.id === staffId);
+                    updateProject.mutate(
+                      {
+                        assignedStaffId: staffId || undefined,
+                        assignedStaffName: staffId ? found?.fullName : undefined,
+                      },
+                      {
+                        onSuccess: () =>
+                          toast.show({
+                            message: found ? `Job assigned to ${found.fullName}` : 'Staff assignment cleared',
+                            tone: 'success',
+                          }),
+                      },
+                    );
+                  }}
+                  style={{
+                    minHeight: layout.touchTarget,
+                    borderRadius: radius.sm,
+                    border: `1px solid ${colors.borderStrong}`,
+                    backgroundColor: colors.surface,
+                    color: colors.ink,
+                    fontFamily: fontFamily.regular,
+                    fontSize: 15,
+                    paddingLeft: spacing.sm + 2,
+                    paddingRight: spacing.sm + 2,
+                  }}
+                >
+                  <option value="">Unassigned (Studio owner)</option>
+                  {activeStaff.map((member) => (
+                    <option key={member.id} value={member.id}>
+                      {member.fullName} ({member.role})
+                    </option>
+                  ))}
+                </select>
+              </Card>
+            ) : null}
+
+            {!isTailorStaff ? (
+              <Button
+                label="Share job brief to tailor (WhatsApp)"
+                variant="secondary"
+                icon={<ShareIcon size={16} color={colors.ink} />}
+                onPress={() => setBriefOpen(true)}
+              />
+            ) : null}
+
             <Card
               style={{ flexDirection: 'column', gap: spacing.sm }}
               onPress={() => navigate(`/projects/${id}/attachments`)}
@@ -709,6 +802,115 @@ export function ProjectDetailPage() {
 
       {project.data ? (
         <>
+          <Sheet
+            visible={briefOpen}
+            onClose={() => setBriefOpen(false)}
+            title="Share job brief to tailor"
+            subtitle="Includes measurements, quantity, due date & sewing instructions. Customer phone and charged price are hidden."
+            footer={
+              (() => {
+                const briefText = buildTailorBriefMessage({
+                  businessName: businessQuery.data?.businessName,
+                  projectName: project.data.name,
+                  quantity: project.data.quantity,
+                  categoryName: linkedGarment?.category.name,
+                  unit: linkedGarment?.row.unit ?? businessQuery.data?.preferredUnit ?? 'inches',
+                  fields: linkedGarment?.category.fields ?? [],
+                  measurementData: linkedGarment?.row.data,
+                  expectedDeliveryAt: project.data.expectedDeliveryAt,
+                  description: project.data.description,
+                  instructions: project.data.instructions,
+                });
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+                    <Button
+                      label="Send via WhatsApp"
+                      icon={<MessageCircleIcon size={16} color={colors.white} />}
+                      onPress={() => {
+                        openExternalUrl(`https://wa.me/?text=${encodeURIComponent(briefText)}`);
+                        setBriefOpen(false);
+                      }}
+                    />
+                    <Button
+                      label="Copy job brief text"
+                      variant="secondary"
+                      onPress={async () => {
+                        try {
+                          await navigator.clipboard.writeText(briefText);
+                          toast.show({ message: 'Tailor job brief copied', tone: 'success' });
+                        } catch {
+                          toast.show({ message: 'Select and copy the brief text above', tone: 'default' });
+                        }
+                      }}
+                    />
+                  </div>
+                );
+              })()
+            }
+          >
+            {(() => {
+              const briefText = buildTailorBriefMessage({
+                businessName: businessQuery.data?.businessName,
+                projectName: project.data.name,
+                quantity: project.data.quantity,
+                categoryName: linkedGarment?.category.name,
+                unit: linkedGarment?.row.unit ?? businessQuery.data?.preferredUnit ?? 'inches',
+                fields: linkedGarment?.category.fields ?? [],
+                measurementData: linkedGarment?.row.data,
+                expectedDeliveryAt: project.data.expectedDeliveryAt,
+                description: project.data.description,
+                instructions: project.data.instructions,
+              });
+              const staffWithPhones = activeStaff.filter((s) => Boolean(s.phoneNumber));
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+                  <pre
+                    style={{
+                      margin: 0,
+                      padding: spacing.md,
+                      borderRadius: radius.md,
+                      backgroundColor: colors.surfaceMuted,
+                      border: `1px solid ${colors.hairline}`,
+                      fontFamily: fontFamily.regular,
+                      fontSize: 13,
+                      lineHeight: '20px',
+                      color: colors.ink,
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {briefText}
+                  </pre>
+
+                  {canAssignStaff && staffWithPhones.length > 0 ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+                      <AppText variant="caption" color={colors.inkMuted}>
+                        Or send straight to studio staff:
+                      </AppText>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.xs }}>
+                        {staffWithPhones.map((member) => {
+                          const url = member.phoneNumber ? whatsappUrl(member.phoneNumber, briefText) : null;
+                          if (!url) return null;
+                          return (
+                            <Button
+                              key={member.id}
+                              label={`WhatsApp ${member.fullName.split(' ')[0]}`}
+                              variant="secondary"
+                              fullWidth={false}
+                              onPress={() => {
+                                openExternalUrl(url);
+                                setBriefOpen(false);
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()}
+          </Sheet>
+
           <RecordPaymentSheet
             visible={paymentOpen}
             onClose={() => setPaymentOpen(false)}

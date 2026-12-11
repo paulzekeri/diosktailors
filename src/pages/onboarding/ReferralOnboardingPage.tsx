@@ -10,24 +10,24 @@ import { TextField } from '@/components/ui/TextField';
 import { useOnboarding } from '@/features/onboarding/OnboardingProvider';
 import { colors, radius, spacing } from '@/theme';
 
-const CODE_PATTERN = /^DIOKS-[A-Z0-9]{4}$/i;
+const CODE_PATTERN = /^DIOKS-[A-Z0-9]{4,10}$/i;
 
 export function ReferralOnboardingPage() {
   const navigate = useNavigate();
   const { draft, update } = useOnboarding();
-  const [code, setCode] = useState(draft.referrerCode);
+  const [code, setCode] = useState(draft.referrerCode || 'DIOKS-ADMIN');
   const [error, setError] = useState<string | undefined>();
 
   function next(skip = false) {
     if (skip) {
-      update({ referrerCode: '' });
+      update({ referrerCode: 'DIOKS-ADMIN' });
       navigate('/onboarding/done');
       return;
     }
 
-    const trimmed = code.trim().toUpperCase();
-    if (trimmed.length > 0 && !CODE_PATTERN.test(trimmed)) {
-      setError('Codes look like DIOKS-AB12');
+    const trimmed = code.trim().toUpperCase() || 'DIOKS-ADMIN';
+    if (!CODE_PATTERN.test(trimmed)) {
+      setError('Codes look like DIOKS-AB12 or DIOKS-ADMIN');
       return;
     }
 
@@ -42,28 +42,28 @@ export function ReferralOnboardingPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm, marginTop: spacing.sm }}>
         <AppText variant="h1">Were you invited?</AppText>
         <AppText variant="body" color={colors.inkMuted}>
-          If another tailor shared their code, enter it here. It is optional and changes nothing about your own data.
+          If another tailor shared their code, enter it here. Everyone must be referred — if left blank, it defaults to DIOKS-ADMIN (system dev account).
         </AppText>
       </div>
 
       <TextField
-        label="Referral code"
+        label="Referral code (Mandatory)"
         value={code}
         onChangeText={(text) => {
           setCode(text.toUpperCase());
           if (error) setError(undefined);
         }}
-        placeholder="DIOKS-AB12"
+        placeholder="DIOKS-ADMIN"
         autoCapitalize="characters"
         error={error}
-        helper="You can add this later in Settings."
+        helper="Defaults to DIOKS-ADMIN (system dev account) if left blank."
       />
 
       <Card style={{ backgroundColor: colors.surfaceMuted, gap: spacing.xxs, borderRadius: radius.md }}>
         <AppText variant="label">How invites work</AppText>
         <AppText variant="caption" color={colors.inkMuted}>
-          When you subscribe, the tailor who invited you receives service credit toward their own renewal. Credits are
-          not cash and never expire while your account is active.
+          When you subscribe to an annual plan (from ₦3,000/year), the tailor or marketer who invited you
+          receives 500 DOIK POINT. You will also get your own invite code to earn 500 DOIK POINT per paying tailor.
         </AppText>
       </Card>
 
