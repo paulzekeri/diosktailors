@@ -212,7 +212,7 @@ export function IncomeTrackerPage() {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
-          <AppText variant="h1">Book keeping</AppText>
+          <AppText variant="h1">Daily cash book</AppText>
           <AppText variant="body" color={colors.inkMuted}>
             Daily cashbook, job balances & monthly profit or loss.
           </AppText>

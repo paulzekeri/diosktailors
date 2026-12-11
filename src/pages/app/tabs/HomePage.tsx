@@ -489,7 +489,7 @@ export function HomePage() {
                   </div>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
                     <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                      Income tracker
+                      Cash book
                     </AppText>
                     <ChevronRightIcon size={14} color={colors.primary} />
                   </span>

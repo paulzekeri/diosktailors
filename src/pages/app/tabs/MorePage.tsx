@@ -211,7 +211,7 @@ export function MorePage() {
       ? [
           {
             key: 'income',
-            label: 'Book keeping',
+            label: 'Daily cash book',
             hint: 'Daily cashbook, job balances & monthly profit',
             value: netValue,
             icon: <WalletIcon size={22} color={colors.primary} />,

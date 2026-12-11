@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
+import { Screen } from '@/components/layout/Screen';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -8,7 +10,17 @@ import { LocationPicker } from '@/components/ui/LocationPicker';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
-import { repositoryErrorCopy, toRepositoryError } from '@/data';
+import {
+  CreditCardIcon,
+  CustomersIcon,
+  HelpIcon,
+  MessageCircleIcon,
+  SettingsIcon,
+  ShareIcon,
+  SparklesIcon,
+  WalletIcon,
+} from '@/components/ui/icons';
+import { repo, repositoryErrorCopy, toRepositoryError } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
   useMarketerPayouts,
@@ -21,16 +33,36 @@ import { useSystemConfig } from '@/features/system/queries';
 import { formatLongDate } from '@/lib/date';
 import { formatStudioLocation } from '@/lib/locations';
 import { openExternalUrl } from '@/lib/navigation';
+import { whatsappUrl } from '@/lib/phone';
 import { alpha, colors, fontFamily, layout, radius, spacing } from '@/theme';
 
-type TabKey = 'referrals' | 'payouts' | 'profile';
+type TabKey = 'referrals' | 'payouts' | 'settings' | 'support';
 
 const STATUS_STYLE = {
-  pending: { bg: colors.warningSoft, fg: colors.warning, label: 'Pending' },
-  approved: { bg: colors.infoSoft, fg: colors.info, label: 'Approved' },
-  paid: { bg: colors.successSoft, fg: colors.success, label: 'Paid' },
-  rejected: { bg: colors.dangerSoft, fg: colors.danger, label: 'Rejected' },
+  pending: { bg: colors.warningSoft, fg: colors.warning, label: 'Pending Admin Review' },
+  approved: { bg: colors.infoSoft, fg: colors.info, label: 'Approved (Queued)' },
+  paid: { bg: colors.successSoft, fg: colors.success, label: 'Paid to Bank' },
+  rejected: { bg: colors.dangerSoft, fg: colors.danger, label: 'Rejected & Refunded' },
 } as const;
+
+const MARKETER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
+  {
+    q: 'How much do I earn per tailor?',
+    a: 'You earn 500 DOIK POINT (₦500 cash value) for every tailor studio who registers using your referral code and activates an annual subscription.',
+  },
+  {
+    q: 'When can I withdraw my earnings?',
+    a: 'You can request a payout anytime your balance reaches the minimum withdrawal threshold (2,000 DOIK POINT / ₦2,000).',
+  },
+  {
+    q: 'How do payouts get sent to me?',
+    a: 'Payouts are transferred directly to your Nigerian bank account via Paystack or direct bank transfer upon admin approval.',
+  },
+  {
+    q: 'What if a tailor is still on the 14-day free trial?',
+    a: 'They will appear under your Referred Tailors list as "On 14-day trial". Once their trial ends and they renew into an annual plan, your account automatically receives +500 DOIK POINT.',
+  },
+];
 
 export function MarketerDashboardPage() {
   const navigate = useNavigate();
@@ -43,6 +75,11 @@ export function MarketerDashboardPage() {
   const updateProfile = useUpdateMarketerProfile();
   const requestPayout = useRequestMarketerPayout();
 
+  const supportContactsQuery = useQuery({
+    queryKey: ['support-contacts'],
+    queryFn: () => repo.system.listSupportContacts(),
+  });
+
   const [tab, setTab] = useState<TabKey>('referrals');
   const [copied, setCopied] = useState(false);
 
@@ -54,7 +91,7 @@ export function MarketerDashboardPage() {
   const [cryptoWalletAddress, setCryptoWalletAddress] = useState('');
   const [payoutNote, setPayoutNote] = useState('');
 
-  // Profile form state
+  // Settings & Profile form state
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [country, setCountry] = useState('Nigeria');
@@ -64,7 +101,7 @@ export function MarketerDashboardPage() {
   useEffect(() => {
     if (!profile.data) return;
     setFullName(profile.data.fullName);
-    setPhoneNumber(profile.data.phoneNumber);
+    setPhoneNumber(profile.data.phoneNumber || '');
     setCountry(profile.data.country || 'Nigeria');
     setState(profile.data.state || 'Lagos');
     setTown(profile.data.town || '');
@@ -85,6 +122,10 @@ export function MarketerDashboardPage() {
     .filter((p) => p.status === 'paid')
     .reduce((sum, p) => sum + p.amountNgn, 0);
 
+  const globalSupportWhatsApp =
+    sysConfig.data?.supportWhatsAppNumber || '+2348031234567';
+  const supportContacts = supportContactsQuery.data ?? [];
+
   async function copyCode() {
     if (!mkt?.referralCode) return;
     try {
@@ -99,8 +140,14 @@ export function MarketerDashboardPage() {
 
   function shareOnWhatsApp() {
     if (!mkt?.referralCode) return;
-    const msg = `Hello! Keep all your customer measurements, job due dates, payments and profit per outfit in one book with DIOKS FashionSuite. Use my referral code ${mkt.referralCode} when you register:`;
+    const msg = `Hello! Keep all your customer measurements, job due dates, payments, and daily cash book in one app with DIOKS FashionSuite. Use my referral code ${mkt.referralCode} when registering:`;
     openExternalUrl(`https://wa.me/?text=${encodeURIComponent(msg)}`);
+  }
+
+  function chatWithSupport(num?: string) {
+    const target = num || globalSupportWhatsApp;
+    const url = whatsappUrl(target, `Hello DIOKS Support, I am marketer ${mkt?.fullName} (Code: ${mkt?.referralCode}).`);
+    if (url) openExternalUrl(url);
   }
 
   function handleRequestPayout() {
@@ -108,6 +155,13 @@ export function MarketerDashboardPage() {
     if (pts < minPayout) {
       toast.show({
         message: `Minimum payout is ${minPayout.toLocaleString()} DOIK POINT.`,
+        tone: 'danger',
+      });
+      return;
+    }
+    if (pts > (mkt?.doikPoints ?? 0)) {
+      toast.show({
+        message: `You only have ${(mkt?.doikPoints ?? 0).toLocaleString()} DOIK POINT available.`,
         tone: 'danger',
       });
       return;
@@ -144,9 +198,14 @@ export function MarketerDashboardPage() {
 
   function handleSaveProfile() {
     if (fullName.trim().length < 2) {
-      toast.show({ message: 'Enter your full name.', tone: 'danger' });
+      toast.show({ message: 'Please enter your full name.', tone: 'danger' });
       return;
     }
+    if (phoneNumber.trim().length < 7) {
+      toast.show({ message: 'Please enter a valid phone number.', tone: 'danger' });
+      return;
+    }
+
     updateProfile.mutate(
       {
         fullName: fullName.trim(),
@@ -160,7 +219,7 @@ export function MarketerDashboardPage() {
         cryptoWalletAddress: cryptoWalletAddress.trim() || undefined,
       },
       {
-        onSuccess: () => toast.show({ message: 'Marketer profile updated.', tone: 'success' }),
+        onSuccess: () => toast.show({ message: 'Profile & default bank details saved.', tone: 'success' }),
         onError: (err) =>
           toast.show({
             message: repositoryErrorCopy[toRepositoryError(err).code],
@@ -172,15 +231,15 @@ export function MarketerDashboardPage() {
 
   if (profile.isLoading) {
     return (
-      <div style={{ padding: spacing.lg, maxWidth: 880, margin: '0 auto' }}>
+      <Screen contentStyle={{ paddingTop: spacing.lg, gap: spacing.md }}>
         <SkeletonList rows={4} />
-      </div>
+      </Screen>
     );
   }
 
   if (!mkt) {
     return (
-      <div style={{ padding: spacing.lg, maxWidth: 640, margin: '0 auto' }}>
+      <Screen contentStyle={{ paddingTop: spacing.lg, gap: spacing.md }}>
         <Card style={{ gap: spacing.md }}>
           <AppText variant="h2">Marketer account not found</AppText>
           <Button
@@ -189,149 +248,96 @@ export function MarketerDashboardPage() {
             onPress={() => void signOut().then(() => navigate('/login', { replace: true }))}
           />
         </Card>
-      </div>
+      </Screen>
     );
   }
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: colors.canvas, padding: spacing.lg, paddingBottom: 72 }}>
-      <div style={{ maxWidth: 920, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
-        {/* Header */}
-        <div
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: spacing.md,
-          }}
-        >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <AppText variant="caption" color={colors.primary} weight="semiBold">
-              DIOKS MARKETER PORTAL
-            </AppText>
-            <AppText variant="h1">{mkt.fullName}</AppText>
-            <AppText variant="caption" color={colors.inkMuted}>
-              {formatStudioLocation(mkt)} · {mkt.email}
-            </AppText>
-          </div>
-          <Button
-            label="Sign out"
-            variant="ghost"
-            onPress={() => void signOut().then(() => navigate('/login', { replace: true }))}
-          />
-        </div>
-
-        {/* Referral Code Card */}
+    <Screen contentStyle={{ paddingTop: spacing.md, gap: spacing.md }} bottomPadding={spacing.massive}>
+        {/* Top Header Card */}
         <Card
-          style={{
-            backgroundColor: colors.primaryTint,
-            borderColor: colors.primarySoft,
-            gap: spacing.md,
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: spacing.md,
-            }}
-          >
-            <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
-              <AppText variant="caption" color={colors.primaryDeep} weight="semiBold">
-                YOUR UNIQUE REFERRAL CODE
-              </AppText>
-              <AppText
-                variant="display"
-                tabular
-                color={colors.primaryDeep}
-                style={{ fontFamily: fontFamily.bold, letterSpacing: '0.04em' }}
-              >
-                {mkt.referralCode}
-              </AppText>
-              <AppText variant="caption" color={colors.inkMuted}>
-                Earn {bonusPerRef.toLocaleString()} DOIK POINT (₦{bonusPerRef.toLocaleString()}) whenever a tailor
-                subscribes using your code.
-              </AppText>
-            </div>
-
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
-              <Button
-                label={copied ? 'Copied!' : 'Copy code'}
-                variant="secondary"
-                onPress={() => void copyCode()}
-              />
-              <Button label="Share on WhatsApp" onPress={shareOnWhatsApp} />
-            </div>
-          </div>
-        </Card>
-
-        {/* KPI Cards */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
-            gap: spacing.md,
-          }}
-        >
-          <Card style={{ gap: spacing.xxs }}>
-            <AppText variant="caption" color={colors.inkMuted}>
-              Available balance
-            </AppText>
-            <AppText variant="h1" tabular color={colors.primary}>
-              {mkt.doikPoints.toLocaleString()} DOIK POINT
-            </AppText>
-            <AppText variant="caption" tabular color={colors.inkSubtle}>
-              Cash value: ₦{mkt.doikPoints.toLocaleString()}
-            </AppText>
-          </Card>
-
-          <Card style={{ gap: spacing.xxs }}>
-            <AppText variant="caption" color={colors.inkMuted}>
-              Subscribed tailors
-            </AppText>
-            <AppText variant="h1" tabular color={colors.success}>
-              {subscribedCount}
-            </AppText>
-            <AppText variant="caption" tabular color={colors.inkSubtle}>
-              {trialCount} currently on 14-day trial
-            </AppText>
-          </Card>
-
-          <Card style={{ gap: spacing.xxs }}>
-            <AppText variant="caption" color={colors.inkMuted}>
-              Total paid out
-            </AppText>
-            <AppText variant="h1" tabular>
-              ₦{totalPaidNgn.toLocaleString()}
-            </AppText>
-            <AppText variant="caption" color={colors.inkSubtle}>
-              Min payout: {minPayout.toLocaleString()} DOIK POINT
-            </AppText>
-          </Card>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div
-          role="tablist"
-          aria-label="Marketer sections"
           style={{
             display: 'flex',
             flexDirection: 'row',
-            gap: spacing.xs,
-            borderBottom: `1px solid ${colors.border}`,
-            paddingBottom: spacing.xs,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: spacing.md,
+            flexWrap: 'wrap',
           }}
         >
-          {(
-            [
-              { key: 'referrals', label: `Referrals (${refList.length})` },
-              { key: 'payouts', label: `Payouts (${payoutList.length})` },
-              { key: 'profile', label: 'Profile & Bank' },
-            ] as const
-          ).map((item) => {
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs }}>
+              <span
+                style={{
+                  backgroundColor: colors.primaryTint,
+                  color: colors.primaryDeep,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 8px',
+                  borderRadius: radius.xs,
+                  letterSpacing: '0.04em',
+                }}
+              >
+                MARKETER PORTAL
+              </span>
+              <AppText variant="caption" color={colors.inkMuted}>
+                {formatStudioLocation(mkt)}
+              </AppText>
+            </div>
+            <AppText variant="h2">{mkt.fullName}</AppText>
+            <AppText variant="caption" color={colors.inkMuted}>
+              {mkt.email} · {mkt.phoneNumber || 'No phone set'}
+            </AppText>
+          </div>
+
+          <Button
+            label="Sign out"
+            variant="ghost"
+            fullWidth={false}
+            onPress={() => void signOut().then(() => navigate('/login', { replace: true }))}
+          />
+        </Card>
+
+        {/* Prominent Navigation Tabs (Always Visible Near Top) */}
+        <div
+          role="tablist"
+          aria-label="Marketer portal navigation"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: spacing.xs,
+            backgroundColor: colors.surfaceMuted,
+            padding: 4,
+            borderRadius: radius.md,
+            border: `1px solid ${colors.border}`,
+          }}
+        >
+          {[
+            {
+              key: 'referrals',
+              label: 'Referrals',
+              badge: `${refList.length}`,
+              icon: <CustomersIcon size={18} color={tab === 'referrals' ? colors.primaryDeep : colors.inkMuted} />,
+            },
+            {
+              key: 'payouts',
+              label: 'Payouts',
+              badge: `₦${mkt.doikPoints.toLocaleString()}`,
+              icon: <WalletIcon size={18} color={tab === 'payouts' ? colors.primaryDeep : colors.inkMuted} />,
+            },
+            {
+              key: 'settings',
+              label: 'Settings',
+              badge: 'Bank',
+              icon: <SettingsIcon size={18} color={tab === 'settings' ? colors.primaryDeep : colors.inkMuted} />,
+            },
+            {
+              key: 'support',
+              label: 'Support',
+              badge: 'Help',
+              icon: <HelpIcon size={18} color={tab === 'support' ? colors.primaryDeep : colors.inkMuted} />,
+            },
+          ].map((item) => {
             const active = tab === item.key;
             return (
               <button
@@ -339,86 +345,263 @@ export function MarketerDashboardPage() {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setTab(item.key)}
+                onClick={() => setTab(item.key as TabKey)}
                 style={{
-                  minHeight: layout.touchTarget,
-                  paddingLeft: spacing.md,
-                  paddingRight: spacing.md,
+                  minHeight: 52,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 2,
+                  padding: '6px 4px',
                   borderRadius: radius.sm,
-                  border: active ? `1px solid ${colors.primary}` : `1px solid transparent`,
-                  backgroundColor: active ? colors.primaryTint : 'transparent',
+                  backgroundColor: active ? colors.surface : 'transparent',
+                  border: active ? `1.5px solid ${colors.primary}` : '1.5px solid transparent',
                   cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
+                  transition: 'all 0.15s ease',
+                  boxShadow: active ? '0 1px 3px rgba(0,0,0,0.06)' : 'none',
                 }}
               >
-                <AppText
-                  variant="label"
-                  weight="semiBold"
-                  color={active ? colors.primaryDeep : colors.inkMuted}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {item.icon}
+                  <AppText
+                    variant="caption"
+                    weight={active ? 'bold' : 'medium'}
+                    color={active ? colors.primaryDeep : colors.ink}
+                  >
+                    {item.label}
+                  </AppText>
+                </div>
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 600,
+                    color: active ? colors.primary : colors.inkSubtle,
+                    lineHeight: 1,
+                  }}
                 >
-                  {item.label}
-                </AppText>
+                  {item.badge}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {/* Tab Content */}
+        {/* ----------------- TAB 1: REFERRALS ----------------- */}
         {tab === 'referrals' ? (
-          <Card style={{ gap: spacing.md }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <AppText variant="h3">Referred tailors</AppText>
-              <AppText variant="caption" tabular color={colors.inkMuted}>
-                {subscribedCount} paid · {trialCount} trial
-              </AppText>
-            </div>
-            {refList.length === 0 ? (
-              <AppText variant="body" color={colors.inkMuted}>
-                No tailors have registered with {mkt.referralCode} yet. Share your code on WhatsApp to start earning DOIK POINT.
-              </AppText>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                {refList.map((ref, idx) => (
-                  <div
-                    key={ref.id}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+            {/* Referral Code Action Card */}
+            <Card
+              style={{
+                backgroundColor: colors.primaryTint,
+                borderColor: colors.primarySoft,
+                gap: spacing.md,
+              }}
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: spacing.md,
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
+                  <AppText variant="caption" color={colors.primaryDeep} weight="bold">
+                    YOUR UNIQUE REFERRAL CODE
+                  </AppText>
+                  <AppText
+                    variant="display"
+                    tabular
+                    color={colors.primaryDeep}
+                    style={{ fontFamily: fontFamily.bold, letterSpacing: '0.04em' }}
+                  >
+                    {mkt.referralCode}
+                  </AppText>
+                  <AppText variant="caption" color={colors.inkMuted}>
+                    Earn {bonusPerRef.toLocaleString()} DOIK POINT (₦{bonusPerRef.toLocaleString()}) whenever a tailor
+                    subscribes using your code.
+                  </AppText>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: spacing.sm }}>
+                  <Button
+                    label={copied ? 'Copied!' : 'Copy code'}
+                    variant="secondary"
+                    fullWidth={false}
+                    onPress={() => void copyCode()}
+                  />
+                  <Button
+                    label="Share on WhatsApp"
+                    variant="whatsapp"
+                    fullWidth={false}
+                    icon={<ShareIcon size={16} color={colors.white} />}
+                    onPress={shareOnWhatsApp}
+                  />
+                </div>
+              </div>
+            </Card>
+
+            {/* Quick KPI Overview */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+                gap: spacing.sm,
+              }}
+            >
+              <Card style={{ gap: spacing.xxs }}>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Available balance
+                </AppText>
+                <AppText variant="h2" tabular color={colors.primary}>
+                  {mkt.doikPoints.toLocaleString()} DOIK POINT
+                </AppText>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText variant="caption" tabular color={colors.inkSubtle}>
+                    Value: ₦{mkt.doikPoints.toLocaleString()}
+                  </AppText>
+                  <button
+                    type="button"
+                    onClick={() => setTab('payouts')}
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: spacing.md,
-                      paddingTop: spacing.sm,
-                      paddingBottom: spacing.sm,
-                      borderBottom: idx < refList.length - 1 ? `1px solid ${colors.border}` : 'none',
+                      background: 'none',
+                      border: 'none',
+                      color: colors.primary,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                      padding: 0,
                     }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                      <AppText variant="label">{ref.inviteeBusinessName}</AppText>
-                      <AppText variant="caption" color={colors.inkMuted}>
-                        {ref.inviteeLocation || 'Location not set'} · Joined {formatLongDate(ref.joinedAt)}
-                      </AppText>
-                    </div>
-                    <AppText
-                      variant="caption"
-                      weight="semiBold"
-                      color={ref.status === 'subscribed' ? colors.success : colors.warning}
-                    >
-                      {ref.status === 'subscribed' ? `+${bonusPerRef} DOIK POINT` : 'On 14-day trial'}
-                    </AppText>
-                  </div>
-                ))}
+                    Withdraw →
+                  </button>
+                </div>
+              </Card>
+
+              <Card style={{ gap: spacing.xxs }}>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Subscribed studios
+                </AppText>
+                <AppText variant="h2" tabular color={colors.success}>
+                  {subscribedCount}
+                </AppText>
+                <AppText variant="caption" tabular color={colors.inkSubtle}>
+                  {trialCount} currently on 14-day trial
+                </AppText>
+              </Card>
+
+              <Card style={{ gap: spacing.xxs }}>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Total cash paid out
+                </AppText>
+                <AppText variant="h2" tabular>
+                  ₦{totalPaidNgn.toLocaleString()}
+                </AppText>
+                <AppText variant="caption" color={colors.inkSubtle}>
+                  Min withdrawal: {minPayout.toLocaleString()} pts
+                </AppText>
+              </Card>
+            </div>
+
+            {/* Referred Tailors List */}
+            <Card style={{ gap: spacing.md }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="h3">Referred Studios History ({refList.length})</AppText>
+                <AppText variant="caption" tabular color={colors.inkMuted}>
+                  {subscribedCount} subscribed · {trialCount} in trial
+                </AppText>
               </div>
-            )}
-          </Card>
+
+              {refList.length === 0 ? (
+                <div style={{ padding: spacing.md, textAlign: 'center' }}>
+                  <AppText variant="body" color={colors.inkMuted}>
+                    No tailor studios have registered with your code ({mkt.referralCode}) yet.
+                  </AppText>
+                  <div style={{ marginTop: spacing.sm }}>
+                    <Button label="Share on WhatsApp" variant="whatsapp" onPress={shareOnWhatsApp} />
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  {refList.map((ref, idx) => (
+                    <div
+                      key={ref.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: spacing.md,
+                        paddingTop: spacing.sm,
+                        paddingBottom: spacing.sm,
+                        borderBottom: idx < refList.length - 1 ? `1px solid ${colors.border}` : 'none',
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <AppText variant="label" weight="semiBold">
+                          {ref.inviteeBusinessName}
+                        </AppText>
+                        <AppText variant="caption" color={colors.inkMuted}>
+                          {ref.inviteeLocation || 'Location not set'} · Joined {formatLongDate(ref.joinedAt)}
+                        </AppText>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          padding: '4px 8px',
+                          borderRadius: radius.xs,
+                          backgroundColor: ref.status === 'subscribed' ? colors.successSoft : colors.warningSoft,
+                          color: ref.status === 'subscribed' ? colors.success : colors.warning,
+                        }}
+                      >
+                        {ref.status === 'subscribed' ? `+${bonusPerRef} DOIK POINT` : 'On 14-day trial'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
         ) : null}
 
+        {/* ----------------- TAB 2: PAYOUTS ----------------- */}
         {tab === 'payouts' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.lg }}>
-            <Card style={{ gap: spacing.md }}>
-              <AppText variant="h3">Request payout</AppText>
-              <AppText variant="caption" color={colors.inkMuted}>
-                1 DOIK POINT = ₦1. Approved requests are transferred straight to your bank via Paystack.
+          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+            {/* Balance Overview */}
+            <Card
+              texture
+              style={{
+                backgroundColor: colors.primaryTint,
+                borderColor: colors.primarySoft,
+                gap: spacing.sm,
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="caption" color={colors.primaryDeep} weight="bold">
+                  AVAILABLE WITHDRAWAL BALANCE
+                </AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  1 DOIK POINT = ₦1
+                </AppText>
+              </div>
+              <AppText variant="display" tabular color={colors.primaryDeep}>
+                ₦{mkt.doikPoints.toLocaleString()}
               </AppText>
+              <AppText variant="caption" color={colors.inkMuted}>
+                Minimum withdrawal threshold is {minPayout.toLocaleString()} DOIK POINT (₦{minPayout.toLocaleString()}).
+              </AppText>
+            </Card>
+
+            {/* Request Payout Form */}
+            <Card style={{ gap: spacing.md }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <AppText variant="h3">Request Bank Payout</AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Approved requests are disbursed directly to your bank account via Paystack transfer.
+                </AppText>
+              </div>
 
               <div
                 style={{
@@ -432,23 +615,24 @@ export function MarketerDashboardPage() {
                   value={pointsRequested}
                   onChangeText={setPointsRequested}
                   keyboardType="numeric"
-                  placeholder={String(minPayout)}
+                  placeholder={String(Math.max(minPayout, mkt.doikPoints))}
+                  helper={`Cash payout: ₦${(Number(pointsRequested) || 0).toLocaleString()}`}
                 />
                 <TextField
-                  label="Bank name"
+                  label="Destination Bank Name"
                   value={bankName}
                   onChangeText={setBankName}
-                  placeholder="e.g. GTBank, Access, Ecobank Ghana"
+                  placeholder="e.g. GTBank, Access, Zenith, Kuda"
                 />
                 <TextField
-                  label="Account number"
+                  label="Account Number (NUBAN)"
                   value={accountNumber}
                   onChangeText={setAccountNumber}
                   keyboardType="number-pad"
                   placeholder="0123456789"
                 />
                 <TextField
-                  label="Account name"
+                  label="Account Name"
                   value={accountName}
                   onChangeText={setAccountName}
                   placeholder={mkt.fullName}
@@ -456,37 +640,45 @@ export function MarketerDashboardPage() {
               </div>
 
               <TextField
-                label="Crypto wallet address (optional — for future DOIK token payout)"
+                label="Crypto wallet address (optional)"
                 value={cryptoWalletAddress}
                 onChangeText={setCryptoWalletAddress}
                 placeholder="0x... or Solana wallet (optional)"
               />
 
               <TextField
-                label="Note (optional)"
+                label="Note to Admin (optional)"
                 value={payoutNote}
                 onChangeText={setPayoutNote}
-                placeholder="Batch notes for admin review"
+                placeholder="e.g. March referral batch"
               />
 
               <Button
-                label="Submit payout request"
+                label={`Submit Payout Request (₦${(Number(pointsRequested) || 0).toLocaleString()})`}
                 onPress={handleRequestPayout}
                 loading={requestPayout.isPending}
                 disabled={mkt.doikPoints < minPayout}
               />
+
               {mkt.doikPoints < minPayout ? (
-                <AppText variant="caption" color={colors.inkMuted}>
+                <AppText variant="caption" color={colors.danger}>
                   You need at least {minPayout.toLocaleString()} DOIK POINT before requesting a payout.
                 </AppText>
               ) : null}
             </Card>
 
+            {/* Payout History */}
             <Card style={{ gap: spacing.md }}>
-              <AppText variant="h3">Payout history</AppText>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <AppText variant="h3">Payout History ({payoutList.length})</AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Total Paid: ₦{totalPaidNgn.toLocaleString()}
+                </AppText>
+              </div>
+
               {payoutList.length === 0 ? (
                 <AppText variant="body" color={colors.inkMuted}>
-                  No payout requests yet.
+                  No payout requests submitted yet.
                 </AppText>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
@@ -503,11 +695,12 @@ export function MarketerDashboardPage() {
                           display: 'flex',
                           flexWrap: 'wrap',
                           justifyContent: 'space-between',
+                          alignItems: 'flex-start',
                           gap: spacing.sm,
                         }}
                       >
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                          <AppText variant="label" tabular>
+                          <AppText variant="label" tabular weight="bold">
                             ₦{item.amountNgn.toLocaleString()} ({item.pointsRequested.toLocaleString()} DOIK POINT)
                           </AppText>
                           <AppText variant="caption" color={colors.inkMuted}>
@@ -517,10 +710,15 @@ export function MarketerDashboardPage() {
                             Requested {formatLongDate(item.requestedAt)}
                             {item.paystackReference ? ` · Ref: ${item.paystackReference}` : ''}
                           </AppText>
+                          {item.note ? (
+                            <AppText variant="caption" color={colors.inkMuted}>
+                              Note: {item.note}
+                            </AppText>
+                          ) : null}
                         </div>
+
                         <span
                           style={{
-                            alignSelf: 'flex-start',
                             paddingLeft: spacing.sm,
                             paddingRight: spacing.sm,
                             paddingTop: 4,
@@ -529,7 +727,7 @@ export function MarketerDashboardPage() {
                             backgroundColor: meta.bg,
                             color: meta.fg,
                             fontSize: 12,
-                            fontWeight: 600,
+                            fontWeight: 700,
                             border: `1px solid ${alpha(meta.fg, 0.25)}`,
                           }}
                         >
@@ -544,55 +742,172 @@ export function MarketerDashboardPage() {
           </div>
         ) : null}
 
-        {tab === 'profile' ? (
-          <Card style={{ gap: spacing.md }}>
-            <AppText variant="h3">Marketer profile &amp; default bank</AppText>
-            <TextField label="Full name" value={fullName} onChangeText={setFullName} />
-            <TextField
-              label="WhatsApp / Phone number"
-              value={phoneNumber}
-              onChangeText={setPhoneNumber}
-              keyboardType="phone-pad"
-            />
-            <LocationPicker
-              country={country}
-              state={state}
-              town={town}
-              onChangeCountry={setCountry}
-              onChangeState={setState}
-              onChangeTown={setTown}
-              compact
-            />
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-                gap: spacing.md,
-              }}
-            >
-              <TextField label="Default bank name" value={bankName} onChangeText={setBankName} />
+        {/* ----------------- TAB 3: SETTINGS & BANK ----------------- */}
+        {tab === 'settings' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+            <Card style={{ gap: spacing.md }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <AppText variant="h3">Marketer Profile &amp; Contact Info</AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Update your display name, phone/WhatsApp number, and home base.
+                </AppText>
+              </div>
+
+              <TextField label="Full name" value={fullName} onChangeText={setFullName} />
               <TextField
-                label="Account number"
-                value={accountNumber}
-                onChangeText={setAccountNumber}
-                keyboardType="number-pad"
+                label="WhatsApp / Phone number (for admin contact & support)"
+                value={phoneNumber}
+                onChangeText={setPhoneNumber}
+                keyboardType="phone-pad"
+                placeholder="+2348012345678"
               />
-              <TextField label="Account name" value={accountName} onChangeText={setAccountName} />
-            </div>
-            <TextField
-              label="Crypto wallet address (optional)"
-              value={cryptoWalletAddress}
-              onChangeText={setCryptoWalletAddress}
-              placeholder="0x... or Solana wallet"
-            />
-            <Button
-              label="Save marketer profile"
-              onPress={handleSaveProfile}
-              loading={updateProfile.isPending}
-            />
-          </Card>
+
+              <LocationPicker
+                country={country}
+                state={state}
+                town={town}
+                onChangeCountry={setCountry}
+                onChangeState={setState}
+                onChangeTown={setTown}
+                compact
+              />
+            </Card>
+
+            <Card style={{ gap: spacing.md }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <AppText variant="h3">Default Payout Bank Account</AppText>
+                <AppText variant="caption" color={colors.inkMuted}>
+                  Save your bank details once so you don’t have to type them on every payout request.
+                </AppText>
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                  gap: spacing.md,
+                }}
+              >
+                <TextField
+                  label="Default bank name"
+                  value={bankName}
+                  onChangeText={setBankName}
+                  placeholder="e.g. GTBank, Access Bank"
+                />
+                <TextField
+                  label="Account number (NUBAN)"
+                  value={accountNumber}
+                  onChangeText={setAccountNumber}
+                  keyboardType="number-pad"
+                  placeholder="0123456789"
+                />
+                <TextField
+                  label="Account name"
+                  value={accountName}
+                  onChangeText={setAccountName}
+                  placeholder="Full name on account"
+                />
+              </div>
+
+              <TextField
+                label="Crypto wallet address (optional)"
+                value={cryptoWalletAddress}
+                onChangeText={setCryptoWalletAddress}
+                placeholder="0x... or Solana wallet address"
+              />
+
+              <Button
+                label="Save Settings & Bank Details"
+                onPress={handleSaveProfile}
+                loading={updateProfile.isPending}
+              />
+            </Card>
+          </div>
         ) : null}
-      </div>
-    </div>
+
+        {/* ----------------- TAB 4: SUPPORT & HELP ----------------- */}
+        {tab === 'support' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.md }}>
+            <Card style={{ gap: spacing.md }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <AppText variant="h3">Direct WhatsApp Support</AppText>
+                <AppText variant="body" color={colors.inkMuted}>
+                  Questions about your referral commissions, payments, or marketing materials? Chat directly with DIOKS support staff.
+                </AppText>
+              </div>
+
+              <Button
+                label="Chat with Support Desk on WhatsApp"
+                variant="whatsapp"
+                icon={<MessageCircleIcon size={20} color={colors.white} />}
+                onPress={() => chatWithSupport(globalSupportWhatsApp)}
+              />
+
+              {supportContacts.length > 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs, paddingTop: spacing.xs }}>
+                  <AppText variant="label" weight="bold">
+                    Active Support Specialists:
+                  </AppText>
+                  {supportContacts.map((contact) => (
+                    <div
+                      key={contact.id}
+                      style={{
+                        padding: spacing.sm,
+                        borderRadius: radius.sm,
+                        backgroundColor: colors.surfaceMuted,
+                        border: `1px solid ${colors.border}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: spacing.sm,
+                      }}
+                    >
+                      <div>
+                        <AppText variant="label">{contact.fullName}</AppText>
+                        <AppText variant="caption" color={colors.inkMuted}>
+                          {contact.roleTitle || 'Support Staff'} · {contact.whatsappNumber || globalSupportWhatsApp}
+                        </AppText>
+                      </div>
+                      <Button
+                        label="Chat"
+                        variant="secondary"
+                        fullWidth={false}
+                        onPress={() => chatWithSupport(contact.whatsappNumber)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </Card>
+
+            <Card style={{ gap: spacing.md }}>
+              <AppText variant="h3">Marketer Commission FAQ</AppText>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
+                {MARKETER_FAQ.map((item) => (
+                  <div
+                    key={item.q}
+                    style={{
+                      padding: spacing.md,
+                      borderRadius: radius.sm,
+                      backgroundColor: colors.surfaceMuted,
+                      border: `1px solid ${colors.border}`,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    <AppText variant="label" weight="bold">
+                      {item.q}
+                    </AppText>
+                    <AppText variant="body" color={colors.inkMuted}>
+                      {item.a}
+                    </AppText>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        ) : null}
+    </Screen>
   );
 }

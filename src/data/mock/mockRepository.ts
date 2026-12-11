@@ -923,6 +923,70 @@ export const mockRepository: Repository = {
         .filter((referral) => referral.referrerBusinessId === businessId)
         .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt));
     },
+
+    async listPayouts() {
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      return (database.payoutRequests ?? [])
+        .filter((p) => p.marketerId === businessId)
+        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
+    },
+
+    async requestPayout(input: NewPayoutRequest) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      const config = adminConfigFor(database);
+      database.businesses = database.businesses ?? [];
+      database.payoutRequests = database.payoutRequests ?? [];
+
+      const bIndex = database.businesses.findIndex((b) => b.id === businessId);
+      if (bIndex < 0) throw new RepositoryError('not_found');
+      const biz = database.businesses[bIndex];
+      const currentCoins = biz.doikCoins ?? 0;
+      const minPts = config.minPayoutPoints ?? 2000;
+      const pts = Math.floor(Number(input.pointsRequested) || 0);
+
+      if (pts < minPts) {
+        throw new RepositoryError(
+          'unknown',
+          `Minimum withdrawal is ${minPts.toLocaleString()} DOIK POINT.`,
+        );
+      }
+      if (pts > currentCoins) {
+        throw new RepositoryError(
+          'unknown',
+          `Insufficient balance. You have ${currentCoins.toLocaleString()} DOIK POINT available.`,
+        );
+      }
+
+      const created: PayoutRequest = {
+        id: uid('pay'),
+        marketerId: biz.id,
+        marketerName: `${biz.businessName} (Tailor Studio)`,
+        marketerEmail: biz.email || session?.email || 'studio@dioks.app',
+        pointsRequested: pts,
+        amountNgn: pts,
+        bankName: input.bankName.trim(),
+        accountNumber: input.accountNumber.trim(),
+        accountName: input.accountName.trim(),
+        cryptoWalletAddress: input.cryptoWalletAddress?.trim() || undefined,
+        status: 'pending',
+        note: input.note?.trim() || undefined,
+        requestedAt: nowISO(),
+      };
+
+      database.businesses[bIndex] = {
+        ...biz,
+        doikCoins: currentCoins - pts,
+        updatedAt: nowISO(),
+      };
+      database.payoutRequests.unshift(created);
+      await persistDb();
+      return created;
+    },
   },
 
   account: {
@@ -1562,6 +1626,39 @@ export const mockRepository: Repository = {
       await sleep();
       // Phase 13 replaces this with a Paystack checkout URL from an Edge Function.
       return { url: 'https://paystack.com/mock-checkout' };
+    },
+
+    async topUpPoints(amount: number) {
+      await sleep();
+      await hydrate();
+      const businessId = requireBusinessId();
+      const database = requireDb();
+      const config = adminConfigFor(database);
+      const bIndex = database.businesses.findIndex((b) => b.id === businessId);
+      if (bIndex < 0) throw new RepositoryError('not_found');
+
+      const profile = database.businesses[bIndex];
+      let currentCoins = profile.doikCoins;
+      if (currentCoins === undefined) {
+        const subscribedCount = database.referrals.filter(
+          (r) => r.referrerBusinessId === businessId && r.status === 'subscribed',
+        ).length;
+        currentCoins = subscribedCount * config.referralBonusCoins;
+      }
+
+      const added = Math.max(0, Math.floor(amount));
+      if (added <= 0) {
+        throw new RepositoryError('unknown', 'Please specify a valid top-up amount');
+      }
+
+      const newTotal = currentCoins + added;
+      database.businesses[bIndex] = {
+        ...profile,
+        doikCoins: newTotal,
+        updatedAt: nowISO(),
+      };
+      await persistDb();
+      return { doikCoins: newTotal, added };
     },
   },
 
@@ -2591,6 +2688,15 @@ export const mockRepository: Repository = {
           database.marketers[mIndex] = {
             ...database.marketers[mIndex],
             doikPoints: database.marketers[mIndex].doikPoints + existing.pointsRequested,
+            updatedAt: nowISO(),
+          };
+        }
+        database.businesses = database.businesses ?? [];
+        const bIndex = database.businesses.findIndex((b) => b.id === existing.marketerId);
+        if (bIndex >= 0) {
+          database.businesses[bIndex] = {
+            ...database.businesses[bIndex],
+            doikCoins: (database.businesses[bIndex].doikCoins ?? 0) + existing.pointsRequested,
             updatedAt: nowISO(),
           };
         }

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
 import { Screen } from '@/components/layout/Screen';
+import { TopUpPointsModal } from '@/components/subscription/TopUpPointsModal';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -10,7 +11,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { UpgradePromptCard } from '@/components/ui/UpgradePromptCard';
-import { CheckIcon } from '@/components/ui/icons';
+import { CheckIcon, ChevronRightIcon, PlusIcon, WalletIcon } from '@/components/ui/icons';
 import { repo, repositoryErrorCopy, toRepositoryError, type PlanKey } from '@/data';
 import { systemKeys } from '@/data/queryKeys';
 import { useAuth } from '@/features/auth/AuthProvider';
@@ -73,6 +74,7 @@ export function SubscriptionPage() {
   const sub = subscription.data;
   const activePlanKey = resolvePlanKey(sub);
   const [selectedPlan, setSelectedPlan] = useState<PlanKey>(activePlanKey);
+  const [showTopUpModal, setShowTopUpModal] = useState(false);
 
   useEffect(() => {
     if (sub) setSelectedPlan(resolvePlanKey(sub));
@@ -97,7 +99,6 @@ export function SubscriptionPage() {
     selectedPlan === 'basic'
       ? systemConfig.data?.coinRedemptionThreshold ?? selectedPriceNgn
       : selectedPriceNgn;
-  const monthlyEquivalent = Math.round(selectedPriceNgn / 12);
 
   const phase = sub ? subscriptionPhase(sub) : null;
   const days = sub ? subscriptionDaysLeft(sub) : 0;
@@ -107,10 +108,7 @@ export function SubscriptionPage() {
   const joined = referrals.data ?? [];
   const subscribedFriends = joined.filter((r) => r.status === 'subscribed').length;
   const doikPoints = business.data?.doikCoins ?? subscribedFriends * referralBonusPerSubscriber;
-  const canRenewWithPoints = doikPoints >= coinRenewalThreshold;
   const pointsNeeded = Math.max(0, coinRenewalThreshold - doikPoints);
-  const referralsNeeded =
-    referralBonusPerSubscriber > 0 ? Math.ceil(pointsNeeded / referralBonusPerSubscriber) : 0;
 
   const detail = !sub
     ? ''
@@ -124,13 +122,13 @@ export function SubscriptionPage() {
           ? 'Cancelled. Records stay readable; changes are paused.'
           : 'Read-only. Records stay readable; changes are paused.';
 
-  function renewWithCash() {
+  function renewWithCash(tier: PlanKey = selectedPlan) {
     renew.mutate(
-      { useDoikCoins: false, planKey: selectedPlan },
+      { useDoikCoins: false, planKey: tier },
       {
         onSuccess: () =>
           toast.show({
-            message: `${PLAN_NAMES[selectedPlan]} Annual plan activated for ${subscriptionDays} days`,
+            message: `${PLAN_NAMES[tier]} Annual plan activated for ${subscriptionDays} days`,
             tone: 'success',
           }),
         onError: (error) =>
@@ -145,13 +143,13 @@ export function SubscriptionPage() {
     );
   }
 
-  function renewWithPoints() {
+  function renewWithPoints(tier: PlanKey = selectedPlan, thresholdForTier: number = coinRenewalThreshold) {
     renew.mutate(
-      { useDoikCoins: true, planKey: selectedPlan },
+      { useDoikCoins: true, planKey: tier },
       {
         onSuccess: () =>
           toast.show({
-            message: `${PLAN_NAMES[selectedPlan]} Annual activated with ${coinRenewalThreshold.toLocaleString()} DOIK POINT!`,
+            message: `${PLAN_NAMES[tier]} Annual activated with ${thresholdForTier.toLocaleString()} DOIK POINT!`,
             tone: 'success',
           }),
         onError: (error) =>
@@ -223,152 +221,277 @@ export function SubscriptionPage() {
             </AppText>
           </Card>
 
-          {/* 3-Tier Annual Selector */}
+          {/* 3-Tier Annual Accordion Selector (Details appear directly under chosen plan) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-            <AppText variant="h3">Choose your annual plan</AppText>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.xs }}>
+              <AppText variant="h3">Choose your annual plan</AppText>
+              <AppText variant="caption" color={colors.inkMuted}>
+                Tap a plan to view &amp; subscribe
+              </AppText>
+            </div>
+
             {TIER_ORDER.map((tier) => {
               const selected = selectedPlan === tier;
               const price = planPriceNgn(tier, systemConfig.data);
+              const monthly = Math.round(price / 12);
+              const tierCoinThreshold =
+                tier === 'basic'
+                  ? systemConfig.data?.coinRedemptionThreshold ?? price
+                  : price;
+              const canUsePointsForTier = doikPoints >= tierCoinThreshold;
+              const tierPointsNeeded = Math.max(0, tierCoinThreshold - doikPoints);
+
               return (
-                <button
+                <div
                   key={tier}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => setSelectedPlan(tier)}
                   style={{
-                    padding: spacing.md,
                     borderRadius: radius.md,
                     border: `${selected ? 2 : 1}px solid ${selected ? colors.primary : colors.border}`,
-                    backgroundColor: selected ? colors.primaryTint : colors.surface,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: spacing.xs,
+                    backgroundColor: selected ? colors.surface : colors.surface,
+                    overflow: 'hidden',
+                    boxShadow: selected ? '0 8px 20px -6px rgba(0,0,0,0.08)' : 'none',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm }}>
-                    <AppText variant="h3" color={selected ? colors.primaryDeep : colors.ink}>
-                      {PLAN_NAMES[tier]}
+                  {/* Plan Header Button */}
+                  <button
+                    type="button"
+                    aria-expanded={selected}
+                    aria-pressed={selected}
+                    onClick={(e) => {
+                      setSelectedPlan(tier);
+                      const wrapper = e.currentTarget.parentElement;
+                      if (wrapper) {
+                        requestAnimationFrame(() =>
+                          wrapper.scrollIntoView({ behavior: 'smooth', block: 'nearest' }),
+                        );
+                      }
+                    }}
+                    style={{
+                      width: '100%',
+                      padding: spacing.md,
+                      backgroundColor: selected ? colors.primaryTint : colors.surface,
+                      border: 'none',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: spacing.xs,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: spacing.sm,
+                        width: '100%',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs }}>
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            transform: selected ? 'rotate(90deg)' : 'rotate(0deg)',
+                            transition: 'transform 0.2s ease',
+                          }}
+                        >
+                          <ChevronRightIcon size={16} color={selected ? colors.primaryDeep : colors.inkMuted} />
+                        </span>
+                        <AppText variant="h3" color={selected ? colors.primaryDeep : colors.ink}>
+                          {PLAN_NAMES[tier]}
+                        </AppText>
+                        {tier === activePlanKey ? (
+                          <span
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              textTransform: 'uppercase',
+                              padding: '2px 6px',
+                              borderRadius: radius.xs,
+                              backgroundColor: colors.primarySoft,
+                              color: colors.primaryDeep,
+                            }}
+                          >
+                            Current
+                          </span>
+                        ) : null}
+                      </div>
+                      <AppText variant="h3" weight="bold" tabular color={colors.primary}>
+                        {formatNaira(price)}/yr
+                      </AppText>
+                    </div>
+                    <AppText variant="caption" color={colors.inkMuted}>
+                      {PLAN_TAGLINES[tier]}
                     </AppText>
-                    <AppText variant="h3" weight="bold" tabular color={colors.primary}>
-                      {formatNaira(price)}/yr
-                    </AppText>
-                  </div>
-                  <AppText variant="caption" color={colors.inkMuted}>
-                    {PLAN_TAGLINES[tier]}
-                  </AppText>
-                </button>
+                  </button>
+
+                  {/* Inline Plan Details & Subscribe Options (Immediately under chosen plan) */}
+                  {selected ? (
+                    <div
+                      style={{
+                        padding: spacing.md,
+                        borderTop: `1px solid ${colors.primarySoft}`,
+                        backgroundColor: colors.surface,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: spacing.md,
+                      }}
+                    >
+                      {/* Price & Monthly Equivalent */}
+                      <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, flexWrap: 'wrap' }}>
+                        <AppText variant="display" weight="bold" tabular>
+                          {formatNaira(price)}
+                        </AppText>
+                        <AppText variant="caption" color={colors.inkMuted}>
+                          per year ({formatNaira(monthly)}/month equivalent)
+                        </AppText>
+                      </div>
+
+                      {/* Feature Bullets */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+                        {TIER_BULLETS[tier].map((item) => (
+                          <div key={item} style={{ display: 'flex', flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
+                            <CheckIcon size={16} color={colors.success} />
+                            <AppText variant="body" color={colors.inkMuted} style={{ flex: 1 }}>
+                              {item}
+                            </AppText>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* DOIK POINT Eligibility Mini-Bar for this Tier */}
+                      <div
+                        style={{
+                          padding: spacing.sm,
+                          borderRadius: radius.md,
+                          backgroundColor: canUsePointsForTier ? colors.primaryTint : colors.surfaceMuted,
+                          border: `1px solid ${canUsePointsForTier ? colors.primarySoft : colors.border}`,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: spacing.xs,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: spacing.xs }}>
+                          <AppText variant="micro" weight="bold" color={colors.primaryDeep}>
+                            DOIK POINT STATUS
+                          </AppText>
+                          <AppText
+                            variant="caption"
+                            weight="bold"
+                            tabular
+                            color={canUsePointsForTier ? colors.success : colors.inkMuted}
+                          >
+                            {doikPoints.toLocaleString()} / {tierCoinThreshold.toLocaleString()} pts
+                          </AppText>
+                        </div>
+
+                        <div
+                          style={{
+                            width: '100%',
+                            height: 6,
+                            backgroundColor: colors.border,
+                            borderRadius: radius.full,
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${Math.min(100, Math.round((doikPoints / tierCoinThreshold) * 100))}%`,
+                              height: '100%',
+                              backgroundColor: canUsePointsForTier ? colors.success : colors.primary,
+                              borderRadius: radius.full,
+                              transition: 'width 0.3s ease',
+                            }}
+                          />
+                        </div>
+
+                        <AppText variant="caption" color={colors.inkMuted}>
+                          {canUsePointsForTier
+                            ? `Unlocked! Subscribe to ${PLAN_NAMES[tier]} free using ${tierCoinThreshold.toLocaleString()} pts${
+                                doikPoints > tierCoinThreshold
+                                  ? ` (${(doikPoints - tierCoinThreshold).toLocaleString()} pts stays in your wallet).`
+                                  : '.'
+                              }`
+                            : `Need ${tierPointsNeeded.toLocaleString()} more DOIK POINT for ${PLAN_NAMES[tier]}. Top up instantly or pay by card.`}
+                        </AppText>
+                      </div>
+
+                      {/* Tier Action Buttons */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+                        {canUsePointsForTier ? (
+                          <Button
+                            label={`Subscribe to ${PLAN_NAMES[tier]} with ${tierCoinThreshold.toLocaleString()} Points (Free)`}
+                            variant="primary"
+                            onPress={() => renewWithPoints(tier, tierCoinThreshold)}
+                            loading={renew.isPending}
+                          />
+                        ) : (
+                          <Button
+                            label={`Top Up ${tierPointsNeeded.toLocaleString()} DOIK POINT to Subscribe`}
+                            variant="primary"
+                            icon={<PlusIcon size={18} color={colors.white} />}
+                            onPress={() => setShowTopUpModal(true)}
+                          />
+                        )}
+
+                        <Button
+                          label={
+                            readOnly
+                              ? `Pay with Card / Paystack · ${PLAN_NAMES[tier]} (${formatNaira(price)})`
+                              : `Pay with Card · ${activePlanKey === tier ? 'Extend' : 'Switch to'} ${PLAN_NAMES[tier]} (${formatNaira(price)}/yr)`
+                          }
+                          variant="secondary"
+                          onPress={() => renewWithCash(tier)}
+                          loading={renew.isPending}
+                        />
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
               );
             })}
           </div>
 
-          {/* Selected Tier Details */}
-          <Card style={{ gap: spacing.md }}>
-            <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm }}>
-              <AppText variant="display" weight="bold" tabular>
-                {formatNaira(selectedPriceNgn)}
-              </AppText>
-              <AppText variant="caption" color={colors.inkMuted}>
-                per year ({formatNaira(monthlyEquivalent)}/month equivalent)
-              </AppText>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-              {TIER_BULLETS[selectedPlan].map((item) => (
-                <div key={item} style={{ display: 'flex', flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
-                  <CheckIcon size={16} color={colors.success} />
-                  <AppText variant="body" color={colors.inkMuted} style={{ flex: 1 }}>
-                    {item}
-                  </AppText>
-                </div>
-              ))}
-            </div>
-          </Card>
-
-          {/* DOIK POINT Balance & Redemption Card */}
+          {/* DOIK POINT Wallet & Cash Payout Alternative */}
           <Card
-            tone={canRenewWithPoints ? 'brand' : 'default'}
             style={{
               gap: spacing.sm,
-              backgroundColor: canRenewWithPoints ? colors.primaryTint : colors.surfaceMuted,
-              borderColor: canRenewWithPoints ? colors.primarySoft : colors.border,
+              backgroundColor: colors.surfaceWell,
+              border: `1px solid ${colors.border}`,
             }}
           >
-            <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                <AppText variant="micro" color={colors.inkSubtle}>
-                  INTERNAL REFERRAL CREDIT
-                </AppText>
-                <AppText variant="h3" color={canRenewWithPoints ? colors.primaryDeep : colors.ink}>
-                  DOIK POINT Balance
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: spacing.xs }}>
+                <WalletIcon size={18} color={colors.primary} />
+                <AppText variant="label" weight="bold">
+                  DOIK POINT Wallet &amp; Cash Payout
                 </AppText>
               </div>
-              <AppText
-                variant="caption"
-                weight="bold"
-                tabular
-                color={canRenewWithPoints ? colors.success : colors.inkMuted}
-              >
-                {canRenewWithPoints ? 'Free renewal unlocked' : `${pointsNeeded.toLocaleString()} more needed`}
+              <AppText variant="label" weight="bold" tabular color={colors.primary}>
+                {doikPoints.toLocaleString()} pts ({formatNaira(doikPoints)})
               </AppText>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs }}>
-              <AppText variant="display" weight="bold" tabular color={colors.primary}>
-                {doikPoints.toLocaleString()}
-              </AppText>
-              <AppText variant="label" weight="semiBold" color={colors.inkMuted}>
-                / {coinRenewalThreshold.toLocaleString()} DOIK POINT
-              </AppText>
-            </div>
-
-            <div
-              style={{
-                width: '100%',
-                height: 8,
-                backgroundColor: colors.border,
-                borderRadius: radius.full,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${Math.min(100, Math.round((doikPoints / coinRenewalThreshold) * 100))}%`,
-                  height: '100%',
-                  backgroundColor: canRenewWithPoints ? colors.success : colors.primary,
-                  borderRadius: radius.full,
-                  transition: 'width 0.3s ease',
-                }}
-              />
             </div>
 
             <AppText variant="caption" color={colors.inkMuted}>
-              {canRenewWithPoints
-                ? `Your balance has reached ${coinRenewalThreshold.toLocaleString()} DOIK POINT! Redeem it now to activate ${PLAN_NAMES[selectedPlan]} Annual 100% free.`
-                : `Earn ${referralBonusPerSubscriber} DOIK POINT per subscribed tailor referral. Reach ${coinRenewalThreshold.toLocaleString()} DOIK POINT (${referralsNeeded} more ${referralsNeeded === 1 ? 'subscription' : 'subscriptions'}) for a free ${PLAN_NAMES[selectedPlan]} renewal.`}
+              Earn {referralBonusPerSubscriber} DOIK POINT per subscribed referral, top up extra points via Paystack or
+              bank transfer, or withdraw excess points to any Nigerian bank account (1 DOIK POINT = ₦1).
             </AppText>
 
-            {canRenewWithPoints ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
               <Button
-                label={`Activate ${PLAN_NAMES[selectedPlan]} with ${coinRenewalThreshold.toLocaleString()} DOIK POINT (Free)`}
-                variant="primary"
-                onPress={renewWithPoints}
-                loading={renew.isPending}
+                label="Top Up DOIK POINT (Paystack / Bank Transfer)"
+                variant="secondary"
+                icon={<PlusIcon size={18} color={colors.ink} />}
+                onPress={() => setShowTopUpModal(true)}
               />
-            ) : null}
+              <Button
+                label={`Request Cash Payout (${formatNaira(doikPoints)} available) →`}
+                variant="secondary"
+                icon={<WalletIcon size={18} color={colors.ink} />}
+                onPress={() => navigate('/settings/referral')}
+              />
+            </div>
           </Card>
-
-          <Button
-            label={
-              readOnly
-                ? `Activate ${PLAN_NAMES[selectedPlan]} Annual (${formatNaira(selectedPriceNgn)})`
-                : `${activePlanKey === selectedPlan ? 'Extend' : 'Switch to'} ${PLAN_NAMES[selectedPlan]} Annual (${formatNaira(selectedPriceNgn)}/yr)`
-            }
-            variant={canRenewWithPoints ? 'secondary' : 'primary'}
-            onPress={renewWithCash}
-            loading={renew.isPending}
-          />
 
           <button
             type="button"
@@ -385,9 +508,18 @@ export function SubscriptionPage() {
             }}
           >
             <AppText variant="caption" weight="semiBold" color={colors.primary}>
-              Invite tailors to earn DOIK POINT
+              Invite tailors to earn more DOIK POINT
             </AppText>
           </button>
+
+          {/* Top Up Points Modal */}
+          <TopUpPointsModal
+            isOpen={showTopUpModal}
+            onClose={() => setShowTopUpModal(false)}
+            currentPoints={doikPoints}
+            initialAmount={pointsNeeded > 0 ? pointsNeeded : 1000}
+            targetPlanName={`${PLAN_NAMES[selectedPlan]} Annual`}
+          />
         </>
       )}
     </Screen>

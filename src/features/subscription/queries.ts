@@ -48,3 +48,15 @@ export function useRenewSubscription() {
   });
 }
 
+export function useTopUpPoints() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (amount: number) => repo.subscription.topUpPoints(amount),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: businessKeys.all });
+      void client.invalidateQueries({ queryKey: subscriptionKeys.all });
+      void client.invalidateQueries({ queryKey: settingsKeys.all });
+    },
+  });
+}
+

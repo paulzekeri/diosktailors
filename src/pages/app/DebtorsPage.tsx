@@ -142,7 +142,7 @@ export function DebtorsPage() {
           </button>
 
           <Button
-            label="Income tracker"
+            label="Daily cash book"
             variant="secondary"
             fullWidth={false}
             icon={<WalletIcon size={15} color={colors.ink} />}
@@ -193,7 +193,7 @@ export function DebtorsPage() {
             icon={<CheckIcon size={26} color={colors.success} />}
             title="All settled — nobody owes you"
             description="Every active and delivered job with a price set has been paid in full."
-            actionLabel="Open income tracker"
+            actionLabel="Open daily cash book"
             onAction={() => navigate('/income')}
           />
         ) : (

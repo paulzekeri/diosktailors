@@ -84,9 +84,11 @@ export interface Repository {
     list(): Promise<WhatsAppTemplate[]>;
     save(template: WhatsAppTemplate): Promise<WhatsAppTemplate>;
   };
-  /** Businesses that joined with this referral code. */
+  /** Businesses that joined with this referral code, and studio cash withdrawal requests. */
   referrals: {
     list(): Promise<Referral[]>;
+    listPayouts(): Promise<PayoutRequest[]>;
+    requestPayout(input: NewPayoutRequest): Promise<PayoutRequest>;
   };
   /** Danger zone (screen 39). Deletion is scheduled, never instant. */
   account: {
@@ -149,6 +151,10 @@ export interface Repository {
      */
     renew(options?: { useDoikCoins?: boolean; planKey?: PlanKey }): Promise<Subscription>;
     startCheckout(): Promise<{ url: string }>;
+    /**
+     * Top up DOIK POINT balance (1 DOIK POINT = ₦1) via Paystack instant top-up or manual bank transfer.
+     */
+    topUpPoints(amount: number): Promise<{ doikCoins: number; added: number }>;
   };
   finance: {
     list(): Promise<FinanceEntry[]>;
