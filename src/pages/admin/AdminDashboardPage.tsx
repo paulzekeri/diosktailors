@@ -210,7 +210,8 @@ export function AdminDashboardPage() {
                 Assigned automatically when a tailor registers without an invite code. Annual Plans: Basic{' '}
                 {formatNaira(cfg.basicPriceNgn ?? 3000)} · Standard{' '}
                 {formatNaira(cfg.standardPriceNgn ?? 5000)} · Premium{' '}
-                {formatNaira(cfg.premiumPriceNgn ?? 10000)} / {cfg.subscriptionDays} days ·{' '}
+                {formatNaira(cfg.premiumPriceNgn ?? 10000)} · Premium Pro{' '}
+                {formatNaira(cfg.premiumProPriceNgn ?? 15000)} / {cfg.subscriptionDays} days ·{' '}
                 {cfg.referralBonusCoins} DOIK POINT per referral.
               </AppText>
             </div>

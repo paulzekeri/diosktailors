@@ -36,11 +36,20 @@ import {
   groupReceivablesByCustomer,
   summarizeMonthFinance,
 } from '@/features/finance/summary';
-import { PLAN_NAMES, STAFF_ROLE_META, featureAllowed, staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
+import {
+  PLAN_NAMES,
+  STAFF_ROLE_META,
+  featureAllowed,
+  maxStaffSeatsForPlan,
+  planSupportsStaff,
+  staffRoleCanAccessFeature,
+  staffRoleCanAccessSettingsArea,
+} from '@/features/plans/entitlements';
 import { useProjects } from '@/features/projects/queries';
 import { useBusiness } from '@/features/settings/queries';
 import { useStaffMembers } from '@/features/staff/queries';
 import { usePlanKey, useSubscription } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { daysLeftLabel, daysUntil, dueLabel, formatLongDate, formatNaira, formatShortDate } from '@/lib/date';
 import { todayInZone } from '@/lib/timeZone';
@@ -53,11 +62,13 @@ export function HomePage() {
   const { session } = useAuth();
   const navigate = useNavigate();
   const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
   const staffRole = session?.staffRole;
-  const canSeeFinance = featureAllowed('income_tracker', planKey, staffRole);
-  const canSeeDebtors = featureAllowed('debtors', planKey, staffRole);
+  const canSeeFinance = featureAllowed('income_tracker', planKey, staffRole, sysConfig.data);
+  const canSeeDebtors = featureAllowed('debtors', planKey, staffRole, sysConfig.data);
   const canManageSubscription = staffRoleCanAccessSettingsArea('subscription', staffRole);
-  const isPremiumOwner = planKey === 'premium' && staffRoleCanAccessSettingsArea('staff', staffRole);
+  const isPremiumOwner = planSupportsStaff(planKey, sysConfig.data) && staffRoleCanAccessSettingsArea('staff', staffRole);
+  const maxSeats = maxStaffSeatsForPlan(planKey, sysConfig.data);
 
   const businessQuery = useBusiness();
   const subscriptionQuery = useSubscription();
@@ -538,7 +549,7 @@ export function HomePage() {
                   </AppText>
                 ) : null}
               </Card>
-            ) : staffRole !== 'tailor' ? (
+            ) : canManageSubscription ? (
               <Card
                 tone="brand"
                 style={{ gap: spacing.xs }}
@@ -574,7 +585,7 @@ export function HomePage() {
                     <UserPlusIcon size={16} color={colors.primary} />
                     <AppText variant="label">Studio team</AppText>
                     <AppText variant="caption" tabular color={colors.inkMuted}>
-                      · {staffMembers.length}/5 seats
+                      · {staffMembers.length}/{maxSeats} seats
                     </AppText>
                   </div>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 2 }}>
@@ -587,7 +598,7 @@ export function HomePage() {
 
                 {staffMembers.length === 0 ? (
                   <AppText variant="caption" color={colors.inkMuted}>
-                    Create up to 5 staff accounts (Tailor or Secretary) and assign jobs from each project.
+                    Create up to {maxSeats} staff accounts (Tailor, Supervisor, or Secretary) and assign jobs from each project.
                   </AppText>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
@@ -646,7 +657,7 @@ export function HomePage() {
                 Quick actions
               </AppText>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: spacing.xs }}>
-                {(staffRole === 'tailor'
+                {(!staffRoleCanAccessFeature('debtors', staffRole)
                   ? [
                       {
                         label: 'Add customer',

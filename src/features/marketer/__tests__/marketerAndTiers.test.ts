@@ -200,15 +200,22 @@ describe('Marketers, Payouts, Referral Uniqueness, Tiers & Privacy Briefs', () =
     expect(featureAllowed('staff_accounts', 'premium', 'owner')).toBe(true);
     expect(featureAllowed('job_assignment', 'premium', 'owner')).toBe(true);
 
-    // Staff roles: Secretary can see Income Tracker & Debtors, not Staff Accounts; Tailor sees neither studio books nor billing
+    // Staff roles: Secretary can see Income Tracker & Debtors, not Staff Accounts;
+    // Operations Manager / Supervisor can assign jobs but cannot view studio books or Staff Accounts;
+    // Tailor sees neither studio books, job assignment, nor billing.
     expect(featureAllowed('income_tracker', 'premium', 'secretary')).toBe(true);
     expect(featureAllowed('staff_accounts', 'premium', 'secretary')).toBe(false);
+    expect(featureAllowed('job_assignment', 'premium', 'supervisor')).toBe(true);
+    expect(featureAllowed('income_tracker', 'premium', 'supervisor')).toBe(false);
+    expect(featureAllowed('debtors', 'premium', 'supervisor')).toBe(false);
+    expect(featureAllowed('staff_accounts', 'premium', 'supervisor')).toBe(false);
     expect(featureAllowed('income_tracker', 'premium', 'tailor')).toBe(false);
     expect(featureAllowed('debtors', 'premium', 'tailor')).toBe(false);
+    expect(featureAllowed('job_assignment', 'premium', 'tailor')).toBe(false);
     expect(featureAllowed('community', 'premium', 'tailor')).toBe(true);
     expect(featureAllowed('job_whatsapp_brief', 'premium', 'tailor')).toBe(true);
 
-    // Premium studio enforces max 5 active staff seats
+    // Premium studio enforces max 3 active staff seats (e.g. Secretary, Supervisor, Tailor)
     await mockRepository.auth.signIn({
       email: DEMO_ACCOUNTS[0].email,
       password: DEMO_PASSWORD,
@@ -217,7 +224,29 @@ describe('Marketers, Payouts, Referral Uniqueness, Tiers & Privacy Briefs', () =
     expect(sub.planKey).toBe('premium');
 
     const initialStaff = await mockRepository.staff.list();
-    for (let s = initialStaff.length; s < 5; s += 1) {
+    for (let s = initialStaff.length; s < 3; s += 1) {
+      await mockRepository.staff.create({
+        fullName: `Seat ${s + 1}`,
+        email: `seat_${s + 1}@dioks.app`,
+        password: 'Password123',
+        role: 'supervisor',
+      });
+    }
+    await expect(
+      mockRepository.staff.create({
+        fullName: 'Seat 4',
+        email: 'seat_4@dioks.app',
+        password: 'Password123',
+        role: 'tailor',
+      }),
+    ).rejects.toThrow(/3 staff seats/i);
+
+    // Upgrading to Premium Pro (₦15,000) unlocks up to 9 staff seats
+    const proSub = await mockRepository.subscription.renew({ useDoikCoins: false, planKey: 'premium_pro' });
+    expect(proSub.planKey).toBe('premium_pro');
+    expect(proSub.planName).toBe('Premium Pro Annual');
+
+    for (let s = 3; s < 9; s += 1) {
       await mockRepository.staff.create({
         fullName: `Seat ${s + 1}`,
         email: `seat_${s + 1}@dioks.app`,
@@ -227,13 +256,13 @@ describe('Marketers, Payouts, Referral Uniqueness, Tiers & Privacy Briefs', () =
     }
     await expect(
       mockRepository.staff.create({
-        fullName: 'Seat 6',
-        email: 'seat_6@dioks.app',
+        fullName: 'Seat 10',
+        email: 'seat_10@dioks.app',
         password: 'Password123',
         role: 'tailor',
       }),
-    ).rejects.toThrow(/5 staff seats/i);
-  });
+    ).rejects.toThrow(/9 staff seats/i);
+  }, 15_000);
 
   it('formats tailor WhatsApp job briefs without customer phone numbers or Naira prices', () => {
     const message = buildTailorBriefMessage({

@@ -40,6 +40,8 @@ import {
   PLAN_NAMES,
   STAFF_ROLE_META,
   featureAllowed,
+  planSupportsStaff,
+  staffRoleCanAccessFeature,
   staffRoleCanAccessSettingsArea,
   type FeatureKey,
 } from '@/features/plans/entitlements';
@@ -139,8 +141,12 @@ export function MorePage() {
   const navigate = useNavigate();
   const { session, signOut } = useAuth();
   const planKey = usePlanKey();
+  const systemConfig = useQuery({
+    queryKey: systemKeys.config(),
+    queryFn: () => repo.system.getConfig(),
+  });
   const staffRole = session?.staffRole;
-  const canSeeFinance = featureAllowed('income_tracker', planKey, staffRole);
+  const canSeeFinance = featureAllowed('income_tracker', planKey, staffRole, systemConfig.data);
   const canManageSubscription = staffRoleCanAccessSettingsArea('subscription', staffRole);
   const canManageStaff = staffRoleCanAccessSettingsArea('staff', staffRole);
   const canEditBusiness = staffRoleCanAccessSettingsArea('business', staffRole);
@@ -150,10 +156,6 @@ export function MorePage() {
   const whatsapp = useWhatsAppTemplates();
   const deleted = useDeletedCustomers();
   const finance = useFinanceEntries();
-  const systemConfig = useQuery({
-    queryKey: systemKeys.config(),
-    queryFn: () => repo.system.getConfig(),
-  });
   const catalogEnabled = Boolean(systemConfig.data?.styleCatalogEnabled);
   const catalog = useStyleCatalog();
   const communities = useCommunities();
@@ -207,7 +209,7 @@ export function MorePage() {
           },
         ]
       : []),
-    ...(staffRole !== 'tailor'
+    ...(staffRoleCanAccessFeature('income_tracker', staffRole)
       ? [
           {
             key: 'income',
@@ -232,8 +234,8 @@ export function MorePage() {
           {
             key: 'staff',
             label: 'Staff & team',
-            hint: 'Add tailors or secretaries and assign jobs',
-            value: planKey === 'premium' ? 'Team' : 'Premium',
+            hint: 'Add tailors, supervisors or secretaries',
+            value: planSupportsStaff(planKey) ? 'Team' : 'Premium',
             icon: <UserPlusIcon size={22} color={colors.primaryDeep} />,
             onPress: () => navigate('/settings/staff'),
           },

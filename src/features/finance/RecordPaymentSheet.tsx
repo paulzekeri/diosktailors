@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -7,8 +7,16 @@ import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
 import { PlusIcon, TrashIcon } from '@/components/ui/icons';
 import { repositoryErrorCopy, toRepositoryError, type FinanceEntry, type Project } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { useCustomer } from '@/features/customers/queries';
+import { PaymentReceiptSheet } from '@/features/finance/PaymentReceiptSheet';
 import { useRecordProjectPayment } from '@/features/finance/queries';
+import { buildPaymentReceipt, type PaymentReceiptData } from '@/features/finance/receipt';
 import { parseCurrencyInput } from '@/features/finance/validation';
+import { featureAllowed } from '@/features/plans/entitlements';
+import { useBusiness } from '@/features/settings/queries';
+import { usePlanKey } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import { formatNaira, formatShortDate, isRealISODate, todayISO } from '@/lib/date';
 import type { FieldErrors } from '@/lib/forms';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -26,6 +34,7 @@ type Props = {
   onClose: () => void;
   project: Project;
   customerName: string;
+  customerPhone?: string;
   paidSoFar: number;
   pastPayments?: FinanceEntry[];
   /** `'deliver'` turns the sheet into the Mark Delivered & Settlement flow. */
@@ -41,22 +50,40 @@ export function RecordPaymentSheet({
   onClose,
   project,
   customerName,
+  customerPhone,
   paidSoFar,
   pastPayments = [],
   mode = 'payment',
   onDelivered,
 }: Props) {
   const toast = useToast();
+  const { session } = useAuth();
+  const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
+  const businessQuery = useBusiness();
+  const customerQuery = useCustomer(project.customerId);
   const recordPayment = useRecordProjectPayment();
+
+  const canSendReceipts = featureAllowed('payment_receipts', planKey, session?.staffRole, sysConfig.data);
 
   const [amountCharged, setAmountCharged] = useState('');
   const [choice, setChoice] = useState<SettlementChoice>('balance_paid');
   const [drafts, setDrafts] = useState<PaymentDraft[]>([{ amount: '', entryDate: todayISO(), notes: '' }]);
   const [markDeliveredToo, setMarkDeliveredToo] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceiptData | null>(null);
+  const [closeAfterReceipt, setCloseAfterReceipt] = useState(false);
 
   const isDeliverFlow = mode === 'deliver';
   const canDeliver = project.status === 'completed';
+
+  const chronologicalPayments = useMemo(
+    () =>
+      [...pastPayments].sort(
+        (a, b) => a.entryDate.localeCompare(b.entryDate) || a.createdAt.localeCompare(b.createdAt),
+      ),
+    [pastPayments],
+  );
 
   useEffect(() => {
     if (!visible) return;
@@ -73,6 +100,8 @@ export function RecordPaymentSheet({
     ]);
     setMarkDeliveredToo(isDeliverFlow);
     setErrors({});
+    setActiveReceipt(null);
+    setCloseAfterReceipt(false);
   }, [visible, project.id, project.amountCharged, paidSoFar, isDeliverFlow]);
 
   const parsedCharged = parseCurrencyInput(amountCharged);
@@ -219,7 +248,7 @@ export function RecordPaymentSheet({
         markDelivered: willDeliver,
       },
       {
-        onSuccess: () => {
+        onSuccess: (result) => {
           if (willDeliver) {
             const msg =
               remainingAfter > 0
@@ -236,6 +265,31 @@ export function RecordPaymentSheet({
           } else {
             toast.show({ message: `Updated price for ${project.name}`, tone: 'success' });
           }
+
+          if (canSendReceipts && totalNewPaid > 0) {
+            const lastPayment = parsedPayments[parsedPayments.length - 1];
+            const combinedNotes = parsedPayments
+              .map((p) => p.notes)
+              .filter(Boolean)
+              .join(' · ');
+            const receipt = buildPaymentReceipt({
+              business: businessQuery.data,
+              customer: customerQuery.data,
+              customerName,
+              customerPhone,
+              project: result.project,
+              paymentAmount: totalNewPaid,
+              paymentDate: lastPayment?.entryDate ?? today,
+              paymentNotes: combinedNotes || undefined,
+              paymentIndex: pastPayments.length + 1,
+              totalPaidAfterThis: paidSoFar + totalNewPaid,
+              receiptId: result.entry?.id,
+            });
+            setCloseAfterReceipt(true);
+            setActiveReceipt(receipt);
+            return;
+          }
+
           onClose();
         },
         onError: (caught) => {
@@ -264,20 +318,42 @@ export function RecordPaymentSheet({
     return 'Save job price';
   })();
 
+  function openPastPaymentReceipt(entry: FinanceEntry, index: number) {
+    const paidUpToHere = chronologicalPayments
+      .slice(0, index + 1)
+      .reduce((sum, item) => sum + item.amount, 0);
+    const receipt = buildPaymentReceipt({
+      business: businessQuery.data,
+      customer: customerQuery.data,
+      customerName,
+      customerPhone,
+      project,
+      paymentAmount: entry.amount,
+      paymentDate: entry.entryDate,
+      paymentNotes: entry.notes,
+      paymentIndex: index + 1,
+      totalPaidAfterThis: paidUpToHere,
+      receiptId: entry.id,
+    });
+    setCloseAfterReceipt(false);
+    setActiveReceipt(receipt);
+  }
+
   return (
-    <Sheet
-      visible={visible}
-      onClose={onClose}
-      title={isDeliverFlow ? 'Mark delivered & settle' : 'Job payment & balance'}
-      subtitle={`${project.name} · ${customerName}`}
-      footer={
-        <Button
-          label={submitLabel}
-          loading={recordPayment.isPending}
-          onPress={handleSubmit}
-        />
-      }
-    >
+    <>
+      <Sheet
+        visible={visible && activeReceipt === null}
+        onClose={onClose}
+        title={isDeliverFlow ? 'Mark delivered & settle' : 'Job payment & balance'}
+        subtitle={`${project.name} · ${customerName}`}
+        footer={
+          <Button
+            label={submitLabel}
+            loading={recordPayment.isPending}
+            onPress={handleSubmit}
+          />
+        }
+      >
       {/* 3-column summary */}
       <div
         style={{
@@ -330,7 +406,7 @@ export function RecordPaymentSheet({
       </div>
 
       {/* Existing part payments history */}
-      {pastPayments.length > 0 ? (
+      {chronologicalPayments.length > 0 ? (
         <div
           style={{
             padding: spacing.sm + 2,
@@ -343,9 +419,9 @@ export function RecordPaymentSheet({
           }}
         >
           <AppText variant="caption" weight="semiBold" color={colors.inkMuted}>
-            Payments recorded so far ({pastPayments.length})
+            Payments recorded so far ({chronologicalPayments.length})
           </AppText>
-          {pastPayments.map((entry) => (
+          {chronologicalPayments.map((entry, idx) => (
             <div
               key={entry.id}
               style={{
@@ -363,6 +439,26 @@ export function RecordPaymentSheet({
               <AppText variant="caption" weight="semiBold" tabular color={colors.ink}>
                 {formatNaira(entry.amount)}
               </AppText>
+              {canSendReceipts ? (
+                <button
+                  type="button"
+                  onClick={() => openPastPaymentReceipt(entry, idx)}
+                  style={{
+                    minHeight: 30,
+                    paddingLeft: spacing.sm,
+                    paddingRight: spacing.sm,
+                    borderRadius: radius.sm,
+                    border: `1px solid ${colors.primarySoft}`,
+                    backgroundColor: colors.primaryTint,
+                    cursor: 'pointer',
+                    flexShrink: 0,
+                  }}
+                >
+                  <AppText variant="caption" weight="semiBold" color={colors.primaryDeep}>
+                    Receipt
+                  </AppText>
+                </button>
+              ) : null}
             </div>
           ))}
         </div>
@@ -655,11 +751,39 @@ export function RecordPaymentSheet({
         </div>
       ) : null}
 
+      {!canSendReceipts && session?.staffRole !== 'tailor' ? (
+        <div
+          style={{
+            padding: spacing.sm + 2,
+            borderRadius: radius.md,
+            backgroundColor: colors.surfaceMuted,
+            border: `1px solid ${colors.hairline}`,
+          }}
+        >
+          <AppText variant="caption" color={colors.inkMuted}>
+            WhatsApp payment receipts for advance &amp; full payments unlock on the Premium plan.
+          </AppText>
+        </div>
+      ) : null}
+
       {errors.general ? (
         <AppText variant="caption" color={colors.danger}>
           {errors.general}
         </AppText>
       ) : null}
-    </Sheet>
+      </Sheet>
+
+      <PaymentReceiptSheet
+        visible={visible && activeReceipt !== null}
+        receipt={activeReceipt}
+        onClose={() => {
+          setActiveReceipt(null);
+          if (closeAfterReceipt) {
+            setCloseAfterReceipt(false);
+            onClose();
+          }
+        }}
+      />
+    </>
   );
 }

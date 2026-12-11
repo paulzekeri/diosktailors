@@ -16,9 +16,12 @@ import { repo, repositoryErrorCopy, toRepositoryError, type PlanKey } from '@/da
 import { systemKeys } from '@/data/queryKeys';
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
+  CONFIGURABLE_FEATURES,
   PLAN_NAMES,
   PLAN_TAGLINES,
+  maxStaffSeatsForPlan,
   planPriceNgn,
+  resolvePlanFeatures,
   resolvePlanKey,
   staffRoleCanAccessSettingsArea,
 } from '@/features/plans/entitlements';
@@ -49,13 +52,20 @@ const TIER_BULLETS: Record<PlanKey, ReadonlyArray<string>> = {
   ],
   premium: [
     'Everything in Standard',
-    'Up to 5 team accounts (Owner, Secretary & Tailor roles)',
+    'Payment receipts for full & advance payments pushed to customer WhatsApp',
+    'Up to 3 team users (Secretary, Operations Manager / Supervisor, Tailor)',
     'In-app job assignment & Tailor "Assigned to me" queue',
     'Priority multi-user & upcoming Style Catalog access',
   ],
+  premium_pro: [
+    'Everything in Premium',
+    'Up to 9 team users (Owners, Supervisors, Secretaries & Tailors)',
+    'Built for high-volume workshops & multi-branch teams',
+    'Priority multi-user & Style Catalog access',
+  ],
 };
 
-const TIER_ORDER: PlanKey[] = ['basic', 'standard', 'premium'];
+const TIER_ORDER: PlanKey[] = ['basic', 'standard', 'premium', 'premium_pro'];
 
 export function SubscriptionPage() {
   const navigate = useNavigate();
@@ -240,6 +250,18 @@ export function SubscriptionPage() {
                   : price;
               const canUsePointsForTier = doikPoints >= tierCoinThreshold;
               const tierPointsNeeded = Math.max(0, tierCoinThreshold - doikPoints);
+              const customPlanList = systemConfig.data?.planFeatures?.[tier];
+              const tierBullets = customPlanList
+                ? (() => {
+                    const enabledSet = new Set(resolvePlanFeatures(tier, systemConfig.data));
+                    const items = CONFIGURABLE_FEATURES.filter((f) => enabledSet.has(f.key)).map((f) =>
+                      f.key === 'staff_accounts'
+                        ? `${f.label} (up to ${maxStaffSeatsForPlan(tier, systemConfig.data)} users)`
+                        : f.label,
+                    );
+                    return items.length > 0 ? items : ['Core studio access'];
+                  })()
+                : TIER_BULLETS[tier];
 
               return (
                 <div
@@ -349,7 +371,7 @@ export function SubscriptionPage() {
 
                       {/* Feature Bullets */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
-                        {TIER_BULLETS[tier].map((item) => (
+                        {tierBullets.map((item) => (
                           <div key={item} style={{ display: 'flex', flexDirection: 'row', gap: spacing.sm, alignItems: 'center' }}>
                             <CheckIcon size={16} color={colors.success} />
                             <AppText variant="body" color={colors.inkMuted} style={{ flex: 1 }}>

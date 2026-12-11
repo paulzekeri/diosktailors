@@ -29,7 +29,7 @@ import {
 import { repositoryErrorCopy, toRepositoryError, type ThemeMode } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { useDeletedCustomers } from '@/features/customers/queries';
-import { staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
+import { planSupportsStaff, staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
 import { useBusiness, useBusinessSettings, useSaveBusinessSettings } from '@/features/settings/queries';
 import { subscriptionRowValue } from '@/features/subscription/copy';
 import { usePlanKey, useReadOnly, useSubscription } from '@/features/subscription/queries';
@@ -163,8 +163,8 @@ export function SettingsPage() {
             key: 'staff',
             label: 'Staff & team',
             icon: <UserPlusIcon size={20} color={colors.primaryDeep} />,
-            value: planKey === 'premium' ? 'Manage seats' : 'Premium',
-            hint: 'Tailor & secretary accounts, job assignment',
+            value: planSupportsStaff(planKey) ? 'Manage seats' : 'Premium',
+            hint: 'Tailor, supervisor & secretary accounts',
             onPress: () => navigate('/settings/staff'),
           },
         ]

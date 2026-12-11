@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useState } from 'react';
+import { Component, type ErrorInfo, type ReactNode, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { AppFrame } from '@/components/layout/AppFrame';
@@ -92,6 +92,62 @@ function ThemeSync() {
   return null;
 }
 
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected error' };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('App render error:', error, info);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          style={{
+            padding: 24,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+            alignItems: 'flex-start',
+            justifyContent: 'center',
+            minHeight: '100%',
+          }}
+        >
+          <h2 style={{ margin: 0, fontSize: 18 }}>Something went wrong</h2>
+          <p style={{ margin: 0, fontSize: 14, opacity: 0.75 }}>{this.state.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              this.setState({ hasError: false, message: '' });
+              window.location.assign('/');
+            }}
+            style={{
+              minHeight: 44,
+              padding: '0 16px',
+              borderRadius: 10,
+              border: 'none',
+              backgroundColor: '#0C7A1B',
+              color: '#FFFFFF',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Reload DIOKS
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function App() {
   const [queryClient] = useState(
     () =>
@@ -109,84 +165,86 @@ export function App() {
         <BrowserRouter>
           <AppFrame>
             <ToastProvider>
-              <Routes>
-                <Route path="/" element={<EntryPage />} />
-                <Route path="/about" element={<AboutPage />} />
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/register" element={<RegisterPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/dev/gallery" element={<DevGalleryPage />} />
+              <AppErrorBoundary>
+                <Routes>
+                  <Route path="/" element={<EntryPage />} />
+                  <Route path="/about" element={<AboutPage />} />
+                  <Route path="/login" element={<LoginPage />} />
+                  <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
+                  <Route path="/dev/gallery" element={<DevGalleryPage />} />
 
-                <Route path="/admin" element={<AdminLayout />}>
-                  <Route index element={<AdminDashboardPage />} />
-                  <Route path="tailors" element={<AdminTailorsPage />} />
-                  <Route path="marketers" element={<AdminMarketersPage />} />
-                  <Route path="categories" element={<AdminOnly><AdminCategoriesPage /></AdminOnly>} />
-                  <Route path="adverts" element={<AdminOnly><AdminAdvertsPage /></AdminOnly>} />
-                  <Route path="team" element={<AdminOnly><AdminTeamPage /></AdminOnly>} />
-                  <Route path="settings" element={<AdminOnly><AdminSettingsPage /></AdminOnly>} />
-                </Route>
-
-                <Route path="/marketer" element={<MarketerGuardLayout />}>
-                  <Route index element={<MarketerDashboardPage />} />
-                </Route>
-
-                <Route path="/onboarding" element={<OnboardingLayout />}>
-                  <Route index element={<Navigate to="/onboarding/welcome" replace />} />
-                  <Route path="welcome" element={<WelcomePage />} />
-                  <Route path="business" element={<BusinessOnboardingPage />} />
-                  <Route path="units" element={<UnitsOnboardingPage />} />
-                  <Route path="referral" element={<ReferralOnboardingPage />} />
-                  <Route path="done" element={<DoneOnboardingPage />} />
-                </Route>
-
-                <Route element={<AppGuardLayout />}>
-                  <Route element={<TabsLayout />}>
-                    <Route path="/home" element={<HomePage />} />
-                    <Route path="/customers" element={<CustomersPage />} />
-                    <Route path="/projects" element={<ProjectsPage />} />
-                    <Route path="/due" element={<DuePage />} />
-                    <Route path="/more" element={<MorePage />} />
+                  <Route path="/admin" element={<AdminLayout />}>
+                    <Route index element={<AdminDashboardPage />} />
+                    <Route path="tailors" element={<AdminTailorsPage />} />
+                    <Route path="marketers" element={<AdminMarketersPage />} />
+                    <Route path="categories" element={<AdminOnly><AdminCategoriesPage /></AdminOnly>} />
+                    <Route path="adverts" element={<AdminOnly><AdminAdvertsPage /></AdminOnly>} />
+                    <Route path="team" element={<AdminOnly><AdminTeamPage /></AdminOnly>} />
+                    <Route path="settings" element={<AdminOnly><AdminSettingsPage /></AdminOnly>} />
                   </Route>
 
-                  <Route path="/customers/new" element={<NewCustomerPage />} />
-                  <Route path="/customers/deleted" element={<Navigate to="/trash" replace />} />
-                  <Route path="/customers/:id" element={<CustomerProfilePage />} />
-                  <Route path="/customers/:id/edit" element={<EditCustomerPage />} />
-                  <Route path="/customers/:id/measurements/new" element={<NewMeasurementPage />} />
-                  <Route path="/customers/:id/projects/new" element={<NewProjectPage />} />
+                  <Route path="/marketer" element={<MarketerGuardLayout />}>
+                    <Route index element={<MarketerDashboardPage />} />
+                  </Route>
 
-                  <Route path="/projects/:id" element={<ProjectDetailPage />} />
-                  <Route path="/projects/:id/edit" element={<EditProjectPage />} />
-                  <Route path="/projects/:id/attachments" element={<AttachmentsPage />} />
+                  <Route path="/onboarding" element={<OnboardingLayout />}>
+                    <Route index element={<Navigate to="/onboarding/welcome" replace />} />
+                    <Route path="welcome" element={<WelcomePage />} />
+                    <Route path="business" element={<BusinessOnboardingPage />} />
+                    <Route path="units" element={<UnitsOnboardingPage />} />
+                    <Route path="referral" element={<ReferralOnboardingPage />} />
+                    <Route path="done" element={<DoneOnboardingPage />} />
+                  </Route>
 
-                  <Route path="/archived" element={<ArchivedPage />} />
-                  <Route path="/catalog" element={<StyleCatalogPage />} />
-                  <Route path="/community" element={<CommunityPage />} />
-                  <Route path="/community/:id" element={<CommunityDetailPage />} />
-                  <Route path="/debtors" element={<DebtorsPage />} />
-                  <Route path="/income" element={<IncomeTrackerPage />} />
-                  <Route path="/notifications" element={<NotificationsPage />} />
-                  <Route path="/paywall" element={<PaywallPage />} />
-                  <Route path="/support" element={<SupportPage />} />
-                  <Route path="/trash" element={<TrashPage />} />
+                  <Route element={<AppGuardLayout />}>
+                    <Route element={<TabsLayout />}>
+                      <Route path="/home" element={<HomePage />} />
+                      <Route path="/customers" element={<CustomersPage />} />
+                      <Route path="/projects" element={<ProjectsPage />} />
+                      <Route path="/due" element={<DuePage />} />
+                      <Route path="/more" element={<MorePage />} />
+                    </Route>
 
-                  <Route path="/settings" element={<SettingsPage />} />
-                  <Route path="/settings/business" element={<BusinessSettingsPage />} />
-                  <Route path="/settings/categories" element={<CategoriesPage />} />
-                  <Route path="/settings/categories/:id" element={<CategoryEditorPage />} />
-                  <Route path="/settings/whatsapp-templates" element={<WhatsAppTemplatesPage />} />
-                  <Route path="/settings/preferences" element={<PreferencesPage />} />
-                  <Route path="/settings/subscription" element={<SubscriptionPage />} />
-                  <Route path="/settings/staff" element={<StaffAccountsPage />} />
-                  <Route path="/settings/referral" element={<ReferralSettingsPage />} />
-                  <Route path="/settings/export" element={<ExportDataPage />} />
-                  <Route path="/settings/danger" element={<DangerZonePage />} />
-                </Route>
+                    <Route path="/customers/new" element={<NewCustomerPage />} />
+                    <Route path="/customers/deleted" element={<Navigate to="/trash" replace />} />
+                    <Route path="/customers/:id" element={<CustomerProfilePage />} />
+                    <Route path="/customers/:id/edit" element={<EditCustomerPage />} />
+                    <Route path="/customers/:id/measurements/new" element={<NewMeasurementPage />} />
+                    <Route path="/customers/:id/projects/new" element={<NewProjectPage />} />
 
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
+                    <Route path="/projects/:id" element={<ProjectDetailPage />} />
+                    <Route path="/projects/:id/edit" element={<EditProjectPage />} />
+                    <Route path="/projects/:id/attachments" element={<AttachmentsPage />} />
+
+                    <Route path="/archived" element={<ArchivedPage />} />
+                    <Route path="/catalog" element={<StyleCatalogPage />} />
+                    <Route path="/community" element={<CommunityPage />} />
+                    <Route path="/community/:id" element={<CommunityDetailPage />} />
+                    <Route path="/debtors" element={<DebtorsPage />} />
+                    <Route path="/income" element={<IncomeTrackerPage />} />
+                    <Route path="/notifications" element={<NotificationsPage />} />
+                    <Route path="/paywall" element={<PaywallPage />} />
+                    <Route path="/support" element={<SupportPage />} />
+                    <Route path="/trash" element={<TrashPage />} />
+
+                    <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/settings/business" element={<BusinessSettingsPage />} />
+                    <Route path="/settings/categories" element={<CategoriesPage />} />
+                    <Route path="/settings/categories/:id" element={<CategoryEditorPage />} />
+                    <Route path="/settings/whatsapp-templates" element={<WhatsAppTemplatesPage />} />
+                    <Route path="/settings/preferences" element={<PreferencesPage />} />
+                    <Route path="/settings/subscription" element={<SubscriptionPage />} />
+                    <Route path="/settings/staff" element={<StaffAccountsPage />} />
+                    <Route path="/settings/referral" element={<ReferralSettingsPage />} />
+                    <Route path="/settings/export" element={<ExportDataPage />} />
+                    <Route path="/settings/danger" element={<DangerZonePage />} />
+                  </Route>
+
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Routes>
+              </AppErrorBoundary>
             </ToastProvider>
           </AppFrame>
         </BrowserRouter>

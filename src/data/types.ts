@@ -8,10 +8,27 @@ export type ProjectStatus = 'pending' | 'in_progress' | 'completed' | 'delivered
 export type FieldGroup = 'upper' | 'lower' | 'length' | 'custom';
 export type SubscriptionStatus = 'trialing' | 'active' | 'expired' | 'cancelled';
 export type Gender = 'female' | 'male' | 'other';
-export type PlanKey = 'basic' | 'standard' | 'premium';
+export type PlanKey = 'basic' | 'standard' | 'premium' | 'premium_pro';
+export type FeatureKey =
+  | 'measurements'
+  | 'whatsapp_messages'
+  | 'reminders'
+  | 'measurement_share'
+  | 'categories'
+  | 'job_finance'
+  | 'job_whatsapp_brief'
+  | 'community'
+  | 'income_tracker'
+  | 'debtors'
+  | 'finance_reports'
+  | 'payment_receipts'
+  | 'staff_accounts'
+  | 'job_assignment'
+  | 'catalog'
+  | 'bulk_entry';
 export type UserRole = 'tailor' | 'marketer' | 'staff' | 'admin' | 'support';
 export type AdminRole = 'admin' | 'support';
-export type StaffRole = 'owner' | 'secretary' | 'tailor';
+export type StaffRole = 'owner' | 'secretary' | 'supervisor' | 'tailor';
 export type PayoutStatus = 'pending' | 'approved' | 'paid' | 'rejected';
 
 export interface SocialLinks {
@@ -429,17 +446,21 @@ export interface AdminConfig {
   basicPriceNgn: number;
   standardPriceNgn: number;
   premiumPriceNgn: number;
+  premiumProPriceNgn: number;
   subscriptionDays: number;
   trialDays: number;
   referralBonusCoins: number;
   coinRedemptionThreshold: number;
   minPayoutPoints: number;
   maxStaffSeats: number;
+  premiumProMaxStaffSeats: number;
   defaultAdminReferralCode: string;
   promoEnabled: boolean;
   promoCampaignVersion: string;
   styleCatalogEnabled: boolean;
   supportWhatsAppNumber?: string;
+  /** Optional admin-configured feature overrides per subscription plan. */
+  planFeatures?: Partial<Record<PlanKey, FeatureKey[]>>;
   updatedAt: string;
 }
 

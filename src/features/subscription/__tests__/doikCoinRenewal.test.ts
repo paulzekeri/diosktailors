@@ -134,5 +134,25 @@ describe('DOIK POINT Annual Subscription Renewal Rules', () => {
     const profileAfter = await mockRepository.business.get();
     expect(profileAfter.doikCoins).toBe(3000);
   });
+
+  it('requires 15,000 DOIK POINT to redeem Premium Pro Annual plan', async () => {
+    await mockRepository.business.save({ doikCoins: 10000 });
+
+    await expect(
+      mockRepository.subscription.renew({ useDoikCoins: true, planKey: 'premium_pro' }),
+    ).rejects.toThrow(/15,000 DOIK POINT/i);
+
+    await mockRepository.subscription.topUpPoints(5000);
+    const renewed = await mockRepository.subscription.renew({
+      useDoikCoins: true,
+      planKey: 'premium_pro',
+    });
+    expect(renewed.status).toBe('active');
+    expect(renewed.planKey).toBe('premium_pro');
+    expect(renewed.planName).toBe('Premium Pro Annual');
+
+    const profileAfter = await mockRepository.business.get();
+    expect(profileAfter.doikCoins).toBe(0);
+  });
 });
 

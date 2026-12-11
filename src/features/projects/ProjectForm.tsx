@@ -18,6 +18,7 @@ import {
 } from '@/features/projects/validation';
 import { useStaffMembers } from '@/features/staff/queries';
 import { usePlanKey } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import {
   addDaysISO,
   daysUntil,
@@ -67,9 +68,10 @@ export function ProjectForm({
 }: Props) {
   const { session } = useAuth();
   const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
   const staffRole = session?.staffRole;
   const isTailorStaff = staffRole === 'tailor';
-  const canAssignStaff = featureAllowed('job_assignment', planKey, staffRole);
+  const canAssignStaff = featureAllowed('job_assignment', planKey, staffRole, sysConfig.data);
   const staffQuery = useStaffMembers(canAssignStaff);
   const activeStaff = (staffQuery.data ?? []).filter((member) => member.active);
 

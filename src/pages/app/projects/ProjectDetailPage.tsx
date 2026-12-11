@@ -20,8 +20,10 @@ import { useLiveCategories } from '@/features/categories/queries';
 import { useCustomer, useCustomers } from '@/features/customers/queries';
 import type { DueItem } from '@/features/due/engine';
 import { FinanceEntrySheet } from '@/features/finance/FinanceEntrySheet';
+import { PaymentReceiptSheet } from '@/features/finance/PaymentReceiptSheet';
 import { RecordPaymentSheet } from '@/features/finance/RecordPaymentSheet';
 import { useFinanceEntries } from '@/features/finance/queries';
+import { buildPaymentReceipt, type PaymentReceiptData } from '@/features/finance/receipt';
 import { projectPaymentSummary } from '@/features/finance/summary';
 import { useCustomerMeasurements } from '@/features/measurements/queries';
 import { featureAllowed } from '@/features/plans/entitlements';
@@ -31,6 +33,7 @@ import { buildTailorBriefMessage } from '@/features/projects/tailorBrief';
 import { useBusiness } from '@/features/settings/queries';
 import { useStaffMembers } from '@/features/staff/queries';
 import { usePlanKey, useReadOnly } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import { WhatsAppSheet } from '@/features/whatsapp/WhatsAppSheet';
 import { daysUntil, dueLabel, formatLongDate, formatNaira, formatShortDate } from '@/lib/date';
 import { goBack, openExternalUrl } from '@/lib/navigation';
@@ -47,9 +50,11 @@ export function ProjectDetailPage() {
   const toast = useToast();
   const { session } = useAuth();
   const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
   const staffRole = session?.staffRole;
   const isTailorStaff = staffRole === 'tailor';
-  const canAssignStaff = featureAllowed('job_assignment', planKey, staffRole);
+  const canAssignStaff = featureAllowed('job_assignment', planKey, staffRole, sysConfig.data);
+  const canSendReceipts = featureAllowed('payment_receipts', planKey, staffRole, sysConfig.data);
 
   const project = useProject(id);
   const customer = useCustomer(project.data?.customerId);
@@ -90,13 +95,16 @@ export function ProjectDetailPage() {
     open: false,
     editing: null,
   });
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceiptData | null>(null);
 
   const allEntries = financeEntries.data ?? [];
   const paymentSummary = project.data ? projectPaymentSummary(project.data, allEntries) : null;
   const jobPayments = project.data
-    ? allEntries.filter(
-        (entry) => entry.type === 'income' && entry.source === 'job_payment' && entry.projectId === project.data!.id,
-      )
+    ? allEntries
+        .filter(
+          (entry) => entry.type === 'income' && entry.source === 'job_payment' && entry.projectId === project.data!.id,
+        )
+        .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.createdAt.localeCompare(b.createdAt))
     : [];
   const jobExpenses = project.data
     ? allEntries.filter((entry) => entry.type === 'expense' && entry.projectId === project.data!.id)
@@ -403,7 +411,7 @@ export function ProjectDetailPage() {
                       borderTop: `1px solid ${colors.hairline}`,
                     }}
                   >
-                    {jobPayments.map((entry) => (
+                    {jobPayments.map((entry, idx) => (
                       <div
                         key={entry.id}
                         style={{
@@ -420,6 +428,45 @@ export function ProjectDetailPage() {
                         <AppText variant="caption" weight="semiBold" tabular color={colors.ink}>
                           {formatNaira(entry.amount)}
                         </AppText>
+                        {canSendReceipts ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const paidUpToHere = jobPayments
+                                .slice(0, idx + 1)
+                                .reduce((sum, item) => sum + item.amount, 0);
+                              setActiveReceipt(
+                                buildPaymentReceipt({
+                                  business: businessQuery.data,
+                                  customer: customer.data,
+                                  customerName: customer.data?.fullName ?? 'Customer',
+                                  customerPhone: customer.data?.whatsappE164 || customer.data?.phoneE164,
+                                  project: project.data!,
+                                  paymentAmount: entry.amount,
+                                  paymentDate: entry.entryDate,
+                                  paymentNotes: entry.notes,
+                                  paymentIndex: idx + 1,
+                                  totalPaidAfterThis: paidUpToHere,
+                                  receiptId: entry.id,
+                                }),
+                              );
+                            }}
+                            style={{
+                              minHeight: 30,
+                              paddingLeft: spacing.sm,
+                              paddingRight: spacing.sm,
+                              borderRadius: radius.sm,
+                              border: `1px solid ${colors.primarySoft}`,
+                              backgroundColor: colors.primaryTint,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <AppText variant="caption" weight="semiBold" color={colors.primaryDeep}>
+                              Receipt
+                            </AppText>
+                          </button>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -916,6 +963,7 @@ export function ProjectDetailPage() {
             onClose={() => setPaymentOpen(false)}
             project={project.data}
             customerName={customer.data?.fullName ?? 'Customer'}
+            customerPhone={customer.data?.whatsappE164 || customer.data?.phoneE164}
             paidSoFar={paymentSummary?.paid ?? 0}
             pastPayments={jobPayments}
           />
@@ -924,9 +972,15 @@ export function ProjectDetailPage() {
             onClose={() => setDeliverOpen(false)}
             project={project.data}
             customerName={customer.data?.fullName ?? 'Customer'}
+            customerPhone={customer.data?.whatsappE164 || customer.data?.phoneE164}
             paidSoFar={paymentSummary?.paid ?? 0}
             pastPayments={jobPayments}
             mode="deliver"
+          />
+          <PaymentReceiptSheet
+            visible={activeReceipt !== null}
+            receipt={activeReceipt}
+            onClose={() => setActiveReceipt(null)}
           />
           <FinanceEntrySheet
             visible={expenseSheet.open}

@@ -43,10 +43,11 @@ import {
   summarizeMonthFinance,
   type ProjectReceivable,
 } from '@/features/finance/summary';
-import { featureAllowed } from '@/features/plans/entitlements';
+import { featureAllowed, staffRoleCanAccessFeature } from '@/features/plans/entitlements';
 import { useProjects } from '@/features/projects/queries';
 import { useBusiness } from '@/features/settings/queries';
 import { usePlanKey, useReadOnly } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import { formatNaira, todayISO } from '@/lib/date';
 import { goBack } from '@/lib/navigation';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -57,6 +58,7 @@ export function IncomeTrackerPage() {
   const navigate = useNavigate();
   const { session } = useAuth();
   const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
   const readOnly = useReadOnly();
   const staffRole = session?.staffRole;
 
@@ -133,18 +135,18 @@ export function IncomeTrackerPage() {
 
   const error = entriesQuery.isError ? repositoryErrorCopy[toRepositoryError(entriesQuery.error).code] : null;
 
-  if (staffRole === 'tailor') {
+  if (!staffRoleCanAccessFeature('income_tracker', staffRole)) {
     return (
       <UpgradePromptCard
         roleRestricted
         title="Studio cashbook is restricted"
-        description="Your Tailor staff role focuses on measurements, assigned jobs, and due dates. Contact the studio owner for financial totals."
+        description="Your staff role focuses on measurements, production, and due dates. Contact the studio owner for financial totals."
         backTo="/home"
       />
     );
   }
 
-  if (!featureAllowed('income_tracker', planKey, staffRole)) {
+  if (!featureAllowed('income_tracker', planKey, staffRole, sysConfig.data)) {
     return (
       <UpgradePromptCard
         requiredPlan="standard"

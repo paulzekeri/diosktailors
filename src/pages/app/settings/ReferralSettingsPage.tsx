@@ -286,8 +286,8 @@ export function ReferralSettingsPage() {
             </div>
             <AppText variant="body" color={colors.ink}>
               Tailors can use points to subscribe to <strong>any plan tier</strong>: Basic (3,000 pts), Standard (5,000 pts),
-              or Premium (10,000 pts). If you have 6,000 pts, you can subscribe to Standard (5,000 pts) and retain 1,000 pts!
-              If you want a higher tier, top up the difference anytime.
+              Premium (10,000 pts), or Premium Pro (15,000 pts). If you have 6,000 pts, you can subscribe to Standard
+              (5,000 pts) and retain 1,000 pts! If you want a higher tier, top up the difference anytime.
             </AppText>
             <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs, paddingTop: spacing.xxs }}>
               <Button

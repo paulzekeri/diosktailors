@@ -5,7 +5,13 @@ import { formatStudioLocation } from '@/lib/locations';
 import { canTransition, isOverdue } from '@/lib/projectStatus';
 import { matchesCustomerQuery } from '@/lib/search';
 import { isSubscriptionActive } from '@/lib/subscription';
-import { PLAN_NAMES, planPriceNgn, resolvePlanKey } from '@/features/plans/entitlements';
+import {
+  PLAN_NAMES,
+  maxStaffSeatsForPlan,
+  planPriceNgn,
+  planSupportsStaff,
+  resolvePlanKey,
+} from '@/features/plans/entitlements';
 import { RepositoryError, type ProjectFilter, type Repository } from '../repository';
 import type {
   AdminConfig,
@@ -140,7 +146,11 @@ async function hydrate(): Promise<void> {
     }
   }
 
-  session = rawSession ? (JSON.parse(rawSession) as AuthSession) : null;
+  try {
+    session = rawSession ? (JSON.parse(rawSession) as AuthSession) : null;
+  } catch {
+    session = null;
+  }
   hydrated = true;
 
   if (!rawDb || migratedNames) await persistDb();
@@ -209,12 +219,14 @@ function adminConfigFor(database: MockDatabase): AdminConfig {
       basicPriceNgn: 3000,
       standardPriceNgn: 5000,
       premiumPriceNgn: 10000,
+      premiumProPriceNgn: 15000,
       subscriptionDays: 365,
       trialDays: 14,
       referralBonusCoins: 500,
       coinRedemptionThreshold: 3000,
       minPayoutPoints: 2000,
-      maxStaffSeats: 5,
+      maxStaffSeats: 3,
+      premiumProMaxStaffSeats: 9,
       defaultAdminReferralCode: 'DIOKS-ADMIN',
       promoEnabled: true,
       promoCampaignVersion: 'v1',
@@ -227,8 +239,10 @@ function adminConfigFor(database: MockDatabase): AdminConfig {
     if (cfg.basicPriceNgn === undefined) cfg.basicPriceNgn = cfg.subscriptionPriceNgn ?? 3000;
     if (cfg.standardPriceNgn === undefined) cfg.standardPriceNgn = 5000;
     if (cfg.premiumPriceNgn === undefined) cfg.premiumPriceNgn = 10000;
+    if (cfg.premiumProPriceNgn === undefined) cfg.premiumProPriceNgn = 15000;
     if (cfg.minPayoutPoints === undefined) cfg.minPayoutPoints = 2000;
-    if (cfg.maxStaffSeats === undefined) cfg.maxStaffSeats = 5;
+    if (cfg.maxStaffSeats === undefined) cfg.maxStaffSeats = 3;
+    if (cfg.premiumProMaxStaffSeats === undefined) cfg.premiumProMaxStaffSeats = 9;
     if (cfg.styleCatalogEnabled === undefined) cfg.styleCatalogEnabled = false;
     if (cfg.supportWhatsAppNumber === undefined) cfg.supportWhatsAppNumber = '+2348031234567';
   }
@@ -2403,10 +2417,11 @@ export const mockRepository: Repository = {
       const config = adminConfigFor(database);
 
       const sub = subscriptionFor(businessId);
-      if (resolvePlanKey(sub) !== 'premium') {
+      const activePlan = resolvePlanKey(sub);
+      if (!planSupportsStaff(activePlan, config)) {
         throw new RepositoryError(
           'unknown',
-          'Multi-user staff accounts require the Premium Annual plan.',
+          'Multi-user staff accounts require the Premium or Premium Pro Annual plan (or an Admin-enabled plan).',
         );
       }
       if (session?.staffRole && session.staffRole !== 'owner') {
@@ -2415,11 +2430,13 @@ export const mockRepository: Repository = {
 
       database.staffMembers = database.staffMembers ?? [];
       const activeSeats = database.staffMembers.filter((s) => s.businessId === businessId && s.active).length;
-      const maxSeats = config.maxStaffSeats ?? 5;
+      const maxSeats = maxStaffSeatsForPlan(activePlan, config);
       if (activeSeats >= maxSeats) {
         throw new RepositoryError(
           'unknown',
-          `Your studio already uses all ${maxSeats} staff seats. Deactivate or remove one first.`,
+          activePlan === 'premium'
+            ? `Your Premium studio already uses all ${maxSeats} staff seats. Upgrade to Premium Pro for up to ${config.premiumProMaxStaffSeats ?? 9} seats, or deactivate/remove a seat first.`
+            : `Your studio already uses all ${maxSeats} staff seats. Deactivate or remove one first.`,
         );
       }
 
@@ -2495,8 +2512,23 @@ export const mockRepository: Repository = {
       );
       if (index < 0) throw new RepositoryError('not_found');
 
+      const currentMember = database.staffMembers[index];
+      if (active && !currentMember.active) {
+        const config = adminConfigFor(database);
+        const sub = subscriptionFor(businessId);
+        const activePlan = resolvePlanKey(sub);
+        const maxSeats = maxStaffSeatsForPlan(activePlan, config);
+        const activeSeats = database.staffMembers.filter((s) => s.businessId === businessId && s.active).length;
+        if (activeSeats >= maxSeats) {
+          throw new RepositoryError(
+            'unknown',
+            `Your studio already uses all ${maxSeats} staff seats. Deactivate another seat or upgrade your plan first.`,
+          );
+        }
+      }
+
       const updated: StaffMember = {
-        ...database.staffMembers[index],
+        ...currentMember,
         active,
         updatedAt: nowISO(),
       };

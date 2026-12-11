@@ -8,10 +8,19 @@ import { Card } from '@/components/ui/Card';
 import { SkeletonList } from '@/components/ui/Skeleton';
 import { TextField } from '@/components/ui/TextField';
 import { useToast } from '@/components/ui/Toast';
+import { CheckIcon } from '@/components/ui/icons';
 import { repo } from '@/data';
 import { adminKeys, systemKeys } from '@/data/queryKeys';
-import type { WhatsAppTemplateKey } from '@/data/types';
+import type { FeatureKey, PlanKey, WhatsAppTemplateKey } from '@/data/types';
+import {
+  CONFIGURABLE_FEATURES,
+  PLAN_NAMES,
+  defaultPlanFeaturesMap,
+  resolvePlanFeatures,
+} from '@/features/plans/entitlements';
 import { colors, radius, spacing } from '@/theme';
+
+const PLAN_COLUMNS: PlanKey[] = ['basic', 'standard', 'premium', 'premium_pro'];
 
 export function AdminSettingsPage() {
   const navigate = useNavigate();
@@ -31,14 +40,19 @@ export function AdminSettingsPage() {
   const [basicPriceNgn, setBasicPriceNgn] = useState('3000');
   const [standardPriceNgn, setStandardPriceNgn] = useState('5000');
   const [premiumPriceNgn, setPremiumPriceNgn] = useState('10000');
+  const [premiumProPriceNgn, setPremiumProPriceNgn] = useState('15000');
   const [subDays, setSubDays] = useState('365');
   const [trialDays, setTrialDays] = useState('14');
   const [bonusCoins, setBonusCoins] = useState('500');
   const [thresholdCoins, setThresholdCoins] = useState('3000');
   const [minPayoutPoints, setMinPayoutPoints] = useState('2000');
-  const [maxStaffSeats, setMaxStaffSeats] = useState('5');
+  const [maxStaffSeats, setMaxStaffSeats] = useState('3');
+  const [premiumProMaxStaffSeats, setPremiumProMaxStaffSeats] = useState('9');
   const [defaultRefCode, setDefaultRefCode] = useState('DIOKS-ADMIN');
   const [supportWhatsApp, setSupportWhatsApp] = useState('+2348031234567');
+  const [planFeatures, setPlanFeatures] = useState<Record<PlanKey, FeatureKey[]>>(() =>
+    defaultPlanFeaturesMap(),
+  );
 
   const [editingTemplate, setEditingTemplate] = useState<{
     key: WhatsAppTemplateKey;
@@ -52,14 +66,22 @@ export function AdminSettingsPage() {
     setBasicPriceNgn(String(cfg.basicPriceNgn ?? cfg.subscriptionPriceNgn));
     setStandardPriceNgn(String(cfg.standardPriceNgn ?? 5000));
     setPremiumPriceNgn(String(cfg.premiumPriceNgn ?? 10000));
+    setPremiumProPriceNgn(String(cfg.premiumProPriceNgn ?? 15000));
     setSubDays(String(cfg.subscriptionDays));
     setTrialDays(String(cfg.trialDays));
     setBonusCoins(String(cfg.referralBonusCoins));
     setThresholdCoins(String(cfg.coinRedemptionThreshold));
     setMinPayoutPoints(String(cfg.minPayoutPoints ?? 2000));
-    setMaxStaffSeats(String(cfg.maxStaffSeats ?? 5));
+    setMaxStaffSeats(String(cfg.maxStaffSeats ?? 3));
+    setPremiumProMaxStaffSeats(String(cfg.premiumProMaxStaffSeats ?? 9));
     setDefaultRefCode(cfg.defaultAdminReferralCode);
     setSupportWhatsApp(cfg.supportWhatsAppNumber ?? '+2348031234567');
+    setPlanFeatures({
+      basic: [...resolvePlanFeatures('basic', cfg)],
+      standard: [...resolvePlanFeatures('standard', cfg)],
+      premium: [...resolvePlanFeatures('premium', cfg)],
+      premium_pro: [...resolvePlanFeatures('premium_pro', cfg)],
+    });
   }, [configQuery.data]);
 
   const saveConfigMutation = useMutation({
@@ -67,12 +89,14 @@ export function AdminSettingsPage() {
       const parsedBasic = Math.max(100, Number(basicPriceNgn) || 3000);
       const parsedStandard = Math.max(100, Number(standardPriceNgn) || 5000);
       const parsedPremium = Math.max(100, Number(premiumPriceNgn) || 10000);
+      const parsedPremiumPro = Math.max(100, Number(premiumProPriceNgn) || 15000);
       const parsedSubDays = Math.max(1, Number(subDays) || 365);
       const parsedTrialDays = Math.max(1, Number(trialDays) || 14);
       const parsedBonus = Math.max(0, Number(bonusCoins) || 500);
       const parsedThreshold = Math.max(100, Number(thresholdCoins) || 3000);
       const parsedMinPayout = Math.max(100, Number(minPayoutPoints) || 2000);
-      const parsedMaxStaff = Math.max(1, Number(maxStaffSeats) || 5);
+      const parsedMaxStaff = Math.max(1, Number(maxStaffSeats) || 3);
+      const parsedPremiumProMaxStaff = Math.max(1, Number(premiumProMaxStaffSeats) || 9);
       const cleanedCode = defaultRefCode.trim().toUpperCase() || 'DIOKS-ADMIN';
       const cleanedSupportWhatsapp = supportWhatsApp.trim() || '+2348031234567';
 
@@ -81,12 +105,14 @@ export function AdminSettingsPage() {
         basicPriceNgn: parsedBasic,
         standardPriceNgn: parsedStandard,
         premiumPriceNgn: parsedPremium,
+        premiumProPriceNgn: parsedPremiumPro,
         subscriptionDays: parsedSubDays,
         trialDays: parsedTrialDays,
         referralBonusCoins: parsedBonus,
         coinRedemptionThreshold: parsedThreshold,
         minPayoutPoints: parsedMinPayout,
         maxStaffSeats: parsedMaxStaff,
+        premiumProMaxStaffSeats: parsedPremiumProMaxStaff,
         defaultAdminReferralCode: cleanedCode,
         supportWhatsAppNumber: cleanedSupportWhatsapp,
       });
@@ -125,6 +151,27 @@ export function AdminSettingsPage() {
     },
     onError: () => toast.show({ message: 'Could not update template', tone: 'danger' }),
   });
+
+  const savePlanFeaturesMutation = useMutation({
+    mutationFn: (nextPlanFeatures: Record<PlanKey, FeatureKey[]>) =>
+      repo.admin.saveConfig({ planFeatures: nextPlanFeatures }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: adminKeys.config() });
+      void queryClient.invalidateQueries({ queryKey: systemKeys.config() });
+      toast.show({ message: 'Plan features & permissions updated', tone: 'success' });
+    },
+    onError: () => toast.show({ message: 'Could not save plan permissions', tone: 'danger' }),
+  });
+
+  function toggleFeatureForPlan(plan: PlanKey, feature: FeatureKey) {
+    setPlanFeatures((prev) => {
+      const current = prev[plan] ?? [];
+      const nextList = current.includes(feature)
+        ? current.filter((item) => item !== feature)
+        : [...current, feature];
+      return { ...prev, [plan]: nextList };
+    });
+  }
 
   const templates = templatesQuery.data ?? [];
 
@@ -169,6 +216,12 @@ export function AdminSettingsPage() {
               keyboardType="numeric"
             />
             <TextField
+              label="Premium Pro Annual Price (₦)"
+              value={premiumProPriceNgn}
+              onChangeText={setPremiumProPriceNgn}
+              keyboardType="numeric"
+            />
+            <TextField
               label="Plan Duration (Days)"
               value={subDays}
               onChangeText={setSubDays}
@@ -205,6 +258,12 @@ export function AdminSettingsPage() {
               keyboardType="numeric"
             />
             <TextField
+              label="Premium Pro Max Staff Seats"
+              value={premiumProMaxStaffSeats}
+              onChangeText={setPremiumProMaxStaffSeats}
+              keyboardType="numeric"
+            />
+            <TextField
               label="Default Admin Referral Code"
               value={defaultRefCode}
               onChangeText={(v) => setDefaultRefCode(v.toUpperCase())}
@@ -229,6 +288,101 @@ export function AdminSettingsPage() {
           </div>
         </Card>
       )}
+
+      {/* Dynamic Plan Features Matrix */}
+      {configQuery.data ? (
+        <Card style={{ gap: spacing.md }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            <AppText variant="h3">Dynamic Plan Features &amp; Permissions</AppText>
+            <AppText variant="caption" color={colors.inkMuted}>
+              Choose which features are included in Basic, Standard, Premium, and Premium Pro. Changes apply immediately to all studios.
+            </AppText>
+          </div>
+
+          <div style={{ overflowX: 'auto', width: '100%' }}>
+            <table
+              style={{
+                width: '100%',
+                minWidth: 580,
+                borderCollapse: 'collapse',
+              }}
+            >
+              <thead>
+                <tr style={{ borderBottom: `1px solid ${colors.border}` }}>
+                  <th style={{ textAlign: 'left', padding: `${spacing.xs}px ${spacing.sm}px ${spacing.xs}px 0` }}>
+                    <AppText variant="caption" weight="bold" color={colors.inkMuted}>
+                      Feature
+                    </AppText>
+                  </th>
+                  {PLAN_COLUMNS.map((plan) => (
+                    <th key={plan} style={{ textAlign: 'center', padding: `${spacing.xs}px ${spacing.xs}px` }}>
+                      <AppText variant="caption" weight="bold" color={colors.primaryDeep}>
+                        {PLAN_NAMES[plan]}
+                      </AppText>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {CONFIGURABLE_FEATURES.map((feat) => (
+                  <tr key={feat.key} style={{ borderBottom: `1px solid ${colors.hairline}` }}>
+                    <td style={{ padding: `${spacing.sm}px ${spacing.sm}px ${spacing.sm}px 0` }}>
+                      <AppText variant="caption" weight="semiBold" color={colors.ink}>
+                        {feat.label}
+                      </AppText>
+                      <AppText variant="caption" color={colors.inkMuted}>
+                        {feat.description}
+                      </AppText>
+                    </td>
+                    {PLAN_COLUMNS.map((plan) => {
+                      const enabled = (planFeatures[plan] ?? []).includes(feat.key);
+                      return (
+                        <td key={plan} style={{ textAlign: 'center', padding: spacing.xs }}>
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-checked={enabled}
+                            aria-label={`${feat.label} on ${PLAN_NAMES[plan]}`}
+                            onClick={() => toggleFeatureForPlan(plan, feat.key)}
+                            style={{
+                              width: 36,
+                              height: 36,
+                              borderRadius: radius.sm,
+                              border: `1.5px solid ${enabled ? colors.primary : colors.borderStrong}`,
+                              backgroundColor: enabled ? colors.primary : colors.surface,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {enabled ? <CheckIcon size={16} color={colors.white} /> : null}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }}>
+            <Button
+              label="Reset to Defaults"
+              variant="secondary"
+              fullWidth={false}
+              onPress={() => setPlanFeatures(defaultPlanFeaturesMap())}
+            />
+            <Button
+              label="Save Plan Permissions"
+              fullWidth={false}
+              loading={savePlanFeaturesMutation.isPending}
+              onPress={() => savePlanFeaturesMutation.mutate(planFeatures)}
+            />
+          </div>
+        </Card>
+      ) : null}
 
       {/* Optional / Future Pro Modules */}
       {configQuery.data ? (

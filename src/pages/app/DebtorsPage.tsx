@@ -25,10 +25,11 @@ import {
   type CustomerReceivableGroup,
   type ProjectReceivable,
 } from '@/features/finance/summary';
-import { featureAllowed } from '@/features/plans/entitlements';
+import { featureAllowed, staffRoleCanAccessFeature } from '@/features/plans/entitlements';
 import { useProjects } from '@/features/projects/queries';
 import { useBusiness } from '@/features/settings/queries';
 import { usePlanKey, useReadOnly } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import { formatNaira } from '@/lib/date';
 import { goBack, openExternalUrl } from '@/lib/navigation';
 import { whatsappUrl } from '@/lib/phone';
@@ -41,6 +42,7 @@ export function DebtorsPage() {
   const toast = useToast();
   const { session } = useAuth();
   const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
   const readOnly = useReadOnly();
   const staffRole = session?.staffRole;
 
@@ -95,18 +97,18 @@ export function DebtorsPage() {
     openExternalUrl(url);
   }
 
-  if (staffRole === 'tailor') {
+  if (!staffRoleCanAccessFeature('debtors', staffRole)) {
     return (
       <UpgradePromptCard
         roleRestricted
         title="Debtors overview is restricted"
-        description="Your Tailor staff role focuses on measurements, assigned jobs, and due dates. Contact the studio owner for customer balances."
+        description="Your staff role focuses on measurements, production, and due dates. Contact the studio owner for customer balances."
         backTo="/home"
       />
     );
   }
 
-  if (!featureAllowed('debtors', planKey, staffRole)) {
+  if (!featureAllowed('debtors', planKey, staffRole, sysConfig.data)) {
     return (
       <UpgradePromptCard
         requiredPlan="standard"

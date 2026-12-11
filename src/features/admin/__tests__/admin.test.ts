@@ -63,18 +63,21 @@ describe('Admin Portal Repository Operations', () => {
     expect(initialConfig.basicPriceNgn).toBe(3000);
     expect(initialConfig.standardPriceNgn).toBe(5000);
     expect(initialConfig.premiumPriceNgn).toBe(10000);
+    expect(initialConfig.premiumProPriceNgn).toBe(15000);
     expect(initialConfig.subscriptionDays).toBe(365);
     expect(initialConfig.trialDays).toBe(14);
     expect(initialConfig.referralBonusCoins).toBe(500);
     expect(initialConfig.coinRedemptionThreshold).toBe(3000);
     expect(initialConfig.minPayoutPoints).toBe(2000);
-    expect(initialConfig.maxStaffSeats).toBe(5);
+    expect(initialConfig.maxStaffSeats).toBe(3);
+    expect(initialConfig.premiumProMaxStaffSeats).toBe(9);
     expect(initialConfig.styleCatalogEnabled).toBe(false);
 
     const saved = await mockRepository.admin.saveConfig({
       basicPriceNgn: 3500,
       standardPriceNgn: 6000,
       premiumPriceNgn: 12000,
+      premiumProPriceNgn: 18000,
       subscriptionDays: 365,
       referralBonusCoins: 600,
       coinRedemptionThreshold: 3500,
@@ -86,11 +89,13 @@ describe('Admin Portal Repository Operations', () => {
     expect(saved.subscriptionPriceNgn).toBe(3500);
     expect(saved.standardPriceNgn).toBe(6000);
     expect(saved.premiumPriceNgn).toBe(12000);
+    expect(saved.premiumProPriceNgn).toBe(18000);
     expect(saved.defaultAdminReferralCode).toBe('DIOKS-BOSS');
     expect(saved.styleCatalogEnabled).toBe(true);
 
     const publicConfig = await mockRepository.system.getConfig();
     expect(publicConfig.basicPriceNgn).toBe(3500);
+    expect(publicConfig.premiumProPriceNgn).toBe(18000);
     expect(publicConfig.subscriptionDays).toBe(365);
     expect(publicConfig.referralBonusCoins).toBe(600);
     expect(publicConfig.coinRedemptionThreshold).toBe(3500);

@@ -31,7 +31,7 @@ const REASSURANCE = [
   'Renewing restores editing immediately — no re-import, no re-entry.',
 ] as const;
 
-const TIER_ORDER: PlanKey[] = ['basic', 'standard', 'premium'];
+const TIER_ORDER: PlanKey[] = ['basic', 'standard', 'premium', 'premium_pro'];
 
 export function PaywallPage() {
   const navigate = useNavigate();

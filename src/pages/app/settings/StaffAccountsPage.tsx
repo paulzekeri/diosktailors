@@ -14,7 +14,13 @@ import { UpgradePromptCard } from '@/components/ui/UpgradePromptCard';
 import { repositoryErrorCopy, toRepositoryError, type StaffMember, type StaffRole } from '@/data';
 import { useAuth } from '@/features/auth/AuthProvider';
 import { validateEmail, validatePassword } from '@/features/auth/validation';
-import { STAFF_ROLE_META, staffRoleCanAccessSettingsArea } from '@/features/plans/entitlements';
+import {
+  PLAN_NAMES,
+  STAFF_ROLE_META,
+  maxStaffSeatsForPlan,
+  planSupportsStaff,
+  staffRoleCanAccessSettingsArea,
+} from '@/features/plans/entitlements';
 import {
   useCreateStaffMember,
   useRemoveStaffMember,
@@ -27,7 +33,7 @@ import { useSystemConfig } from '@/features/system/queries';
 import { goBack } from '@/lib/navigation';
 import { colors, fontFamily, layout, radius, spacing } from '@/theme';
 
-const ROLE_OPTIONS: StaffRole[] = ['tailor', 'secretary', 'owner'];
+const ROLE_OPTIONS: StaffRole[] = ['tailor', 'supervisor', 'secretary', 'owner'];
 
 export function StaffAccountsPage() {
   const navigate = useNavigate();
@@ -38,9 +44,9 @@ export function StaffAccountsPage() {
   const sysConfig = useSystemConfig();
 
   const canManageStaff = staffRoleCanAccessSettingsArea('staff', session?.staffRole);
-  const isPremium = planKey === 'premium';
+  const supportsStaff = planSupportsStaff(planKey, sysConfig.data);
 
-  const staffQuery = useStaffMembers(canManageStaff && isPremium);
+  const staffQuery = useStaffMembers(canManageStaff && supportsStaff);
   const createStaff = useCreateStaffMember();
   const updateRole = useUpdateStaffRole();
   const toggleActive = useToggleStaffActive();
@@ -66,12 +72,12 @@ export function StaffAccountsPage() {
     );
   }
 
-  if (!isPremium) {
+  if (!supportsStaff) {
     return (
       <UpgradePromptCard
         requiredPlan="premium"
-        title="Team accounts unlock on Premium"
-        description="Add up to 5 staff accounts (Tailor, Secretary, or Co-Owner) and assign jobs inside DIOKS so everyone sees only what they need."
+        title="Team accounts unlock on Premium & Premium Pro"
+        description="Add up to 3 staff accounts on Premium (Secretary, Operations Manager / Supervisor, or Tailor) or up to 9 staff accounts on Premium Pro so everyone sees only what they need."
         extraNote="On Basic and Standard, you can still share any job's measurements on WhatsApp directly with external tailors."
         backTo="/settings"
         backLabel="← Settings"
@@ -80,7 +86,7 @@ export function StaffAccountsPage() {
   }
 
   const staff = staffQuery.data ?? [];
-  const maxSeats = sysConfig.data?.maxStaffSeats ?? 5;
+  const maxSeats = maxStaffSeatsForPlan(planKey, sysConfig.data);
   const activeSeats = staff.filter((s) => s.active).length;
 
   function handleAddStaff() {
@@ -164,7 +170,7 @@ export function StaffAccountsPage() {
       <Card tone="brand" style={{ gap: spacing.xs }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <AppText variant="label" weight="semiBold">
-            Premium team seats
+            {PLAN_NAMES[planKey]} team seats
           </AppText>
           <AppText variant="label" weight="bold" tabular color={colors.primary}>
             {activeSeats} / {maxSeats} active
@@ -174,8 +180,16 @@ export function StaffAccountsPage() {
           {STAFF_ROLE_META.tailor.badge}: {STAFF_ROLE_META.tailor.summary}
         </AppText>
         <AppText variant="caption" color={colors.inkMuted}>
+          {STAFF_ROLE_META.supervisor.badge}: {STAFF_ROLE_META.supervisor.summary}
+        </AppText>
+        <AppText variant="caption" color={colors.inkMuted}>
           {STAFF_ROLE_META.secretary.badge}: {STAFF_ROLE_META.secretary.summary}
         </AppText>
+        {planKey === 'premium' && activeSeats >= maxSeats ? (
+          <AppText variant="caption" weight="semiBold" color={colors.primaryDeep}>
+            Need more than {maxSeats} seats? Upgrade to Premium Pro (₦15,000/yr) for up to 9 team users.
+          </AppText>
+        ) : null}
       </Card>
 
       {/* Add staff member form */}

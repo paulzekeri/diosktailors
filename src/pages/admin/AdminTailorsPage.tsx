@@ -206,6 +206,7 @@ export function AdminTailorsPage() {
               { id: 'basic', label: 'Basic' },
               { id: 'standard', label: 'Standard' },
               { id: 'premium', label: 'Premium' },
+              { id: 'premium_pro', label: 'Premium Pro' },
             ] as const
           ).map((tab) => {
             const active = tierFilter === tab.id;
@@ -446,6 +447,7 @@ export function AdminTailorsPage() {
                       <option value="basic">Basic Plan</option>
                       <option value="standard">Standard Plan</option>
                       <option value="premium">Premium Plan</option>
+                      <option value="premium_pro">Premium Pro Plan</option>
                     </select>
                     <Button
                       label={`Activate +${subscriptionDays}d`}
