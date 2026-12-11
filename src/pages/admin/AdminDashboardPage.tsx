@@ -9,6 +9,7 @@ import { useToast } from '@/components/ui/Toast';
 import { repo } from '@/data';
 import { adminKeys, categoryKeys } from '@/data/queryKeys';
 import { useAuth } from '@/features/auth/AuthProvider';
+import { referralBonusForPlan } from '@/features/plans/entitlements';
 import { copyText } from '@/lib/clipboard';
 import { formatNaira } from '@/lib/date';
 import { colors, radius, spacing } from '@/theme';
@@ -211,8 +212,11 @@ export function AdminDashboardPage() {
                 {formatNaira(cfg.basicPriceNgn ?? 3000)} · Standard{' '}
                 {formatNaira(cfg.standardPriceNgn ?? 5000)} · Premium{' '}
                 {formatNaira(cfg.premiumPriceNgn ?? 10000)} · Premium Pro{' '}
-                {formatNaira(cfg.premiumProPriceNgn ?? 15000)} / {cfg.subscriptionDays} days ·{' '}
-                {cfg.referralBonusCoins} DOIK POINT per referral.
+                {formatNaira(cfg.premiumProPriceNgn ?? 15000)} / {cfg.subscriptionDays} days · Referrals: Basic{' '}
+                {referralBonusForPlan('basic', cfg).toLocaleString()} · Standard{' '}
+                {referralBonusForPlan('standard', cfg).toLocaleString()} · Premium{' '}
+                {referralBonusForPlan('premium', cfg).toLocaleString()} · Premium Pro{' '}
+                {referralBonusForPlan('premium_pro', cfg).toLocaleString()} DOIK POINT.
               </AppText>
             </div>
             <Button

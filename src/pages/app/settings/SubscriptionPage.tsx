@@ -21,6 +21,7 @@ import {
   PLAN_TAGLINES,
   maxStaffSeatsForPlan,
   planPriceNgn,
+  referralBonusForPlan,
   resolvePlanFeatures,
   resolvePlanKey,
   staffRoleCanAccessSettingsArea,
@@ -103,7 +104,10 @@ export function SubscriptionPage() {
   }
 
   const subscriptionDays = systemConfig.data?.subscriptionDays ?? 365;
-  const referralBonusPerSubscriber = systemConfig.data?.referralBonusCoins ?? 500;
+  const basicBonus = referralBonusForPlan('basic', systemConfig.data);
+  const standardBonus = referralBonusForPlan('standard', systemConfig.data);
+  const premiumBonus = referralBonusForPlan('premium', systemConfig.data);
+  const premiumProBonus = referralBonusForPlan('premium_pro', systemConfig.data);
   const selectedPriceNgn = planPriceNgn(selectedPlan, systemConfig.data);
   const coinRenewalThreshold =
     selectedPlan === 'basic'
@@ -117,7 +121,7 @@ export function SubscriptionPage() {
 
   const joined = referrals.data ?? [];
   const subscribedFriends = joined.filter((r) => r.status === 'subscribed').length;
-  const doikPoints = business.data?.doikCoins ?? subscribedFriends * referralBonusPerSubscriber;
+  const doikPoints = business.data?.doikCoins ?? subscribedFriends * basicBonus;
   const pointsNeeded = Math.max(0, coinRenewalThreshold - doikPoints);
 
   const detail = !sub
@@ -495,8 +499,10 @@ export function SubscriptionPage() {
             </div>
 
             <AppText variant="caption" color={colors.inkMuted}>
-              Earn {referralBonusPerSubscriber} DOIK POINT per subscribed referral, top up extra points via Paystack or
-              bank transfer, or withdraw excess points to any Nigerian bank account (1 DOIK POINT = ₦1).
+              Earn {basicBonus.toLocaleString()} (Basic), {standardBonus.toLocaleString()} (Standard),{' '}
+              {premiumBonus.toLocaleString()} (Premium), or {premiumProBonus.toLocaleString()} (Premium Pro) DOIK POINT
+              per subscribed referral, top up extra points via Paystack or bank transfer, or withdraw excess points to
+              any Nigerian bank account (1 DOIK POINT = ₦1).
             </AppText>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>

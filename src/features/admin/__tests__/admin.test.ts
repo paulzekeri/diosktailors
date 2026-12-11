@@ -67,6 +67,10 @@ describe('Admin Portal Repository Operations', () => {
     expect(initialConfig.subscriptionDays).toBe(365);
     expect(initialConfig.trialDays).toBe(14);
     expect(initialConfig.referralBonusCoins).toBe(500);
+    expect(initialConfig.basicReferralBonusCoins).toBe(500);
+    expect(initialConfig.standardReferralBonusCoins).toBe(1000);
+    expect(initialConfig.premiumReferralBonusCoins).toBe(2000);
+    expect(initialConfig.premiumProReferralBonusCoins).toBe(2500);
     expect(initialConfig.coinRedemptionThreshold).toBe(3000);
     expect(initialConfig.minPayoutPoints).toBe(2000);
     expect(initialConfig.maxStaffSeats).toBe(3);
@@ -80,6 +84,9 @@ describe('Admin Portal Repository Operations', () => {
       premiumProPriceNgn: 18000,
       subscriptionDays: 365,
       referralBonusCoins: 600,
+      standardReferralBonusCoins: 1200,
+      premiumReferralBonusCoins: 2200,
+      premiumProReferralBonusCoins: 2800,
       coinRedemptionThreshold: 3500,
       defaultAdminReferralCode: 'DIOKS-BOSS',
       styleCatalogEnabled: true,
@@ -98,6 +105,10 @@ describe('Admin Portal Repository Operations', () => {
     expect(publicConfig.premiumProPriceNgn).toBe(18000);
     expect(publicConfig.subscriptionDays).toBe(365);
     expect(publicConfig.referralBonusCoins).toBe(600);
+    expect(publicConfig.basicReferralBonusCoins).toBe(600);
+    expect(publicConfig.standardReferralBonusCoins).toBe(1200);
+    expect(publicConfig.premiumReferralBonusCoins).toBe(2200);
+    expect(publicConfig.premiumProReferralBonusCoins).toBe(2800);
     expect(publicConfig.coinRedemptionThreshold).toBe(3500);
     expect(publicConfig.styleCatalogEnabled).toBe(true);
   });

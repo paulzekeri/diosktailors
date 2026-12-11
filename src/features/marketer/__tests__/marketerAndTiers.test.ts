@@ -315,4 +315,89 @@ describe('Marketers, Payouts, Referral Uniqueness, Tiers & Privacy Briefs', () =
     const adminSession = await mockRepository.auth.signIn({ email: 'admin@dioks.app', password: 'admin123' });
     expect(adminSession.isAdmin).toBe(true);
   }, 15_000);
+
+  it('credits tiered DOIK POINT per plan (Basic 500, Standard 1000, Premium 2000, Premium Pro 2500) and honors admin overrides', async () => {
+    // 1. Register a marketer who will refer 4 studios across all 4 plans
+    await mockRepository.auth.signUp({
+      fullName: 'Tunde Marketer',
+      email: 'tunde.mkt@example.com',
+      password: 'Password123',
+      role: 'marketer',
+      phoneNumber: '+2348010000001',
+      country: 'Nigeria',
+      state: 'Lagos',
+      town: 'Ikeja',
+      acceptedTerms: true,
+    });
+    const mkt = await mockRepository.marketer.getProfile();
+    const code = mkt.referralCode;
+
+    const plans = [
+      { plan: 'basic' as const, expected: 500 },
+      { plan: 'standard' as const, expected: 1000 },
+      { plan: 'premium' as const, expected: 2000 },
+      { plan: 'premium_pro' as const, expected: 2500 },
+    ];
+
+    let expectedTotal = 0;
+    for (let i = 0; i < plans.length; i += 1) {
+      const item = plans[i]!;
+      await mockRepository.auth.signUp({
+        fullName: `Tailor ${item.plan}`,
+        email: `tier_ref_${i}@example.com`,
+        password: 'Password123',
+        role: 'tailor',
+        referralCode: code,
+        acceptedTerms: true,
+      });
+      await mockRepository.business.create({
+        businessName: `Studio ${item.plan}`,
+        whatsappNumber: '+2348031110000',
+        socialMedia: {},
+        preferredUnit: 'inches',
+        referrerCode: code,
+      });
+      await mockRepository.subscription.renew({ useDoikCoins: false, planKey: item.plan });
+      expectedTotal += item.expected;
+    }
+
+    await mockRepository.auth.signIn({ email: 'tunde.mkt@example.com', password: 'Password123' });
+    const updatedMkt = await mockRepository.marketer.getProfile();
+    expect(updatedMkt.doikPoints).toBe(expectedTotal); // 500 + 1000 + 2000 + 2500 = 6000
+
+    const mktRefs = await mockRepository.marketer.listReferrals();
+    expect(mktRefs.find((r) => r.inviteeBusinessName === 'Studio basic')?.pointsAwarded).toBe(500);
+    expect(mktRefs.find((r) => r.inviteeBusinessName === 'Studio standard')?.pointsAwarded).toBe(1000);
+    expect(mktRefs.find((r) => r.inviteeBusinessName === 'Studio premium')?.pointsAwarded).toBe(2000);
+    expect(mktRefs.find((r) => r.inviteeBusinessName === 'Studio premium_pro')?.pointsAwarded).toBe(2500);
+
+    // 2. Admin overrides Premium Pro referral bonus to 3,000 DOIK POINT and Tailor refers a friend
+    await mockRepository.auth.signIn({ email: 'admin@dioks.app', password: 'admin123' });
+    await mockRepository.admin.saveConfig({ premiumProReferralBonusCoins: 3000 });
+
+    await mockRepository.auth.signIn({ email: DEMO_ACCOUNTS[0].email, password: DEMO_PASSWORD });
+    const adaezeBefore = await mockRepository.business.get();
+    const adaezeStartCoins = adaezeBefore.doikCoins ?? 0;
+
+    await mockRepository.auth.signUp({
+      fullName: 'Pro Invitee',
+      email: 'pro_invitee@example.com',
+      password: 'Password123',
+      role: 'tailor',
+      referralCode: adaezeBefore.referralCode,
+      acceptedTerms: true,
+    });
+    await mockRepository.business.create({
+      businessName: 'Pro Invitee Studio',
+      whatsappNumber: '+2348090001111',
+      socialMedia: {},
+      preferredUnit: 'inches',
+      referrerCode: adaezeBefore.referralCode,
+    });
+    await mockRepository.subscription.renew({ useDoikCoins: false, planKey: 'premium_pro' });
+
+    await mockRepository.auth.signIn({ email: DEMO_ACCOUNTS[0].email, password: DEMO_PASSWORD });
+    const adaezeAfter = await mockRepository.business.get();
+    expect(adaezeAfter.doikCoins).toBe(adaezeStartCoins + 3000);
+  }, 15_000);
 });

@@ -11,7 +11,13 @@ import { useToast } from '@/components/ui/Toast';
 import { CheckIcon, CloseIcon } from '@/components/ui/icons';
 import { repo, repositoryErrorCopy, toRepositoryError, type PlanKey } from '@/data';
 import { systemKeys } from '@/data/queryKeys';
-import { PLAN_NAMES, PLAN_TAGLINES, planPriceNgn, resolvePlanKey } from '@/features/plans/entitlements';
+import {
+  PLAN_NAMES,
+  PLAN_TAGLINES,
+  planPriceNgn,
+  referralBonusForPlan,
+  resolvePlanKey,
+} from '@/features/plans/entitlements';
 import { useBusiness, useReferrals } from '@/features/settings/queries';
 import { READ_ONLY_COPY } from '@/features/subscription/copy';
 import { useRenewSubscription, useSubscription } from '@/features/subscription/queries';
@@ -53,7 +59,7 @@ export function PaywallPage() {
     if (sub) setSelectedPlan(resolvePlanKey(sub));
   }, [sub]);
 
-  const referralBonusPerSubscriber = systemConfig.data?.referralBonusCoins ?? 500;
+  const referralBonusPerSubscriber = referralBonusForPlan('basic', systemConfig.data);
   const planPrice = planPriceNgn(selectedPlan, systemConfig.data);
   const coinRenewalThreshold =
     selectedPlan === 'basic'

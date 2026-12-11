@@ -62,8 +62,9 @@ export function ReferralOnboardingPage() {
       <Card style={{ backgroundColor: colors.surfaceMuted, gap: spacing.xxs, borderRadius: radius.md }}>
         <AppText variant="label">How invites work</AppText>
         <AppText variant="caption" color={colors.inkMuted}>
-          When you subscribe to an annual plan (from ₦3,000/year), the tailor or marketer who invited you
-          receives 500 DOIK POINT. You will also get your own invite code to earn 500 DOIK POINT per paying tailor.
+          When you subscribe to an annual plan (from ₦3,000/year), the tailor or marketer who invited you receives
+          500 to 2,500 DOIK POINT depending on your plan (Basic 500 · Standard 1,000 · Premium 2,000 · Premium Pro
+          2,500). You will also get your own invite code to earn DOIK POINT per paying tailor.
         </AppText>
       </Card>
 

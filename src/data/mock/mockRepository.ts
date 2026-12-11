@@ -10,6 +10,7 @@ import {
   maxStaffSeatsForPlan,
   planPriceNgn,
   planSupportsStaff,
+  referralBonusForPlan,
   resolvePlanKey,
 } from '@/features/plans/entitlements';
 import { RepositoryError, type ProjectFilter, type Repository } from '../repository';
@@ -223,6 +224,10 @@ function adminConfigFor(database: MockDatabase): AdminConfig {
       subscriptionDays: 365,
       trialDays: 14,
       referralBonusCoins: 500,
+      basicReferralBonusCoins: 500,
+      standardReferralBonusCoins: 1000,
+      premiumReferralBonusCoins: 2000,
+      premiumProReferralBonusCoins: 2500,
       coinRedemptionThreshold: 3000,
       minPayoutPoints: 2000,
       maxStaffSeats: 3,
@@ -240,6 +245,10 @@ function adminConfigFor(database: MockDatabase): AdminConfig {
     if (cfg.standardPriceNgn === undefined) cfg.standardPriceNgn = 5000;
     if (cfg.premiumPriceNgn === undefined) cfg.premiumPriceNgn = 10000;
     if (cfg.premiumProPriceNgn === undefined) cfg.premiumProPriceNgn = 15000;
+    if (cfg.basicReferralBonusCoins === undefined) cfg.basicReferralBonusCoins = cfg.referralBonusCoins ?? 500;
+    if (cfg.standardReferralBonusCoins === undefined) cfg.standardReferralBonusCoins = 1000;
+    if (cfg.premiumReferralBonusCoins === undefined) cfg.premiumReferralBonusCoins = 2000;
+    if (cfg.premiumProReferralBonusCoins === undefined) cfg.premiumProReferralBonusCoins = 2500;
     if (cfg.minPayoutPoints === undefined) cfg.minPayoutPoints = 2000;
     if (cfg.maxStaffSeats === undefined) cfg.maxStaffSeats = 3;
     if (cfg.premiumProMaxStaffSeats === undefined) cfg.premiumProMaxStaffSeats = 9;
@@ -257,7 +266,7 @@ function promoSlidesFor(database: MockDatabase): PromoSlide[] {
         badge: 'DOIK POINT REWARDS',
         title: 'Refer Tailors & Earn Free Renewals',
         subtitle:
-          'Earn 500 DOIK POINT for every tailor who subscribes with your code. Reach 3,000 DOIK POINT to renew your Basic annual plan 100% free!',
+          'Earn 500 to 2,500 DOIK POINT per tailor who subscribes (Basic 500 · Standard 1,000 · Premium 2,000 · Premium Pro 2,500). Redeem points for free renewals or bank payouts!',
         emoji: '🪙',
         gradient: 'linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%)',
         active: true,
@@ -542,7 +551,11 @@ function generateReferralCode(database: MockDatabase): string {
   return `DIOKS-${Date.now().toString(36).toUpperCase()}`;
 }
 
-function creditReferrerIfTrial(database: MockDatabase, businessId: string): void {
+function creditReferrerIfTrial(
+  database: MockDatabase,
+  businessId: string,
+  subscribedPlan?: PlanKey,
+): void {
   const config = adminConfigFor(database);
   const business = database.businesses.find((b) => b.id === businessId);
   const referral = database.referrals.find(
@@ -553,8 +566,13 @@ function creditReferrerIfTrial(database: MockDatabase, businessId: string): void
   );
   if (!referral) return;
 
+  const sub = database.subscriptions.find((s) => s.businessId === businessId);
+  const resolvedPlan = subscribedPlan ?? resolvePlanKey(sub);
+  const bonus = referralBonusForPlan(resolvedPlan, config);
+
   referral.status = 'subscribed';
-  const bonus = config.referralBonusCoins ?? 500;
+  referral.subscribedPlan = resolvedPlan;
+  referral.pointsAwarded = bonus;
 
   if (referral.referrerMarketerId) {
     const mIdx = (database.marketers ?? []).findIndex((m) => m.id === referral.referrerMarketerId);
@@ -574,7 +592,8 @@ function creditReferrerIfTrial(database: MockDatabase, businessId: string): void
     const subscribedCount = database.referrals.filter(
       (r) => r.referrerBusinessId === refBiz.id && r.status === 'subscribed',
     ).length;
-    const baseline = refBiz.doikCoins ?? (subscribedCount - 1) * bonus;
+    const legacyFallbackPerReferral = config.basicReferralBonusCoins ?? config.referralBonusCoins ?? 500;
+    const baseline = refBiz.doikCoins ?? Math.max(0, subscribedCount - 1) * legacyFallbackPerReferral;
     database.businesses[rIdx] = {
       ...refBiz,
       doikCoins: Math.max(0, baseline) + bonus,
@@ -1630,7 +1649,7 @@ export const mockRepository: Repository = {
       if (index >= 0) database.subscriptions[index] = renewed;
       else database.subscriptions.push(renewed);
 
-      creditReferrerIfTrial(database, businessId);
+      creditReferrerIfTrial(database, businessId, targetPlan);
 
       await persistDb();
       return renewed;
@@ -2638,7 +2657,7 @@ export const mockRepository: Repository = {
       else database.subscriptions.push(updated);
 
       if (nextStatus === 'active') {
-        creditReferrerIfTrial(database, businessId);
+        creditReferrerIfTrial(database, businessId, nextPlanKey);
       }
 
       await persistDb();
@@ -2789,11 +2808,18 @@ export const mockRepository: Repository = {
       const database = requireDb();
       const current = adminConfigFor(database);
       const basicPriceNgn = patch.basicPriceNgn ?? patch.subscriptionPriceNgn ?? current.basicPriceNgn;
+      const basicReferralBonusCoins =
+        patch.basicReferralBonusCoins ??
+        patch.referralBonusCoins ??
+        current.basicReferralBonusCoins ??
+        current.referralBonusCoins;
       const updated: AdminConfig = {
         ...current,
         ...patch,
         basicPriceNgn,
         subscriptionPriceNgn: patch.subscriptionPriceNgn ?? basicPriceNgn,
+        basicReferralBonusCoins,
+        referralBonusCoins: patch.referralBonusCoins ?? basicReferralBonusCoins,
         updatedAt: nowISO(),
       };
       database.adminConfig = updated;

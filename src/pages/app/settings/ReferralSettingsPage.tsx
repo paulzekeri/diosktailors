@@ -14,6 +14,7 @@ import { useToast } from '@/components/ui/Toast';
 import { MessageCircleIcon, PlusIcon, SparklesIcon, WalletIcon } from '@/components/ui/icons';
 import { repo, toRepositoryError } from '@/data';
 import { businessKeys, systemKeys } from '@/data/queryKeys';
+import { PLAN_NAMES, referralBonusForPlan } from '@/features/plans/entitlements';
 import { useBusiness, useReferrals } from '@/features/settings/queries';
 import { copyText } from '@/lib/clipboard';
 import { formatLongDate, formatNaira, formatShortDate } from '@/lib/date';
@@ -54,7 +55,10 @@ export function ReferralSettingsPage() {
   const [note, setNote] = useState('');
 
   const planPriceNgn = systemConfig.data?.basicPriceNgn ?? systemConfig.data?.subscriptionPriceNgn ?? 3000;
-  const referralBonusPerSubscriber = systemConfig.data?.referralBonusCoins ?? 500;
+  const basicBonus = referralBonusForPlan('basic', systemConfig.data);
+  const standardBonus = referralBonusForPlan('standard', systemConfig.data);
+  const premiumBonus = referralBonusForPlan('premium', systemConfig.data);
+  const premiumProBonus = referralBonusForPlan('premium_pro', systemConfig.data);
   const coinRenewalThreshold = systemConfig.data?.coinRedemptionThreshold ?? 3000;
   const minPayoutPoints = systemConfig.data?.minPayoutPoints ?? 2000;
 
@@ -62,12 +66,9 @@ export function ReferralSettingsPage() {
   const invite = `Hello! I run my tailoring studio with DIOKS FashionSuite — customer measurements, jobs and delivery reminders in one place. Register with my referral code ${code}:`;
   const joined = referrals.data ?? [];
   const subscribedFriends = joined.filter((r) => r.status === 'subscribed').length;
-  const doikPoints = business.data?.doikCoins ?? subscribedFriends * referralBonusPerSubscriber;
+  const doikPoints = business.data?.doikCoins ?? subscribedFriends * basicBonus;
   const canRenewWithPoints = doikPoints >= coinRenewalThreshold;
   const canWithdrawCash = doikPoints >= minPayoutPoints;
-  const pointsNeeded = Math.max(0, coinRenewalThreshold - doikPoints);
-  const referralsNeeded =
-    referralBonusPerSubscriber > 0 ? Math.ceil(pointsNeeded / referralBonusPerSubscriber) : 0;
 
   const payoutList = payoutsQuery.data ?? [];
 
@@ -122,12 +123,12 @@ export function ReferralSettingsPage() {
   }
 
   async function simulateTestBonus() {
-    const updated = doikPoints + referralBonusPerSubscriber;
+    const updated = doikPoints + basicBonus;
     try {
       await repo.business.save({ doikCoins: updated });
       await client.invalidateQueries({ queryKey: businessKeys.all });
       toast.show({
-        message: `+${referralBonusPerSubscriber} DOIK POINT added (Test subscriber). Total: ${updated.toLocaleString()} DOIK POINT`,
+        message: `+${basicBonus.toLocaleString()} DOIK POINT added (Test subscriber). Total: ${updated.toLocaleString()} DOIK POINT`,
         tone: 'success',
       });
     } catch {
@@ -160,7 +161,9 @@ export function ReferralSettingsPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xxs }}>
         <AppText variant="h1">Refer &amp; earn</AppText>
         <AppText variant="body" color={colors.inkMuted}>
-          Earn {referralBonusPerSubscriber} DOIK POINT (₦{referralBonusPerSubscriber}) every time an invited tailor subscribes.
+          Earn {basicBonus.toLocaleString()} (Basic), {standardBonus.toLocaleString()} (Standard),{' '}
+          {premiumBonus.toLocaleString()} (Premium), or {premiumProBonus.toLocaleString()} (Premium Pro) DOIK POINT
+          when an invited tailor subscribes.
         </AppText>
       </div>
 
@@ -244,7 +247,7 @@ export function ReferralSettingsPage() {
             <AppText variant="caption" color={colors.inkMuted}>
               {canRenewWithPoints
                 ? `You have reached ${doikPoints.toLocaleString()} DOIK POINT! You have two flexible options: subscribe/renew your studio plan for free, or request a cash payout directly to your bank account.`
-                : `Earn ${referralBonusPerSubscriber} DOIK POINT per subscriber. Use points to subscribe free to any plan tier (from ${coinRenewalThreshold.toLocaleString()} pts), or request a cash payout once you reach ${minPayoutPoints.toLocaleString()} points.`}
+                : `Earn ${basicBonus.toLocaleString()}–${premiumProBonus.toLocaleString()} DOIK POINT per subscriber depending on their plan. Use points to subscribe free to any plan tier (from ${coinRenewalThreshold.toLocaleString()} pts), or request a cash payout once you reach ${minPayoutPoints.toLocaleString()} points.`}
             </AppText>
 
             <button
@@ -264,7 +267,7 @@ export function ReferralSettingsPage() {
               }}
             >
               <AppText variant="caption" weight="semiBold" color={colors.primary}>
-                + Simulate +{referralBonusPerSubscriber} DOIK POINT (Test referral subscriber)
+                + Simulate +{basicBonus.toLocaleString()} DOIK POINT (Test referral subscriber)
               </AppText>
             </button>
           </Card>
@@ -514,7 +517,7 @@ export function ReferralSettingsPage() {
                     color={referral.status === 'subscribed' ? colors.success : colors.primary}
                   >
                     {referral.status === 'subscribed'
-                      ? `Subscribed (+${referralBonusPerSubscriber} DOIK POINT)`
+                      ? `${referral.subscribedPlan ? `${PLAN_NAMES[referral.subscribedPlan]} · ` : ''}+${(referral.pointsAwarded ?? basicBonus).toLocaleString()} DOIK POINT`
                       : 'On 14-day trial'}
                   </AppText>
                 </Card>
@@ -530,7 +533,7 @@ export function ReferralSettingsPage() {
             {[
               'Share your unique referral code with another tailor or studio owner.',
               'They enter your code when signing up and start their 14-day free trial.',
-              `When they subscribe (from ${formatNaira(planPriceNgn)}/year), your studio immediately earns ${referralBonusPerSubscriber} DOIK POINT (₦${referralBonusPerSubscriber}).`,
+              `When they subscribe (from ${formatNaira(planPriceNgn)}/year), your studio earns ${basicBonus.toLocaleString()} DOIK POINT for Basic, ${standardBonus.toLocaleString()} for Standard, ${premiumBonus.toLocaleString()} for Premium, or ${premiumProBonus.toLocaleString()} for Premium Pro.`,
               `You can redeem points for a 100% Free Annual Studio Renewal (from ${coinRenewalThreshold.toLocaleString()} pts), OR withdraw cash directly to your bank account once you reach ${minPayoutPoints.toLocaleString()} points!`,
             ].map((step, index) => (
               <div key={step} style={{ display: 'flex', flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' }}>

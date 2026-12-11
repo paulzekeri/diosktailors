@@ -16,9 +16,16 @@ import {
   type FinanceSource,
   type Project,
 } from '@/data';
+import { useAuth } from '@/features/auth/AuthProvider';
+import { PaymentReceiptSheet } from '@/features/finance/PaymentReceiptSheet';
 import { useCreateFinanceEntry, useDeleteFinanceEntry, useUpdateFinanceEntry } from '@/features/finance/queries';
+import { buildPaymentReceipt, type PaymentReceiptData } from '@/features/finance/receipt';
 import { collectReceivables } from '@/features/finance/summary';
 import { validateFinanceForm, type FinanceFormValues } from '@/features/finance/validation';
+import { featureAllowed } from '@/features/plans/entitlements';
+import { useBusiness } from '@/features/settings/queries';
+import { usePlanKey } from '@/features/subscription/queries';
+import { useSystemConfig } from '@/features/system/queries';
 import { formatNaira, todayISO } from '@/lib/date';
 import type { FieldErrors } from '@/lib/forms';
 import { colors, layout, radius, spacing } from '@/theme';
@@ -59,9 +66,14 @@ export function FinanceEntrySheet({
   entries,
 }: Props) {
   const toast = useToast();
+  const { session } = useAuth();
+  const planKey = usePlanKey();
+  const sysConfig = useSystemConfig();
+  const businessQuery = useBusiness();
   const create = useCreateFinanceEntry();
   const update = useUpdateFinanceEntry();
   const remove = useDeleteFinanceEntry();
+  const canSendReceipts = featureAllowed('payment_receipts', planKey, session?.staffRole, sysConfig.data);
 
   const [values, setValues] = useState<FinanceFormValues>({
     type: initialType,
@@ -75,6 +87,7 @@ export function FinanceEntrySheet({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [showExtras, setShowExtras] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceiptData | null>(null);
 
   const receivables = useMemo(
     () => collectReceivables(projects, customers, entries).items,
@@ -95,6 +108,7 @@ export function FinanceEntrySheet({
     if (!visible) return;
     setErrors({});
     setConfirmDelete(false);
+    setActiveReceipt(null);
     if (editing) {
       setValues({
         type: editing.type,
@@ -251,10 +265,57 @@ export function FinanceEntrySheet({
         : 'e.g. Sold 3 yards lining, thread, buttons'
       : 'e.g. Light bill, fuel, generator repair, lining, food, weaving';
 
+  function openReceipt() {
+    if (!editing) return;
+    const linkedProject = editing.projectId ? projects.find((p) => p.id === editing.projectId) : undefined;
+    const custId = editing.customerId ?? linkedProject?.customerId;
+    const linkedCustomer = custId ? customers.find((c) => c.id === custId) : undefined;
+
+    let paymentIndex = 1;
+    let totalPaidAfterThis = editing.amount;
+    if (linkedProject) {
+      const chronological = entries
+        .filter(
+          (item) =>
+            item.type === 'income' &&
+            item.source === 'job_payment' &&
+            item.projectId === linkedProject.id,
+        )
+        .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.createdAt.localeCompare(b.createdAt));
+      const idx = chronological.findIndex((item) => item.id === editing.id);
+      if (idx >= 0) {
+        paymentIndex = idx + 1;
+        totalPaidAfterThis = chronological.slice(0, idx + 1).reduce((sum, item) => sum + item.amount, 0);
+      }
+    }
+
+    setActiveReceipt(
+      buildPaymentReceipt({
+        business: businessQuery.data,
+        customer: linkedCustomer,
+        customerName: linkedCustomer?.fullName ?? 'Customer',
+        customerPhone: linkedCustomer?.whatsappE164 || linkedCustomer?.phoneE164,
+        project: linkedProject ?? {
+          id: editing.id,
+          name: editing.title,
+          quantity: 1,
+          amountCharged: editing.amount,
+          expectedDeliveryAt: editing.entryDate,
+        },
+        paymentAmount: editing.amount,
+        paymentDate: editing.entryDate,
+        paymentNotes: editing.notes,
+        paymentIndex,
+        totalPaidAfterThis,
+        receiptId: editing.id,
+      }),
+    );
+  }
+
   return (
     <>
       <Sheet
-        visible={visible}
+        visible={visible && activeReceipt === null}
         onClose={onClose}
         title={editing ? 'Edit entry' : values.type === 'income' ? 'Record income' : 'Record expense'}
         subtitle={
@@ -264,6 +325,14 @@ export function FinanceEntrySheet({
         }
         footer={
           <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.xs }}>
+            {editing && editing.type === 'income' && canSendReceipts ? (
+              <Button
+                label="Generate & Send Receipt"
+                variant="secondary"
+                disabled={busy}
+                onPress={openReceipt}
+              />
+            ) : null}
             <Button
               label={editing ? 'Save changes' : values.type === 'income' ? 'Save income' : 'Save expense'}
               loading={busy}
@@ -492,6 +561,12 @@ export function FinanceEntrySheet({
         loading={remove.isPending}
         onConfirm={handleDelete}
         onCancel={() => setConfirmDelete(false)}
+      />
+
+      <PaymentReceiptSheet
+        visible={visible && activeReceipt !== null}
+        receipt={activeReceipt}
+        onClose={() => setActiveReceipt(null)}
       />
     </>
   );

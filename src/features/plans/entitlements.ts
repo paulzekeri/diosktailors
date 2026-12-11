@@ -218,6 +218,30 @@ export function planPriceNgn(plan: PlanKey, config?: Partial<AdminConfig> | null
   return config?.premiumProPriceNgn ?? PLAN_PRICES_NGN.premium_pro;
 }
 
+export const DEFAULT_REFERRAL_BONUSES: Record<PlanKey, number> = {
+  basic: 500,
+  standard: 1000,
+  premium: 2000,
+  premium_pro: 2500,
+};
+
+export function referralBonusForPlan(plan: PlanKey, config?: Partial<AdminConfig> | null): number {
+  if (plan === 'basic') {
+    return (
+      config?.basicReferralBonusCoins ??
+      config?.referralBonusCoins ??
+      DEFAULT_REFERRAL_BONUSES.basic
+    );
+  }
+  if (plan === 'standard') {
+    return config?.standardReferralBonusCoins ?? DEFAULT_REFERRAL_BONUSES.standard;
+  }
+  if (plan === 'premium') {
+    return config?.premiumReferralBonusCoins ?? DEFAULT_REFERRAL_BONUSES.premium;
+  }
+  return config?.premiumProReferralBonusCoins ?? DEFAULT_REFERRAL_BONUSES.premium_pro;
+}
+
 export function staffRoleCanAccessFeature(feature: FeatureKey, staffRole?: StaffRole): boolean {
   if (!staffRole || staffRole === 'owner') return true;
   if (staffRole === 'secretary') {

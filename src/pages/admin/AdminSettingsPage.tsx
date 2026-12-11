@@ -16,6 +16,7 @@ import {
   CONFIGURABLE_FEATURES,
   PLAN_NAMES,
   defaultPlanFeaturesMap,
+  referralBonusForPlan,
   resolvePlanFeatures,
 } from '@/features/plans/entitlements';
 import { colors, radius, spacing } from '@/theme';
@@ -43,7 +44,10 @@ export function AdminSettingsPage() {
   const [premiumProPriceNgn, setPremiumProPriceNgn] = useState('15000');
   const [subDays, setSubDays] = useState('365');
   const [trialDays, setTrialDays] = useState('14');
-  const [bonusCoins, setBonusCoins] = useState('500');
+  const [basicBonusCoins, setBasicBonusCoins] = useState('500');
+  const [standardBonusCoins, setStandardBonusCoins] = useState('1000');
+  const [premiumBonusCoins, setPremiumBonusCoins] = useState('2000');
+  const [premiumProBonusCoins, setPremiumProBonusCoins] = useState('2500');
   const [thresholdCoins, setThresholdCoins] = useState('3000');
   const [minPayoutPoints, setMinPayoutPoints] = useState('2000');
   const [maxStaffSeats, setMaxStaffSeats] = useState('3');
@@ -69,7 +73,10 @@ export function AdminSettingsPage() {
     setPremiumProPriceNgn(String(cfg.premiumProPriceNgn ?? 15000));
     setSubDays(String(cfg.subscriptionDays));
     setTrialDays(String(cfg.trialDays));
-    setBonusCoins(String(cfg.referralBonusCoins));
+    setBasicBonusCoins(String(referralBonusForPlan('basic', cfg)));
+    setStandardBonusCoins(String(referralBonusForPlan('standard', cfg)));
+    setPremiumBonusCoins(String(referralBonusForPlan('premium', cfg)));
+    setPremiumProBonusCoins(String(referralBonusForPlan('premium_pro', cfg)));
     setThresholdCoins(String(cfg.coinRedemptionThreshold));
     setMinPayoutPoints(String(cfg.minPayoutPoints ?? 2000));
     setMaxStaffSeats(String(cfg.maxStaffSeats ?? 3));
@@ -92,7 +99,16 @@ export function AdminSettingsPage() {
       const parsedPremiumPro = Math.max(100, Number(premiumProPriceNgn) || 15000);
       const parsedSubDays = Math.max(1, Number(subDays) || 365);
       const parsedTrialDays = Math.max(1, Number(trialDays) || 14);
-      const parsedBonus = Math.max(0, Number(bonusCoins) || 500);
+      const parsePoints = (raw: string, fallback: number) => {
+        const trimmed = raw.trim();
+        if (!trimmed) return fallback;
+        const num = Number(trimmed);
+        return Number.isFinite(num) ? Math.max(0, Math.floor(num)) : fallback;
+      };
+      const parsedBasicBonus = parsePoints(basicBonusCoins, 500);
+      const parsedStandardBonus = parsePoints(standardBonusCoins, 1000);
+      const parsedPremiumBonus = parsePoints(premiumBonusCoins, 2000);
+      const parsedPremiumProBonus = parsePoints(premiumProBonusCoins, 2500);
       const parsedThreshold = Math.max(100, Number(thresholdCoins) || 3000);
       const parsedMinPayout = Math.max(100, Number(minPayoutPoints) || 2000);
       const parsedMaxStaff = Math.max(1, Number(maxStaffSeats) || 3);
@@ -108,7 +124,11 @@ export function AdminSettingsPage() {
         premiumProPriceNgn: parsedPremiumPro,
         subscriptionDays: parsedSubDays,
         trialDays: parsedTrialDays,
-        referralBonusCoins: parsedBonus,
+        referralBonusCoins: parsedBasicBonus,
+        basicReferralBonusCoins: parsedBasicBonus,
+        standardReferralBonusCoins: parsedStandardBonus,
+        premiumReferralBonusCoins: parsedPremiumBonus,
+        premiumProReferralBonusCoins: parsedPremiumProBonus,
         coinRedemptionThreshold: parsedThreshold,
         minPayoutPoints: parsedMinPayout,
         maxStaffSeats: parsedMaxStaff,
@@ -234,9 +254,27 @@ export function AdminSettingsPage() {
               keyboardType="numeric"
             />
             <TextField
-              label="DOIK POINT per Referral"
-              value={bonusCoins}
-              onChangeText={setBonusCoins}
+              label="Basic Referral Bonus (DOIK POINT)"
+              value={basicBonusCoins}
+              onChangeText={setBasicBonusCoins}
+              keyboardType="numeric"
+            />
+            <TextField
+              label="Standard Referral Bonus (DOIK POINT)"
+              value={standardBonusCoins}
+              onChangeText={setStandardBonusCoins}
+              keyboardType="numeric"
+            />
+            <TextField
+              label="Premium Referral Bonus (DOIK POINT)"
+              value={premiumBonusCoins}
+              onChangeText={setPremiumBonusCoins}
+              keyboardType="numeric"
+            />
+            <TextField
+              label="Premium Pro Referral Bonus (DOIK POINT)"
+              value={premiumProBonusCoins}
+              onChangeText={setPremiumProBonusCoins}
               keyboardType="numeric"
             />
             <TextField

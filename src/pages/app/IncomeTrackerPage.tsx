@@ -31,8 +31,10 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { useCustomers } from '@/features/customers/queries';
 import { ExportStatementSheet } from '@/features/finance/ExportStatementSheet';
 import { FinanceEntrySheet } from '@/features/finance/FinanceEntrySheet';
+import { PaymentReceiptSheet } from '@/features/finance/PaymentReceiptSheet';
 import { RecordPaymentSheet } from '@/features/finance/RecordPaymentSheet';
 import { useFinanceEntries } from '@/features/finance/queries';
+import { buildPaymentReceipt, type PaymentReceiptData } from '@/features/finance/receipt';
 import {
   collectReceivables,
   currentMonthKey,
@@ -81,10 +83,12 @@ export function IncomeTrackerPage() {
 
   const [balancesSheetOpen, setBalancesSheetOpen] = useState(false);
   const [exportSheetOpen, setExportSheetOpen] = useState(false);
+  const [activeReceipt, setActiveReceipt] = useState<PaymentReceiptData | null>(null);
   const [collecting, setCollecting] = useState<{
     item: ProjectReceivable;
     mode: 'payment' | 'deliver';
   } | null>(null);
+  const canSendReceipts = featureAllowed('payment_receipts', planKey, staffRole, sysConfig.data);
 
   const entries = entriesQuery.data ?? [];
   const projects = projectsQuery.data ?? [];
@@ -123,6 +127,52 @@ export function IncomeTrackerPage() {
   function openEdit(entry: FinanceEntry) {
     if (readOnly) return;
     setEntrySheet({ open: true, type: entry.type, source: entry.source, editing: entry });
+  }
+
+  function openReceiptForEntry(entry: FinanceEntry) {
+    const linkedProject = entry.projectId ? projects.find((p) => p.id === entry.projectId) : undefined;
+    const customerId = entry.customerId ?? linkedProject?.customerId;
+    const linkedCustomer = customerId ? customers.find((c) => c.id === customerId) : undefined;
+
+    let paymentIndex = 1;
+    let totalPaidAfterThis = entry.amount;
+    if (linkedProject) {
+      const chronological = entries
+        .filter(
+          (item) =>
+            item.type === 'income' &&
+            item.source === 'job_payment' &&
+            item.projectId === linkedProject.id,
+        )
+        .sort((a, b) => a.entryDate.localeCompare(b.entryDate) || a.createdAt.localeCompare(b.createdAt));
+      const idx = chronological.findIndex((item) => item.id === entry.id);
+      if (idx >= 0) {
+        paymentIndex = idx + 1;
+        totalPaidAfterThis = chronological.slice(0, idx + 1).reduce((sum, item) => sum + item.amount, 0);
+      }
+    }
+
+    setActiveReceipt(
+      buildPaymentReceipt({
+        business: businessQuery.data,
+        customer: linkedCustomer,
+        customerName: linkedCustomer?.fullName ?? 'Customer',
+        customerPhone: linkedCustomer?.whatsappE164 || linkedCustomer?.phoneE164,
+        project: linkedProject ?? {
+          id: entry.id,
+          name: entry.title,
+          quantity: 1,
+          amountCharged: entry.amount,
+          expectedDeliveryAt: entry.entryDate,
+        },
+        paymentAmount: entry.amount,
+        paymentDate: entry.entryDate,
+        paymentNotes: entry.notes,
+        paymentIndex,
+        totalPaidAfterThis,
+        receiptId: entry.id,
+      }),
+    );
   }
 
   const scopeTitle = showAllTime ? 'All time' : formatMonthHeading(monthKey);
@@ -715,69 +765,103 @@ export function IncomeTrackerPage() {
                         const isIncome = entry.type === 'income';
                         const custName = entry.customerId ? customerNames.get(entry.customerId) : undefined;
                         return (
-                          <button
+                          <div
                             key={entry.id}
-                            type="button"
-                            className={readOnly ? undefined : 'dioks-row-btn'}
-                            disabled={readOnly}
-                            onClick={() => openEdit(entry)}
                             style={{
                               width: '100%',
                               minHeight: 62,
                               display: 'flex',
                               flexDirection: 'row',
                               alignItems: 'center',
-                              gap: spacing.md,
-                              padding: `${spacing.sm + 2}px ${spacing.md}px`,
-                              background: 'none',
-                              border: 'none',
+                              gap: spacing.sm,
+                              paddingRight: spacing.md,
                               borderBottom:
                                 index === group.entries.length - 1 ? 'none' : `1px solid ${colors.hairline}`,
-                              cursor: readOnly ? 'default' : 'pointer',
-                              textAlign: 'left',
                             }}
                           >
-                            <div
+                            <button
+                              type="button"
+                              className={readOnly ? undefined : 'dioks-row-btn'}
+                              disabled={readOnly}
+                              onClick={() => openEdit(entry)}
                               style={{
-                                width: 34,
-                                height: 34,
-                                borderRadius: radius.full,
-                                backgroundColor: isIncome ? colors.primaryTint : colors.dangerSoft,
+                                flex: 1,
+                                minWidth: 0,
+                                minHeight: 62,
                                 display: 'flex',
+                                flexDirection: 'row',
                                 alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
+                                gap: spacing.md,
+                                padding: `${spacing.sm + 2}px 0 ${spacing.sm + 2}px ${spacing.md}px`,
+                                background: 'none',
+                                border: 'none',
+                                cursor: readOnly ? 'default' : 'pointer',
+                                textAlign: 'left',
                               }}
                             >
-                              {isIncome ? (
-                                <TrendingUpIcon size={16} color={colors.primary} />
-                              ) : (
-                                <TrendingDownIcon size={16} color={colors.danger} />
-                              )}
-                            </div>
+                              <div
+                                style={{
+                                  width: 34,
+                                  height: 34,
+                                  borderRadius: radius.full,
+                                  backgroundColor: isIncome ? colors.primaryTint : colors.dangerSoft,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                {isIncome ? (
+                                  <TrendingUpIcon size={16} color={colors.primary} />
+                                ) : (
+                                  <TrendingDownIcon size={16} color={colors.danger} />
+                                )}
+                              </div>
 
-                            <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
-                              <AppText variant="label" numberOfLines={1}>
-                                {entry.title}
-                              </AppText>
-                              <AppText variant="caption" color={colors.inkMuted} numberOfLines={1}>
-                                {meta.shortLabel}
-                                {custName ? ` · ${custName}` : ''}
-                                {entry.notes ? ` · ${entry.notes}` : ''}
-                              </AppText>
-                            </div>
+                              <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                <AppText variant="label" numberOfLines={1}>
+                                  {entry.title}
+                                </AppText>
+                                <AppText variant="caption" color={colors.inkMuted} numberOfLines={1}>
+                                  {meta.shortLabel}
+                                  {custName ? ` · ${custName}` : ''}
+                                  {entry.notes ? ` · ${entry.notes}` : ''}
+                                </AppText>
+                              </div>
 
-                            <AppText
-                              variant="label"
-                              weight="bold"
-                              tabular
-                              color={isIncome ? colors.primary : colors.danger}
-                              style={{ flexShrink: 0 }}
-                            >
-                              {isIncome ? '+' : '-'}
-                              {formatNaira(entry.amount)}
-                            </AppText>
-                          </button>
+                              <AppText
+                                variant="label"
+                                weight="bold"
+                                tabular
+                                color={isIncome ? colors.primary : colors.danger}
+                                style={{ flexShrink: 0 }}
+                              >
+                                {isIncome ? '+' : '-'}
+                                {formatNaira(entry.amount)}
+                              </AppText>
+                            </button>
+
+                            {isIncome && canSendReceipts ? (
+                              <button
+                                type="button"
+                                onClick={() => openReceiptForEntry(entry)}
+                                style={{
+                                  minHeight: 32,
+                                  paddingLeft: spacing.sm + 2,
+                                  paddingRight: spacing.sm + 2,
+                                  borderRadius: radius.sm,
+                                  border: `1px solid ${colors.primarySoft}`,
+                                  backgroundColor: colors.primaryTint,
+                                  cursor: 'pointer',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                <AppText variant="caption" weight="semiBold" color={colors.primaryDeep}>
+                                  Receipt
+                                </AppText>
+                              </button>
+                            ) : null}
+                          </div>
                         );
                       })}
                     </Card>
@@ -953,6 +1037,12 @@ export function IncomeTrackerPage() {
         activeMonthKey={monthKey}
         showAllTime={showAllTime}
         defaultFilter={tab}
+      />
+
+      <PaymentReceiptSheet
+        visible={activeReceipt !== null}
+        receipt={activeReceipt}
+        onClose={() => setActiveReceipt(null)}
       />
     </div>
   );

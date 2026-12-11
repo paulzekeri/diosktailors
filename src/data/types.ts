@@ -333,6 +333,8 @@ export interface Referral {
   inviteeLocation?: string;
   joinedAt: string;
   status: ReferralStatus;
+  subscribedPlan?: PlanKey;
+  pointsAwarded?: number;
 }
 
 export type FinanceEntryType = 'income' | 'expense';
@@ -450,6 +452,10 @@ export interface AdminConfig {
   subscriptionDays: number;
   trialDays: number;
   referralBonusCoins: number;
+  basicReferralBonusCoins?: number;
+  standardReferralBonusCoins?: number;
+  premiumReferralBonusCoins?: number;
+  premiumProReferralBonusCoins?: number;
   coinRedemptionThreshold: number;
   minPayoutPoints: number;
   maxStaffSeats: number;

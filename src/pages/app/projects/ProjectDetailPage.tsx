@@ -411,6 +411,27 @@ export function ProjectDetailPage() {
                       borderTop: `1px solid ${colors.hairline}`,
                     }}
                   >
+                    <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <AppText variant="caption" weight="semiBold" color={colors.inkMuted}>
+                        Payments recorded ({jobPayments.length})
+                      </AppText>
+                      {!canSendReceipts ? (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/settings/subscription')}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            padding: 0,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <AppText variant="caption" weight="semiBold" color={colors.primary}>
+                            Receipts unlock on Premium →
+                          </AppText>
+                        </button>
+                      ) : null}
+                    </div>
                     {jobPayments.map((entry, idx) => (
                       <div
                         key={entry.id}
@@ -452,9 +473,9 @@ export function ProjectDetailPage() {
                               );
                             }}
                             style={{
-                              minHeight: 30,
-                              paddingLeft: spacing.sm,
-                              paddingRight: spacing.sm,
+                              minHeight: 32,
+                              paddingLeft: spacing.sm + 2,
+                              paddingRight: spacing.sm + 2,
                               borderRadius: radius.sm,
                               border: `1px solid ${colors.primarySoft}`,
                               backgroundColor: colors.primaryTint,
@@ -466,10 +487,39 @@ export function ProjectDetailPage() {
                               Receipt
                             </AppText>
                           </button>
-                        ) : null}
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toast.show({
+                                message: 'Payment receipts & WhatsApp forwarding unlock on Premium plans.',
+                                tone: 'default',
+                              });
+                              navigate('/settings/subscription');
+                            }}
+                            style={{
+                              minHeight: 30,
+                              paddingLeft: spacing.sm,
+                              paddingRight: spacing.sm,
+                              borderRadius: radius.sm,
+                              border: `1px solid ${colors.border}`,
+                              backgroundColor: colors.surfaceMuted,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <AppText variant="caption" weight="medium" color={colors.inkMuted}>
+                              Receipt · Premium
+                            </AppText>
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
+                ) : canSendReceipts ? (
+                  <AppText variant="caption" color={colors.inkSubtle}>
+                    Record an advance or full payment to generate &amp; send a WhatsApp receipt.
+                  </AppText>
                 ) : null}
 
                 {paymentSummary.charged > 0 || paymentSummary.expenses > 0 ? (

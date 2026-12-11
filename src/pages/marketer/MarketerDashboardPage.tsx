@@ -29,6 +29,7 @@ import {
   useRequestMarketerPayout,
   useUpdateMarketerProfile,
 } from '@/features/marketer/queries';
+import { PLAN_NAMES, referralBonusForPlan } from '@/features/plans/entitlements';
 import { useSystemConfig } from '@/features/system/queries';
 import { formatLongDate } from '@/lib/date';
 import { formatStudioLocation } from '@/lib/locations';
@@ -45,24 +46,32 @@ const STATUS_STYLE = {
   rejected: { bg: colors.dangerSoft, fg: colors.danger, label: 'Rejected & Refunded' },
 } as const;
 
-const MARKETER_FAQ: ReadonlyArray<{ q: string; a: string }> = [
-  {
-    q: 'How much do I earn per tailor?',
-    a: 'You earn 500 DOIK POINT (₦500 cash value) for every tailor studio who registers using your referral code and activates an annual subscription.',
-  },
-  {
-    q: 'When can I withdraw my earnings?',
-    a: 'You can request a payout anytime your balance reaches the minimum withdrawal threshold (2,000 DOIK POINT / ₦2,000).',
-  },
-  {
-    q: 'How do payouts get sent to me?',
-    a: 'Payouts are transferred directly to your Nigerian bank account via Paystack or direct bank transfer upon admin approval.',
-  },
-  {
-    q: 'What if a tailor is still on the 14-day free trial?',
-    a: 'They will appear under your Referred Tailors list as "On 14-day trial". Once their trial ends and they renew into an annual plan, your account automatically receives +500 DOIK POINT.',
-  },
-];
+function buildMarketerFaq(bonuses: {
+  basic: number;
+  standard: number;
+  premium: number;
+  premiumPro: number;
+  minPayout: number;
+}): ReadonlyArray<{ q: string; a: string }> {
+  return [
+    {
+      q: 'How much do I earn per tailor?',
+      a: `Rewards depend on the annual plan the tailor activates: Basic (${bonuses.basic.toLocaleString()} DOIK POINT / ₦${bonuses.basic.toLocaleString()}), Standard (${bonuses.standard.toLocaleString()} pts / ₦${bonuses.standard.toLocaleString()}), Premium (${bonuses.premium.toLocaleString()} pts / ₦${bonuses.premium.toLocaleString()}), or Premium Pro (${bonuses.premiumPro.toLocaleString()} pts / ₦${bonuses.premiumPro.toLocaleString()}).`,
+    },
+    {
+      q: 'When can I withdraw my earnings?',
+      a: `You can request a payout anytime your balance reaches the minimum withdrawal threshold (${bonuses.minPayout.toLocaleString()} DOIK POINT / ₦${bonuses.minPayout.toLocaleString()}).`,
+    },
+    {
+      q: 'How do payouts get sent to me?',
+      a: 'Payouts are transferred directly to your Nigerian bank account via Paystack or direct bank transfer upon admin approval.',
+    },
+    {
+      q: 'What if a tailor is still on the 14-day free trial?',
+      a: `They will appear under your Referred Tailors list as "On 14-day trial". Once their trial ends and they renew into an annual plan, your account automatically receives +${bonuses.basic.toLocaleString()} to +${bonuses.premiumPro.toLocaleString()} DOIK POINT depending on their plan.`,
+    },
+  ];
+}
 
 export function MarketerDashboardPage() {
   const navigate = useNavigate();
@@ -112,7 +121,17 @@ export function MarketerDashboardPage() {
   }, [profile.data]);
 
   const minPayout = sysConfig.data?.minPayoutPoints ?? 2000;
-  const bonusPerRef = sysConfig.data?.referralBonusCoins ?? 500;
+  const basicBonus = referralBonusForPlan('basic', sysConfig.data);
+  const standardBonus = referralBonusForPlan('standard', sysConfig.data);
+  const premiumBonus = referralBonusForPlan('premium', sysConfig.data);
+  const premiumProBonus = referralBonusForPlan('premium_pro', sysConfig.data);
+  const marketerFaq = buildMarketerFaq({
+    basic: basicBonus,
+    standard: standardBonus,
+    premium: premiumBonus,
+    premiumPro: premiumProBonus,
+    minPayout,
+  });
   const mkt = profile.data;
   const refList = referrals.data ?? [];
   const payoutList = payouts.data ?? [];
@@ -420,8 +439,9 @@ export function MarketerDashboardPage() {
                     {mkt.referralCode}
                   </AppText>
                   <AppText variant="caption" color={colors.inkMuted}>
-                    Earn {bonusPerRef.toLocaleString()} DOIK POINT (₦{bonusPerRef.toLocaleString()}) whenever a tailor
-                    subscribes using your code.
+                    Earn by plan: Basic {basicBonus.toLocaleString()} · Standard {standardBonus.toLocaleString()} ·
+                    Premium {premiumBonus.toLocaleString()} · Premium Pro {premiumProBonus.toLocaleString()} DOIK POINT
+                    (1 pt = ₦1).
                   </AppText>
                 </div>
 
@@ -556,7 +576,9 @@ export function MarketerDashboardPage() {
                           color: ref.status === 'subscribed' ? colors.success : colors.warning,
                         }}
                       >
-                        {ref.status === 'subscribed' ? `+${bonusPerRef} DOIK POINT` : 'On 14-day trial'}
+                        {ref.status === 'subscribed'
+                          ? `${ref.subscribedPlan ? `${PLAN_NAMES[ref.subscribedPlan]} · ` : ''}+${(ref.pointsAwarded ?? basicBonus).toLocaleString()} DOIK POINT`
+                          : 'On 14-day trial'}
                       </span>
                     </div>
                   ))}
@@ -883,7 +905,7 @@ export function MarketerDashboardPage() {
             <Card style={{ gap: spacing.md }}>
               <AppText variant="h3">Marketer Commission FAQ</AppText>
               <div style={{ display: 'flex', flexDirection: 'column', gap: spacing.sm }}>
-                {MARKETER_FAQ.map((item) => (
+                {marketerFaq.map((item) => (
                   <div
                     key={item.q}
                     style={{
